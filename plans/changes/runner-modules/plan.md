@@ -66,30 +66,30 @@ Run targeted module and safety tests after each repair and record their commands
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_runner_modules_contract.py::test_facade_compatibility — a name read from the facade no longer resolves.
-- 1: not yet written tests/test_runner_modules_contract.py::test_facade_forwards_moved_names — a patch on a home module is invisible through the facade, or the facade accepts an assignment to a moved name.
+- 1: tests/test_runner_modules_contract.py::test_facade_compatibility — a name read from the facade no longer resolves.
+- 1: tests/test_runner_modules_contract.py::test_facade_forwards_moved_names — a patch on a home module is invisible through the facade, or the facade accepts an assignment to a moved name.
 - 2: tests/test_stage2.py::test_malformed_exclusions_refuse_both_admission_paths — forbidden admission succeeds.
 - 2: tests/test_stage2.py::test_each_call_runs_its_own_leak_check — a call skips its leak check.
 - 2: tests/test_stage2_research_snapshot.py::test_snapshot_copies_stay_frozen_and_are_deleted_on_exit — a frozen snapshot changes.
 - 2: tests/test_stage2_attempts.py::test_checkpoint_has_assistant_trailer — the checkpoint loses its trailer.
 - 2: tests/test_stage2.py::test_repair_lifecycle_checkpoint_rollback_reports_restoration — rollback fails to restore state.
 - 3: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
-- 4: not yet written tests/test_runner_modules_contract.py::test_module_graph_is_acyclic — a module imports the facade or closes a cycle.
+- 4: tests/test_runner_modules_contract.py::test_module_graph_is_acyclic — a module imports the facade or closes a cycle.
 - 5: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 6: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 7: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 8: not a test — review checks the confirmation, the open points and the open branches at the cut's base commit.
 - 9: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 10: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
-- 11: not yet written tests/test_runner_modules_contract.py::test_kit_role_matches_facade — a module's kit role differs from the facade's.
+- 11: tests/test_runner_modules_contract.py::test_kit_role_matches_facade — a module's kit role differs from the facade's.
 - 12: not a test — the second decision pull request (step 3) writes `test_targeted_selection_of_a_moved_module` with the selection rule and turns this entry back into a test entry; the current run does not build criterion 12.
 - 13: not a test — review checks both decision pull requests precede the first move and carry their parts.
 - 14: not a test — review checks the diff moves one module's definitions and changes tests only by the rename script, listed text pins and listed hand rewrites.
 - 15: not a test — review checks the whole-file syntax-tree comparison, the unchanged tests and a green full check.
-- 16: not yet written tests/test_runner_modules_contract.py::test_stage1_runner_changes_require_full_check — a runner change bypasses the full check.
+- 16: tests/test_runner_modules_contract.py::test_stage1_runner_changes_require_full_check — a runner change bypasses the full check.
 - 17: not a test — review checks the diagram and every boundary row for responsibility, lines, language assessment and order.
 - 18: not a test — passes to its own child bead; this change's phase 6 does not check it.
-- 19: not yet written tests/test_runner_modules_contract.py::test_module_size_is_reported — a module above 2,000 lines goes unreported.
+- 19: tests/test_runner_modules_contract.py::test_module_size_is_reported — a module above 2,000 lines goes unreported.
 - 20: not a test — passes to the child bead that cuts `stage2_errors`; this change's phase 6 does not check it.
 
 ## What stays untouched
@@ -104,3 +104,4 @@ Shared-secrets design, unrelated model policy and other changes' specifications 
 2026-12-11 10:49:37–10:52:31 UTC, 174 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 23:25:27–23:26:46 UTC, 79 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-12 23:27:23–23:28:04 UTC, 41 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-12 23:38:45–2026-12-13 00:31:06 UTC, 3140 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/ci_gates.py` is shared execution infrastructure · measured by the runner

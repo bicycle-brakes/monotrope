@@ -39,6 +39,7 @@ import datetime as dt
 import functools
 import gc
 import os
+import re
 import sys
 import time
 import types
@@ -48,11 +49,31 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+_MODULE_ENTRY = re.compile(r"(?m)^  (stage2_[a-z0-9_]+):[ \t]*$")
+
+
+def mapped_modules(root: Path) -> list[str]:
+    """The modules of the runner's module map (spec runner-modules); none where no map stands.
+
+    Read by pattern, not with a YAML library: this file is copied alone into a
+    test's own project.
+    """
+    path = root / "scripts" / "stage2_module_map.yaml"
+    return _MODULE_ENTRY.findall(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+
+def guarded_files(root: Path) -> frozenset[str]:
+    """The runner's files under `root`: the facade and every module of the map."""
+    names = ["stage2", *mapped_modules(root)]
+    return frozenset(os.path.realpath(root / "scripts" / f"{name}.py") for name in names)
+
+
 # The files whose frames may not read a machine clock outside `clock_now`: the
-# runner as the spec defines it. Every other `scripts/stage2*.py` keeps its own
-# clock boundary (spec, Terms and Protected areas); a record-only census of the
-# test session on 2026-11-15 found direct reads there (decisions.md, Q-2).
-GUARDED_FILES = frozenset({os.path.realpath(REPO_ROOT / "scripts" / "stage2.py")})
+# runner as the spec defines it, with the modules it is split into. Every other
+# `scripts/stage2*.py` keeps its own clock boundary (spec, Terms and Protected
+# areas); a record-only census of the test session on 2026-11-15 found direct
+# reads there (decisions.md, Q-2).
+GUARDED_FILES = guarded_files(REPO_ROOT)
 # The one function whose body may acquire: a module-level definition, so a
 # nested or class-level `clock_now` has a different qualified name.
 BOUNDARY_QUALNAME = "clock_now"

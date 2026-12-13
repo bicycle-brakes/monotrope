@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import model_admission  # noqa: E402
 import model_registry  # noqa: E402
+import runner_sources  # noqa: E402
 import stage2  # noqa: E402
 import stage2_availability as availability  # noqa: E402
 import stage2_free  # noqa: E402
@@ -722,6 +723,22 @@ def test_failure_pattern_evidence_and_empty_endpoint_lists(tmp_path: Path) -> No
         assert "failure_patterns" in str(refused.value), name
 
 
+def runner_calls(tree: ast.AST, function: str) -> list[ast.Call]:
+    """The calls of one runner function, spelled `name` or `<module>.name`."""
+    return [
+        node for node in ast.walk(tree) if isinstance(node, ast.Call) and runner_sources.name_of(node.func) == function
+    ]
+
+
+def test_runner_calls_see_a_call_qualified_by_a_module_of_the_map(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """runner-modules criterion 13. Planted fault: a moved caller's `<module>.name` call is not counted."""
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", ""))
+    tree = ast.parse("stage2_planted.run_work_model(1)\nrun_work_model(2)\nother.run_work_model(3)\n")
+    assert [call.args[0].value for call in runner_calls(tree, "run_work_model")] == [1, 2]
+
+
 def parity_problems(registry: model_registry.Registry) -> list[str]:
     """Every registry value that differs from its active runner counterpart."""
     problems: list[str] = []
@@ -752,19 +769,14 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
     config = stage2.spec_review_call_config(REPO_ROOT)
 
     def calls(verb: str, function: str) -> list[ast.Call]:
-        tree = ast.parse(inspect.getsource(getattr(stage2, verb)))
-        return [
-            node
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == function
-        ]
+        return runner_calls(ast.parse(inspect.getsource(getattr(stage2, verb))), function)
 
     explore_tree = ast.parse(inspect.getsource(stage2.explore))
     explore_endpoints = [
-        node.value.id
+        runner_sources.name_of(node.value)
         for node in ast.walk(explore_tree)
         if isinstance(node, ast.Assign)
-        and isinstance(node.value, ast.Name)
+        and runner_sources.name_of(node.value) is not None
         and any(isinstance(t, ast.Name) and t.id == "endpoint" for t in node.targets)
     ]
     explore_route = [route(getattr(stage2, name), getattr(stage2, name)[2]) for name in explore_endpoints]
@@ -786,8 +798,8 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
         selected = branches[-1] if stage1 and verb != "draft" else branches[0]
         result = []
         for item in selected.value.elts:
-            assert isinstance(item, ast.Tuple) and isinstance(item.elts[0], ast.Name)
-            endpoint = getattr(stage2, item.elts[0].id)
+            assert isinstance(item, ast.Tuple) and runner_sources.name_of(item.elts[0]) is not None
+            endpoint = getattr(stage2, runner_sources.name_of(item.elts[0]))
             effort = stage2.CODEX_EFFORTS[verb] if endpoint == stage2.CODEX else endpoint[2]
             result.append(route(endpoint, effort))
         return result
@@ -804,8 +816,8 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
         [
             *[
                 route(
-                    getattr(stage2, call.args[2].id),
-                    getattr(stage2, call.args[2].id)[2],
+                    getattr(stage2, runner_sources.name_of(call.args[2])),
+                    getattr(stage2, runner_sources.name_of(call.args[2]))[2],
                     timeout=limit,
                     attempts=len(calls("spec_review", "run_work_model")),
                     pause=config["pause_seconds"],
@@ -831,7 +843,10 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
     routes(
         "review",
         registry.step("review"),
-        [route(getattr(stage2, call.args[2].id), stage2.CODEX_EFFORTS["review"]) for call in review_calls],
+        [
+            route(getattr(stage2, runner_sources.name_of(call.args[2])), stage2.CODEX_EFFORTS["review"])
+            for call in review_calls
+        ],
     )
     loop = registry.step("review_loop")
     same(

@@ -78,6 +78,7 @@ def test_bead_records_unreadable_export_returns_none(
 
 
 import runner_clock_guard  # noqa: E402
+import runner_sources  # noqa: E402
 import stage2  # noqa: E402
 import stage2_go  # noqa: E402
 import stage2_review_lenses  # noqa: E402
@@ -1285,7 +1286,7 @@ def test_every_git_call_names_the_resolved_path(world: World, monkeypatch: pytes
 
 def test_no_git_launch_in_the_runner_names_a_bare_git() -> None:
     """O192-4: source check for git launches no verb in this suite reaches, such as `show`."""
-    tree = ast.parse((REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"))
+    tree = runner_sources.runner_tree()
     bare = [
         node.lineno
         for node in ast.walk(tree)
@@ -1298,10 +1299,7 @@ def test_no_git_launch_in_the_runner_names_a_bare_git() -> None:
     named = [
         node.lineno
         for node in ast.walk(tree)
-        if isinstance(node, ast.List)
-        and len(node.elts) > 1
-        and isinstance(node.elts[0], ast.Name)
-        and node.elts[0].id == "GIT"
+        if isinstance(node, ast.List) and len(node.elts) > 1 and runner_sources.name_of(node.elts[0]) == "GIT"
     ]
     # Seven launches since red-first-own-refs (bead coding-harness-wkxm); since decisions.md#Q-8 they all
     # call `run_git`, which builds the one command naming GIT. The seven launch sites are counted as
@@ -8476,7 +8474,7 @@ def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFi
         "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
         "scripts/stage2.py module docstring": stage2.__doc__ or "",
         "scripts/stage2.py --help": usage,
-        "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+        "scripts/stage2.py next-step message": runner_sources.runner_source(),
     }
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         texts["docs/WORKFLOW.md"] = texts["docs/WORKFLOW.md"].replace(
@@ -12649,9 +12647,13 @@ def test_a_round_calls_its_rung_from_the_entry(world: World) -> None:
     called = [rung_of(call) for call in world.reviews("pi")]
     assert grouped(called, TEST_FREE, TEST_FLASH, TEST_RUNGS), called
     assert world.run("review-loop") == 2, "a consumed ladder called again"
-    source = (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8")
-    for rung in (*TEST_LADDER, *TEST_FREE):
-        assert rung not in source, f"{rung} stands as a literal in scripts/stage2.py"
+    assert runner_literals((*TEST_LADDER, *TEST_FREE)) == [], "a model id stands as a literal in the runner"
+
+
+def runner_literals(idents: tuple[str, ...]) -> list[str]:
+    """The ids that stand in the runner's source, its modules included."""
+    source = runner_sources.runner_source()
+    return [ident for ident in idents if ident in source]
 
 
 def test_reordering_the_ladder_touches_no_code(world: World) -> None:
@@ -13414,9 +13416,7 @@ def test_free_selection_changes_in_yaml_without_runner_edits(world: World) -> No
     assert grouped(called, ("beacon-2-free", "experimental-9")), (
         "the exclusion lost to the suffix, the include left the catalog, or a Zen id was called"
     )
-    source = (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8")
-    for ident in ("acme-v1-free", "beacon-2-free", "experimental-9"):
-        assert ident not in source, f"{ident} stands as a literal in scripts/stage2.py"
+    assert runner_literals(("acme-v1-free", "beacon-2-free", "experimental-9")) == []
     # an include for a Zen provider id still selects nothing: only the configured provider's rows are read
     data = yaml.safe_load(entry_path.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
@@ -14100,7 +14100,7 @@ def test_the_loop_doctrine_names_both_swarms_until_clean() -> None:
     """Criterion 15: the live text agrees on both swarms, live discovery, the stops and the brake - no old cap."""
     texts = {
         "workflow": section(WORKFLOW.read_text(encoding="utf-8"), "### The review loop (phase 4b)"),
-        "runner": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+        "runner": runner_sources.runner_source(),
         "template": (REPO_ROOT / "templates" / "findings.md").read_text(encoding="utf-8"),
         "agents": (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"),
     }
@@ -15514,7 +15514,7 @@ def test_repair_prompt_consistently_describes_targeted_verification(
 
 def test_draft_verification_documentation_describes_targeted_repairs() -> None:
     """The adjacent comment and docstring must preserve the targeted/full-check boundary (repair-targeted-check L5-4)."""
-    source = inspect.getsource(stage2)
+    source = runner_sources.runner_source()
     comment = source[source.index("# The draft's post-run check") : source.index("def document_gates")]
     comment_words = " ".join(comment.replace("#", "").split())
     assert "Implement and repair take the targeted check" in comment_words
@@ -17326,14 +17326,19 @@ def test_runner_clock_is_the_only_time_source() -> None:
     hides; the boundary exemption is proven necessary, not vacuous, by
     running the same guard once without it.
     """
-    source = (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8")
+    boundaries: list[tuple[str, ast.FunctionDef]] = []
+    for path in runner_sources.runner_paths():
+        text = path.read_text(encoding="utf-8")
+        assert clock_guard_violations(text) == [], f"a raw clock read bypasses clock_now in {path.name}"
+        boundaries += [
+            (text, node)
+            for node in ast.parse(text).body
+            if isinstance(node, ast.FunctionDef) and node.name == "clock_now"
+        ]
+    assert len(boundaries) == 1, "the runner must define exactly one clock boundary"
+    source, boundary = boundaries[0]
     assert re.search(r"(?m)^def clock_now\(", source), "the module defines no clock boundary"
-    assert clock_guard_violations(source) == [], "a raw clock read bypasses stage2.clock_now"
-    boundary = [
-        node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef) and node.name == "clock_now"
-    ]
-    assert len(boundary) == 1, "the module must define exactly one clock boundary"
-    body_lines = range(boundary[0].lineno, (boundary[0].end_lineno or boundary[0].lineno) + 1)
+    body_lines = range(boundary.lineno, (boundary.end_lineno or boundary.lineno) + 1)
     without_boundary = clock_guard_violations(source, boundary="")
     assert without_boundary, "the exemption is vacuous: the boundary body reads no clock"
     lines = [int(re.search(r"at line (\d+)$", finding).group(1)) for finding in without_boundary]
@@ -26500,9 +26505,9 @@ def haiku_instruction_problems(text: str) -> list[str]:
 def test_the_current_haiku_instructions_reject_4_5() -> None:
     """Haiku criterion 3 (F-2): each current instruction refuses an independently restored old pin."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    runner = ast.parse((REPO_ROOT / "scripts/stage2.py").read_text(encoding="utf-8"))
     docstrings = [
         ast.get_docstring(node) or ""
+        for runner in runner_sources.runner_trees()
         for node in ast.walk(runner)
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
     ]
@@ -27275,6 +27280,7 @@ def test_codex_repair_doctrine_and_endpoint_remarks_agree() -> None:
         "model-endpoints.yaml",
     ]
     texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in paths}
+    texts["scripts/stage2.py"] = runner_sources.runner_source()
     assert codex_repair_doctrine_problems(texts) == []
     for name, needle, replacement in (
         ("scripts/stage2.py", "repair       <change>   # Codex", "repair       <change>   # GLM 5.3"),
@@ -27332,8 +27338,10 @@ def test_codex_repair_doctrine_and_endpoint_remarks_agree() -> None:
         ("scripts/stage2.py", "def review(", "    ctx = preflight(", "review() docstring"),
     ):
         before, opening, rest = texts[name].partition(start)
-        rule, closing, after = rest.partition(end)
-        assert opening and closing, (name, where)
+        # A call of a moved function is spelled `<module>.name`.
+        found = re.search(re.escape(end).replace("preflight", r"(?:stage2_\w+\.)?preflight"), rest)
+        assert opening and found, (name, where)
+        rule, closing, after = rest[: found.start()], found.group(0), rest[found.end() :]
         for needle, replacement in (
             ("after an earlier `## Phase 6` block", "after fixed phase-6 rows"),
             ("fresh read-only Codex session", "recorded Codex phase-2a session"),
@@ -31756,35 +31764,27 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
     Modelled on the source check that counts launches naming GIT: a command list whose first element
     is GIT may stand only inside `run_git`, and there is no exemption.
     """
-    tree = ast.parse((REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"))
+    tree = runner_sources.runner_tree()
+    name_of = runner_sources.name_of
     helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "run_git"]
-    assert len(helpers) == 1, "scripts/stage2.py must define exactly one module-level run_git"
+    assert len(helpers) == 1, "the runner must define exactly one module-level run_git"
     inside = {id(node) for node in ast.walk(helpers[0])}
 
     def names_git(node: ast.AST) -> bool:
-        return (
-            isinstance(node, ast.List | ast.Tuple)
-            and bool(node.elts)
-            and isinstance(node.elts[0], ast.Name)
-            and node.elts[0].id == "GIT"
-        )
+        return isinstance(node, ast.List | ast.Tuple) and bool(node.elts) and name_of(node.elts[0]) == "GIT"
 
     bypass = sorted(node.lineno for node in ast.walk(tree) if names_git(node) and id(node) not in inside)
     assert bypass == [], f"a git launch bypasses run_git at line(s) {bypass}"
     own = [node for node in ast.walk(helpers[0]) if names_git(node)]
     assert len(own) == 1, "run_git must build exactly one git command"
-    calls = [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "run_git"
-    ]
+    calls = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and name_of(node.func) == "run_git"]
     # Seven launch sites at 00d83c67: show, merge-base, archive, merge-base --is-ancestor, cat-file -e,
     # and the two wrappers `_git_output` and `_git_bytes`.
     assert len(calls) >= 7, f"fewer run_git calls than the seven launch sites this check was written against: {calls}"
     # Handled failures must name both a nonzero code and its expected diagnostic,
     # at direct launches and at wrapper calls; a bare tuple of codes cannot establish absence.
     for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
-        if not (isinstance(call.func, ast.Name) and call.func.id in {"run_git", "_git_output", "_git_bytes"}):
+        if name_of(call.func) not in {"run_git", "_git_output", "_git_bytes"}:
             continue
         for keyword in call.keywords:
             if keyword.arg != "allow":
@@ -31807,7 +31807,7 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
             continue
         for assignment in (node for node in ast.walk(function) if isinstance(node, ast.Assign)):
             call = assignment.value
-            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "run_git"):
+            if not (isinstance(call, ast.Call) and name_of(call.func) == "run_git"):
                 continue
             names = {target.id for target in assignment.targets if isinstance(target, ast.Name)}
             reads_status = any(
@@ -31832,14 +31832,14 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
 
     for guarded in (node for node in ast.walk(tree) if isinstance(node, ast.Try)):
         calls_git = any(
-            isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "run_git"
+            isinstance(node, ast.Call) and name_of(node.func) == "run_git"
             for statement in guarded.body
             for node in ast.walk(statement)
         )
         if not calls_git:
             continue
         for handler in guarded.handlers:
-            if not (isinstance(handler.type, ast.Name) and handler.type.id == "Refused"):
+            if name_of(handler.type) != "Refused":
                 continue
             for raised in (node for node in ast.walk(handler) if isinstance(node, ast.Raise) and node.exc):
                 assert handler.name and any(
@@ -34449,6 +34449,14 @@ def test_targeted_repair_preserves_preparation_and_answer_proofs(
         assert stage2.CHEAP_LABEL in world.text() and commands.of("gate") == []
 
 
+def targeted_mode_source_problems() -> list[str]:
+    """Where the runner's source names the targeted mode other than at its two call sites."""
+    source = runner_sources.runner_source()
+    found = ["a repair-only constant stands"] if "REPAIR_VERIFY_MODE" in source else []
+    count = source.count('verify_mode="targeted"')
+    return found if count == 2 else [*found, f"{count} call sites name the targeted mode"]
+
+
 def test_targeted_mode_is_repair_only(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 10 (repair-targeted-check). Planted fault: a verb takes the targeted route without naming
     it at its call site, or the draft's document check returns to the admitted shell runner."""
@@ -34457,9 +34465,7 @@ def test_targeted_mode_is_repair_only(world: World, monkeypatch: pytest.MonkeyPa
         assert inspect.signature(function).parameters[name].default == "full"
     # Exactly the two work verbs name the targeted mode at their call sites; every other caller keeps
     # the admitted full check as its default (bead coding-harness-0swp).
-    source = (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8")
-    assert "REPAIR_VERIFY_MODE" not in source
-    assert source.count('verify_mode="targeted"') == 2
+    assert targeted_mode_source_problems() == []
     # A covered implement runs the targeted check, never the document-only draft subset:
     commands = targeted_mode(monkeypatch)
     world.script(
@@ -42620,3 +42626,66 @@ def test_attempt_timeout_discards_appended_model_text(
     text = world.text()
     assert model_text not in text
     assert len(TIMEOUT_PAIR.findall(text)) == 1
+
+
+# Each widened source check, with a fault planted in a module of the map (spec runner-modules, criterion 13):
+# (the check, the text of the runner it is planted beside or in place of, its replacement).
+PLANTED_MODULE_FAULTS = {
+    "bare-git": ("test_no_git_launch_in_the_runner_names_a_bare_git", "", "def planted():\n    return ['git', 'x']\n"),
+    "second-git-command": (
+        "test_no_git_launch_in_the_runner_names_a_bare_git",
+        "",
+        "def planted():\n    return [stage2_planted.GIT, 'x']\n",
+    ),
+    "git-past-run-git": (
+        "test_every_git_launch_of_the_runner_goes_through_run_git",
+        "",
+        "def planted():\n    return [stage2_planted.GIT, 'x']\n",
+    ),
+    "clock-read": ("test_runner_clock_is_the_only_time_source", "", "def planted():\n    return time.time()\n"),
+    "round-cap": ("test_the_loop_doctrine_names_both_swarms_until_clean", "", "MAX_ROUNDS = 3\n"),
+    "old-haiku": ("test_the_current_haiku_instructions_reject_4_5", "", 'def planted():\n    """Haiku 4.5."""\n'),
+    "draft-comment": (
+        "test_draft_verification_documentation_describes_targeted_repairs",
+        "# The draft's post-run check",
+        "# The draft's post-run check. Implement and repair keep the full one.",
+    ),
+    "repair-route": (
+        "test_codex_repair_doctrine_and_endpoint_remarks_agree",
+        "repair       <change>   # Codex",
+        "repair       <change>   # GLM 5.3",
+    ),
+    "optional-reason": (
+        "test_stage2_off_current_instructions_require_reason",
+        "add --stage2-off <REASON>",
+        "add the flag",
+    ),
+}
+
+
+@pytest.mark.parametrize("fault", list(PLANTED_MODULE_FAULTS))
+def test_widened_runner_source_checks_fail_on_a_planted_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str
+) -> None:
+    """Criterion 13. Planted fault: a source check reads `scripts/stage2.py` alone and misses a module."""
+    name, old, new = PLANTED_MODULE_FAULTS[fault]
+    check = globals()[name]
+    arguments = (capsys,) if "capsys" in inspect.signature(check).parameters else ()
+    source = runner_sources.runner_source()
+    faulty = source.replace(old, new) if old else f"{source}\n\n{new}"
+    assert faulty != source, "the planted fault does not apply"
+    # The whole runner stands in the planted module: the check is green on it and red on the fault.
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", source))
+    check(*arguments)
+    runner_sources.plant(tmp_path, "", faulty)
+    with pytest.raises(AssertionError):
+        check(*arguments)
+
+
+def test_runner_literals_and_targeted_mode_read_every_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 13. Planted fault: a model id or a third targeted call site stands in a module of the map."""
+    source = runner_sources.runner_source()
+    planted = f'{source}\n\nPLANTED = ("acme-v1-free", dict(verify_mode="targeted"))\n'
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", planted))
+    assert runner_literals(("acme-v1-free",)) == ["acme-v1-free"]
+    assert targeted_mode_source_problems() == ["3 call sites name the targeted mode"]

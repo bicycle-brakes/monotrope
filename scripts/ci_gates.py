@@ -192,6 +192,14 @@ OHNE_AUFRUFER: dict[str, str] = {
         "maintainer's working tree and live system figures, which no CI checkout can stand in for; "
         "tests/test_run_report.py runs it against stand-ins"
     ),
+    "split_compare.py": (
+        "Entry point, not a gate - run by hand when a module is cut out of the runner: it compares the cut "
+        "with its base revision; tests/test_runner_modules_contract.py runs it on planted faults"
+    ),
+    "split_rename.py": (
+        "Entry point, not a gate - run by hand when a module is cut out of the runner: it rewrites the test "
+        "patch sites; tests/test_runner_modules_contract.py runs it on planted sources"
+    ),
     "stage2.py": (
         "Entry point, not a gate — starts the stage-2 reviewers on the maintainer's machine, with a "
         "subscription and a credential no CI step holds; tests/test_stage2.py runs it against stand-ins"

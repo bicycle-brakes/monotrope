@@ -15,9 +15,12 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import ramp_valves  # noqa: E402
+import runner_sources  # noqa: E402
 
 CHANGE = "commit-identity"
 
@@ -112,10 +115,22 @@ def test_commit_identity_plan_reruns_the_full_check_before_phase_6() -> None:
     assert "Before phase 6, after the last repair" in steps, "the plan names no full check on the final head"
     assert "the full `make verify` runs on the final head" in steps
     assert "L1-20" in steps and "require_fresh_full_verification" in steps
-    runner = _read(REPO_ROOT / "scripts" / "stage2.py")
+    runner = runner_sources.runner_source()
     # The entry is found by its name and leading parameters: review-fewer-rounds added keyword-only
     # parameters to it, and this test asks what the entry does, not how it is called.
     review = runner.split("\ndef review(root: Path, change: str", 1)
     assert len(review) == 2, "the runner has no phase-6 entry `review`"
     body = review[1].split("\ndef ", 1)[0]
     assert "require_fresh_full_verification(" in body, "phase 6 starts a reviewer without the full check"
+
+
+def test_commit_identity_full_check_entry_is_read_in_every_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """runner-modules criterion 13. Planted fault: `review` in a module of the map starts without the full check."""
+    module = "def review(root: Path, change: str) -> None:\n    pass\n"
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", module))
+    with pytest.raises(AssertionError, match="without the full check"):
+        test_commit_identity_plan_reruns_the_full_check_before_phase_6()
+    runner_sources.plant(tmp_path, "", f"{module[:-9]}    module.require_fresh_full_verification(root, change)\n")
+    test_commit_identity_plan_reruns_the_full_check_before_phase_6()
