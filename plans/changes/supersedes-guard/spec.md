@@ -32,8 +32,8 @@ At commit `2bd8a72e2`, research found that the registry resolves a truthy `super
    *Refuted by:* a list, mapping, number, boolean, empty string or string with a NUL character causes a traceback, passes silently or gets another message, or a finding of another artefact in the same run is lost.
 2. When `supersedes` is absent or null, the registry emits no missing-target BLOCK for that pointer.
    *Refuted by:* an absent or null value produces such a BLOCK.
-3. When `supersedes` is a path string, the registry resolves it exactly as today, joined to the repository root, and reports the existing missing-target BLOCK if the target does not exist.
-   *Refuted by:* an existing root-relative target is rejected or a missing target is accepted.
+3. When `supersedes` is a path string, the registry resolves it exactly as today, joined to the repository root, and reports the existing missing-target BLOCK if the target does not exist or the lookup itself raises `OSError` (a path component over the name limit, an unreadable directory); the check then completes.
+   *Refuted by:* an existing root-relative target is rejected, a missing target is accepted, or a lookup that raises ends the run.
 
 ## Non-goals
 
@@ -46,7 +46,7 @@ None beyond the non-goals.
 ## Definition of Done
 
 - `make verify` green.
-- Tests in the registry's test file, each red on the planted fault it names: each of the six value kinds of criterion 1, with a second artefact whose own finding still appears; an absent and a null value (2); an existing and a missing path string (3).
+- Tests in the registry's test file, each red on the planted fault it names: each of the six value kinds of criterion 1, with a second artefact whose own finding still appears; an absent and a null value (2); an existing path, a missing path and a name over the file system's limit (3). The NUL case already behaves so today; its planted fault is a guard that skips such a string or gives it another message.
 - Documents, models and ADRs moved with the code: none beyond these change artefacts.
 - Protected areas untouched and non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes bead `coding-harness-ets4` and its last commit carries `Closes-Bead: coding-harness-ets4`.
