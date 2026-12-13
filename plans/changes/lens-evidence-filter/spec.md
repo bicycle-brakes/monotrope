@@ -68,3 +68,7 @@ A **sidecar** is a file `research_records.is_evidence_path` accepts: `research-e
 [DETAIL] Use a three-hour phase-4 appetite including repairs: this is a bounded change to review input and its regressions, with a stop if the legacy format takes longer.
 
 [DETAIL] Apply the same exclusion to saved input at the point it is consumed: existing snapshots may predate the repair, and a changed input must have a distinct revision.
+
+[DETAIL] S-9: the existing filter decides, header reading included, and it is not changed (Q-1, and the paid review shares it); criteria 1 and 2 are read over diff headers without a space or git quoting, the only form a change folder slug and a 32-hex sidecar name produce.
+
+[DETAIL] S-10: the sentence in prompts/04b-review-loop.md describes the phase and is not the per-diff note the Non-goals exclude; it stands where the free round's whole diff is named, outside the "For the reviewer" section, so the free round's prompt does not carry it.
