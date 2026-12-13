@@ -40,3 +40,20 @@ context: |
 Not asked of the maintainer (he is away). The night run's rule allows it: the choice stays inside this lane, is a default with an override and is undone by a later pull request. The pull request names the number for him to change.
 
 In the context of an incident the admission could not see, facing no stated number, we decided to copy the memory floor's behaviour with a floor of 5 GiB on the worktree's filesystem, to stop before the disk is full without refusing on an ordinary day, accepting that the number is chosen and not measured. — 2026-12-13
+
+## Q-2 · The details the cheap spec round asked for
+
+asked: 2026-12-13
+answer: 'follow the memory floor: same place in the admission, same interval and deadline, same exit statuses, an unknown reading admits, the wait counts as admission wait; the reading is taken for the working directory'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: the cheap spec round (34 rows) asked where the disk gate sits, what it measures, which statuses it returns and what a wait counts as.
+  Intention: one behaviour for both floors, so an operator learns it once.
+  Today: the memory gate answers each of these in `scripts/verify_lock.py`.
+  Repository change: the acceptance criteria, non-goals and Definition of Done of this change's spec.
+  Architecture change: none.
+
+Not asked of the maintainer (he is away); stays inside this lane and can be changed by a later pull request. Two points were not free choices of the memory floor: the directory measured (the working directory, because the admission takes no root) and the unit of the diagnostic (GiB, one decimal).
+
+In the context of a second floor beside an existing one, facing many small choices, we decided to copy the memory gate and to measure the working directory, to keep one behaviour, accepting that a disk wait holds an admission slot as a memory wait does and that a `--root` on another volume is not measured. — 2026-12-13

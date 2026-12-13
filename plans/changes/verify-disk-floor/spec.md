@@ -28,32 +28,32 @@ On 2026-11-01 a full disk stopped four lane jobs and verification, including tem
 
 ## Acceptance criteria
 
-1. When a new verification admission checks disk space, it measures bytes available to the invoking user on the filesystem of the worktree being verified.
-   *Refuted by:* A different filesystem or space unavailable to the user determines the reading.
-2. When no disk-floor override is set or it is empty, the floor is 5 GiB (5 × 1024³ bytes).
-   *Refuted by:* A different default is used.
-3. When a valid disk-floor override is set, admission uses its value in GiB as the floor.
-   *Refuted by:* The configured value is ignored or interpreted in another unit.
-4. If the override is not a finite nonnegative number, admission refuses before protected work with a diagnostic.
-   *Refuted by:* An invalid value admits work or is refused without identifying the configuration error.
-5. When a readable disk measurement equals or exceeds the floor, the disk check admits the work.
-   *Refuted by:* Equality or a higher reading remains blocked by the disk check.
-6. While readable disk measurements remain below the floor, admission waits and reports the reading and floor, rechecking every 30 seconds.
-   *Refuted by:* Work starts, the wait is silent, or a recheck uses a different interval.
-7. When disk readings stay below the floor for 60 minutes from the first low reading, admission refuses before protected work and reports the floor and last reading.
-   *Refuted by:* Work starts, the wait continues beyond the deadline's next check, or the diagnostic omits either value.
-8. When disk space cannot be measured, admission reports the unknown reading and proceeds without a disk reading.
-   *Refuted by:* An unreadable measurement silently passes or blocks work.
-9. When a job waits at the disk floor, its admission output identifies disk space as the reason for waiting.
-   *Refuted by:* The job output presents the wait without identifying disk space.
-10. When disk admission refuses for a sustained low reading, both public verification entry points return the same resource-refusal exit status as the memory floor.
-    *Refuted by:* Either entry point starts protected work or returns a different status.
-11. When a protected child reuses an existing admission, it does not acquire a second disk admission.
-    *Refuted by:* The nested entry waits or refuses on an additional disk measurement.
+The disk floor is a second gate of the admission and behaves like the memory floor in everything the criteria below do not set differently (`decisions.md`, Q-1 and Q-2).
+
+Terms: **disk reading** is the free space, available to the invoking user, of the filesystem that holds the working directory of the process taking the admission. **Override** is the environment variable `HARNESS_VERIFY_DISK_FLOOR`, a number of GiB (1 GiB = 1024³ bytes). The **entry points** are the command-line interfaces of `scripts/verify_lock.py` and `scripts/verify_run.py`.
+
+1. A new admission takes a disk reading after the memory gate admits it, while it holds its slot and before protected work starts.
+   *Refuted by:* protected work starts without a disk reading, or the reading comes from another filesystem than that of the working directory.
+2. With the override absent or empty the floor is 5 GiB; with a finite number of at least 0 it is that many GiB; the override reaches local child checks as the memory floor's override does.
+   *Refuted by:* another default, another unit, or a child check that falls back to the default while the parent had an override.
+3. An override that is neither empty nor a finite number of at least 0 refuses the new admission with a diagnostic naming the variable, with the exit status of an invalid memory floor.
+   *Refuted by:* work is admitted, the variable is not named, or an entry point returns another status. A nested entry that reuses an admission parses nothing.
+4. A reading at or above the floor admits.
+   *Refuted by:* equality or a higher reading waits or refuses.
+5. While the reading is below the floor, the admission waits, rechecks at the memory gate's interval and logs on every recheck one line that names free disk, the reading and the floor, both in GiB with one decimal.
+   *Refuted by:* work starts, a recheck passes without that line, or the line omits disk, the reading or the floor.
+6. When the reading has stayed below the floor for the memory gate's deadline, counted from the first low disk reading, the admission refuses at the first check at or past that time, before protected work, naming the floor and the last reading, with the exit status of a memory floor refusal at both entry points.
+   *Refuted by:* work starts, the wait continues past that check, a value is missing, or an entry point returns another status.
+7. An unreadable disk reading, the first or a later one, is logged as unknown and admits.
+   *Refuted by:* an unreadable reading blocks, or passes silently.
+8. The disk wait is part of the admission's wait wherever the memory wait is: the published wait, the recorded duration and the extension of a caller's time limit.
+   *Refuted by:* a wait at the disk floor counts against the caller's step limit or is missing from the recorded wait.
+9. A nested entry that reuses an admission takes no disk reading.
+   *Refuted by:* a nested entry waits or refuses on disk.
 
 ## Non-goals
 
-Continuous disk monitoring, freeing space, monitoring other filesystems, changing the memory floor or changing admission concurrency are out of scope.
+Continuous disk monitoring, freeing space, monitoring other filesystems (also that of a `verify_run.py --root` on another volume than the working directory), changing the memory floor or changing admission concurrency are out of scope.
 
 ## Protected areas
 
@@ -62,7 +62,8 @@ None beyond the non-goals.
 ## Definition of Done
 
 - `make verify` green.
-- Documents changed with the code: this spec and `plan.md`; no ADR.
+- Documents changed with the code: the module docstring of `scripts/verify_lock.py`, the admission text in `docs/WORKFLOW.md` (which today says free disk space is not checked), this spec and `plan.md`; no ADR.
+- Tests use the override or an injected reader, never the machine's real free space, and tests that shorten the memory gate's interval and deadline stay green.
 - Protected areas and non-goals checked against the pull request file list.
 - The pull request closes bead `coding-harness-87b0`; its last commit carries `Closes-Bead: coding-harness-87b0`.
 - Special runs: none.
