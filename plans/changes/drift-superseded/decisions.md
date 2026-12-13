@@ -74,3 +74,20 @@ context: |
 Not asked of the maintainer (he is away). The choice keeps the drift line in every doubtful case, stays inside this lane and can be changed by a later pull request.
 
 In the context of a rule two folders could satisfy by pointing at each other, facing a circle or a dead end behind a valid-looking pointer, we decided to follow the chain to a live artefact, to keep Q-1's condition meaningful, accepting a few more lines of code and two more tests. — 2026-12-13
+
+## Q-4 · Whose bead, and a successor that cannot be read
+
+asked: 2026-12-13
+answer: 'the bead the folder spec names must be closed; a successor whose status cannot be read settles nothing'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: the second spec round showed that the spec did not say whose closed bead makes a folder replaced, nor what an unreadable successor counts as.
+  Intention: keep the condition of Q-1, so that the line cannot be stamped away.
+  Today: both replaced folders name closed beads and point to readable specs.
+  Repository change: the terms, acceptance criteria and test list of this change's spec.
+  Architecture change: none.
+
+Not asked of the maintainer (he is away). Both choices keep the drift line in every doubtful case, stay inside this lane and can be changed by a later pull request.
+
+In the context of two cases the rule left open, facing an open bead behind a replaced spec and a successor with broken frontmatter, we decided that the line stays in both, to keep Q-1's condition meaningful, accepting that a folder stays listed until its bead is closed and its successor is readable. — 2026-12-13
