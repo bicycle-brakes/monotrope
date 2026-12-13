@@ -74,26 +74,26 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2_research_judge.py::test_every_candidate_has_valid_rating — an omitted or unknown rating is accepted
-- 2: not yet written tests/test_stage2_research_judge.py::test_recommended_item_requires_recommendation — an empty recommendation is accepted
-- 3: not yet written tests/test_research_handoff.py::test_unanswered_blocking_item_blocks — an unanswered blocking item passes
-- 4: not yet written tests/test_research_handoff.py::test_unanswered_recommendation_does_not_block — its missing answer alone fails
-- 5: not yet written tests/test_research_synthesis.py::test_recommendations_appear_in_report — the report omits a recommendation
-- 6: not yet written tests/test_research_handoff.py::test_raised_recommendation_requires_answer — a raised unanswered item passes
-- 7: not yet written tests/test_stage2_research_judge.py::test_folded_group_lists_all_sources — a source disappears
-- 8: not yet written tests/test_stage2_research_judge.py::test_group_preserves_disagreement — identical claim sets produce multiple items, lose a distinct summary or repeat an identical summary
-- 9: not yet written tests/test_research_handoff.py::test_groups_never_cross_runs — a group combines runs
-- 10: not yet written tests/test_research_handoff.py::test_old_run_keeps_evidence_ids_and_obligations — an old record changes or an unanswered item passes
-- 11: not yet written tests/test_research_handoff.py::test_invalid_group_coverage_fails_closed — missing, duplicate or unknown sources pass
+- 1: tests/test_stage2_research_judge.py::test_every_candidate_has_valid_rating — an omitted or unknown rating is accepted
+- 2: tests/test_stage2_research_judge.py::test_recommended_item_requires_recommendation — an empty recommendation is accepted
+- 3: tests/test_research_handoff.py::test_unanswered_blocking_item_blocks — an unanswered blocking item passes
+- 4: tests/test_research_handoff.py::test_unanswered_recommendation_does_not_block — its missing answer alone fails
+- 5: tests/test_research_synthesis.py::test_recommendations_appear_in_report — the report omits a recommendation
+- 6: tests/test_research_handoff.py::test_raised_recommendation_requires_answer — a raised unanswered item passes
+- 7: tests/test_stage2_research_judge.py::test_folded_group_lists_all_sources — a source disappears
+- 8: tests/test_stage2_research_judge.py::test_group_preserves_disagreement — identical claim sets produce multiple items, lose a distinct summary or repeat an identical summary
+- 9: tests/test_research_handoff.py::test_groups_never_cross_runs — a group combines runs
+- 10: tests/test_research_handoff.py::test_old_run_keeps_evidence_ids_and_obligations — an old record changes or an unanswered item passes
+- 11: tests/test_research_handoff.py::test_invalid_group_coverage_fails_closed — missing, duplicate or unknown sources pass
 - 12: not a test — phase-6 review checks the ADR amendment and unchanged historical criteria with pointer
 - 13: not a test — phase-6 review compares the gate catalogue and instructions with criteria 3–6
 - 14: tests/test_research_handoff.py::test_a_lost_research_decision_turns_the_gate_red — a previously blocking lost decision passes
-- 15: not yet written tests/test_research_handoff.py::test_non_decision_obligations_always_block — a class, neighbour, disagreement or cross-run obligation passes unanswered
-- 16: not yet written tests/test_research_handoff.py::test_pending_asks_exclude_recommendations — an unraised recommendation appears as an ask
+- 15: tests/test_research_handoff.py::test_non_decision_obligations_always_block — a class, neighbour, disagreement or cross-run obligation passes unanswered
+- 16: tests/test_research_handoff.py::test_pending_asks_exclude_recommendations — an unraised recommendation appears as an ask
 - 17: not a test — phase-6 review checks the missing ADR 0020 change-log line is present
 - 18: not a test — phase-6 review checks the judge prompt against each blocking and recommendation condition; an omitted condition fails
 - 19: not a test — phase-6 review checks the spec instructions require a reasoned departure; silence about a departure fails
-- 20: not yet written tests/test_research_handoff.py::test_adr_amendment_states_the_rule — a missing or hollow labelled sentence passes
+- 20: tests/test_research_handoff.py::test_adr_amendment_states_the_rule — a missing or hollow labelled sentence passes. It reads ADR 0020 once the amendment holds a label or the temporary draft 0031 is gone; until then only its planted counterexamples run, because the orchestrator writes the amendment after the implement attempt
 
 ## Out of scope
 
@@ -105,3 +105,4 @@ Do not change existing evidence, unrelated routing, libraries or error formats. 
 2026-12-12 18:50:26–18:53:18 UTC, 172 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 19:13:21–19:15:11 UTC, 110 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 21:59:06–22:01:15 UTC, 130 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-13 00:35:59–00:51:57 UTC, 958 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_atomic_test_log.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_enqueue_pr.py`, `tests/test_explore_provenance.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_model_registry_admission.py`, `tests/test_outcome_test.py`, `tests/test_pi_contract.py`, `tests/test_provenance.py`, `tests/test_question_frontier.py`, `tests/test_research_capture.py`, `tests/test_research_handoff.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_free.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_repository_pathlock.py`, `tests/test_stage2_research_availability.py`, `tests/test_stage2_research_catalog.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_judge.py`, `tests/test_stage2_research_snapshot.py`, `tests/test_stage2_research_store.py`, `tests/test_stage2_research_substitute.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_standin_call_counter.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
