@@ -1321,3 +1321,19 @@ context: |
   Architecture change: none.
 
 In the context of later modules that still read each other in circles, facing an order that rested on a level they do not have, we decided to cut next the module that needs the fewest reassignments, ties by name (maintainer, relayed by the watch session), so that the order can be computed from the map, accepting that it can shift when the map changes. It does not grant the re-check after the repair. — 2026-12-14
+
+## Q-67 · Further rounds after the re-check of 21:44 UTC while the maintainer is away
+
+asked: 2026-12-14
+answer: '"A, aber mit 3"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: each of the last four re-checks of phase 6 brought two new rows, and every round (repair plus re-check) needed the maintainer's word.
+  Intention: small rows are closed overnight, and whatever touches a decision of the maintainer waits for them.
+  Today: the one re-check granted at 21:44 UTC is pending; it does not count toward this answer.
+  Recommendation: A, up to two further rounds without asking, only if the rows are small and touch no decision of the maintainer. The maintainer took A with three rounds. The answer was read at 21:56 UTC in the watch session's window and relayed by it; the night session did not hear it itself.
+  Repository change: none by this answer; the rounds change only what their rows name.
+  Architecture change: none.
+
+In the context of re-checks that keep bringing small rows overnight, facing a lane that would stand still until the morning, we decided to allow up to three further rounds of repair plus one re-check (maintainer, relayed by the watch session), so that small rows close without a question, accepting that the sessions judge what is small. The watch session reads the rows against the code before each round, and without its answer no round starts. A row that touches a decision of the maintainer, the module map, a criterion or ADR 0031, or that either session does not call small, stops the whole round. It does not cover enqueueing pull request 555. — 2026-12-14
