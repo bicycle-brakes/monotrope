@@ -105,9 +105,16 @@ def test_missing_failure_detail_is_reported(tmp_path: Path, monkeypatch: pytest.
         ],
     )
     expected = f"tests.x::test_blank\n    {UNAVAILABLE}\ntests.x::test_empty\n    {UNAVAILABLE}\n\n"
-    for states in (cases, dict(cases)):  # the second is a caller with pass and fail states only
-        detail = _unexpected(probe.pruefe(faelle=states)).detail
-        assert detail.startswith(expected), detail
+    detail = _unexpected(probe.pruefe(faelle=cases)).detail
+    assert detail.startswith(expected), detail
+
+
+def test_plain_states_do_not_claim_an_empty_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2, L3-1. Planted fault: a copied map loses the text and the note says the report held none."""
+    cases = _cases(tmp_path, monkeypatch, [("tests.x::test_red", _element("failure", "E   assert 2 == 1"))])
+    detail = _unexpected(probe.pruefe(faelle=dict(cases))).detail
+    note = f"{UNAVAILABLE} (the caller passed only pass and fail states)"
+    assert detail.startswith(f"tests.x::test_red\n    {note}\n\n"), detail
 
 
 def test_failure_detail_is_bounded_and_marked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -588,12 +588,16 @@ def fahre() -> Cases:
 # ---------------------------------------------------------------------------
 
 
-def _evidence(names: list[str], details: dict[str, list[str]]) -> str:
+def _evidence(names: list[str], faelle: Cases | dict[str, bool]) -> str:
     """Each name with its own failure detail under it."""
-    return "\n".join(
-        name + "\n" + textwrap.indent("\n".join(details.get(name, [])) or "no failure detail available", "    ")
-        for name in names
-    )
+    note = "no failure detail available"
+    details: dict[str, list[str]] = {}
+    if isinstance(faelle, Cases):
+        details = faelle.details
+    else:
+        # A copied or merged map loses the texts; the note must not claim the report held none.
+        note += " (the caller passed only pass and fail states)"
+    return "\n".join(name + "\n" + textwrap.indent("\n".join(details.get(name, [])) or note, "    ") for name in names)
 
 
 def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
@@ -655,7 +659,7 @@ def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
         # The names stand last: a reader that keeps only the tail of a report still sees all of them.
         v.block(
             f"{len(unerklaert)} red case(s) without a declared reason",
-            _evidence(unerklaert[:25], getattr(faelle, "details", {})) + "\n\n" + name_block,
+            _evidence(unerklaert[:25], faelle) + "\n\n" + name_block,
         )
 
     # The third direction, found in a cross-reading on 2026-09-08: an entry whose
