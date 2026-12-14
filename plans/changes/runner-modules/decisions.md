@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -1200,3 +1200,22 @@ Answered on 2026-12-13 at about 15:15 UTC in the attended session claude-mp (bea
 
 In the context of a lock on the runner file during the split, facing a kit proof date that the full reading would hold back for all later cuts, we decided to read "until stage 1 has merged" as until the first move has merged and to let the date of 2026-12-21 slip, so that the registry slice can start after one merge, accepting that later cuts and the registry slice change the file side by side. — 2026-12-13
 
+## Q-60 · Which forms the rename script and the comparison script must handle
+
+asked: 2026-12-14
+answer: '"A"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: three final reviews in a row found new gaps in `scripts/split_rename.py` and `scripts/split_compare.py` (3, 2 and 2 rows); nothing said which forms they must handle.
+  Intention: one list to repair against and to review against, instead of one more form per review.
+  Today: five of the seven rows are repaired; open are `import <module> as <alias>` in the rename script and two definitions in swapped order in the comparison script.
+  Recommendation: the list below with its principle (option A). Alternatives: B the list without the principle, C something else.
+  Repository change: criteria 14 and 15 name the forms; then one repair.
+  Architecture change: none.
+
+The list. The comparison script reports: (1) a changed definition, decorators, default values and docstrings included; (2) a missing, an added or a doubled definition; (3) a changed read where a parameter or a local variable bears the name of the module or of the moved name, nested functions included; (4) a changed order within either file. The rename script: (5) sets the import at module level even when the module is imported only inside a function; (6) does not count `import <module> as <alias>` as the import; (7) reports with file and line a patch site it cannot rewrite. The principle: the scripts must catch what would otherwise pass silently; what the full check turns red for certain is not a finding against the pull request.
+
+Answered on 2026-12-14 at 13:35 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. At 13:10 UTC the maintainer had chosen, the same way, to settle the list first and then repair once. The watch session put the seven points in short form: for point 3 it named the parameter only, not the local variable and the nested functions, and for point 7 it left out the examples. The wording of those details is the night session's.
+
+In the context of two helper scripts whose proof carries the whole split, facing a new gap in every review, we decided to fix the list of forms and the principle first (maintainer, relayed by the watch session), so that one repair and one review have an end, accepting that a form outside the list that fails loudly is found by the full check and not by the scripts. — 2026-12-14
