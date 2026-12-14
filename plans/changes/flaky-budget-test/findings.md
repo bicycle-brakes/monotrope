@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-12
 created: 2026-12-12
 last_reviewed: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-15
 supersedes: null
 superseded_by: null
 bead: coding-harness-q0l5
@@ -543,3 +543,18 @@ Reviewer session: codex 01a26e18-dafc-77d2-963e-acae95af2b10 — a fresh session
 Stage-2 call, 2026-12-13: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1632 files, 7954 commits, 12 rules.
 
 Runner restoration, 2026-12-13: repair · attempt 1 · route codex — lifecycle fields: plans/changes/flaky-budget-test/plan.md, plans/changes/flaky-budget-test/spec.md — unchanged
+
+Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1659 files, 8199 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-14
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | tests/test_stage2.py::_forbid_real_waits_and_processes | The process guard replaces `subprocess.Popen` but leaves `os.system` available. During the budget exercise, `os.system("echo quick")` starts the selected gate through a real shell instead of raising an error, so a scheduler that uses that process-start path can bypass the guard. Mechanism: unguarded-process-start; Choke point: _forbid_real_waits_and_processes (criterion 3) | Codex | open | — |
+
+Reviewed commit: 89eda1699258fe2d331079366cae19706a76fff2
+
+Phase 6 budget route: authorization maintainer-2026-12-14-2204-relayed · mechanism one re-check of the last repair at the head of pull request 568, granted by the maintainer at 22:04 UTC, relayed by the watch session · repair revision 89eda1699258fe2d331079366cae19706a76fff2
+
+Phase 6 verdict: codex 01a276c7-8509-7b31-b6d0-99ce330f5638, 2026-12-14
+Reviewer session: codex 01a276c7-8509-7b31-b6d0-99ce330f5638 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
