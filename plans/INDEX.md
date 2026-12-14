@@ -1094,4 +1094,6 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/verify-lock-marker-race/plan.md`](changes/verify-lock-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/research.md`](changes/verify-lock-marker-race/research.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/spec.md`](changes/verify-lock-marker-race/spec.md) | draft | done | 2026-12-12 | coding-harness-tw6g |
+| [`changes/watch-enqueue-command/decisions.md`](changes/watch-enqueue-command/decisions.md) | draft | none | 2026-12-14 | coding-harness-uzos |
+| [`changes/watch-enqueue-command/research.md`](changes/watch-enqueue-command/research.md) | draft | none | 2026-12-14 | coding-harness-uzos |
 | [`specs/implementation-verification/spec.md`](specs/implementation-verification/spec.md) | accepted | done | 2026-10-08 | coding-harness-mfv |
