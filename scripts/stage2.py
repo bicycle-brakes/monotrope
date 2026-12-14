@@ -8378,7 +8378,7 @@ def lens_input(diff: str) -> str:
     """
     kept = drop_evidence_files(diff)
     if diff.strip() and not kept.strip():
-        raise Refused("nothing is left to review: the change diff holds only research evidence sidecars.")
+        raise Refused("nothing is left to review: the lens input holds only research evidence sidecars.")
     return kept
 
 
