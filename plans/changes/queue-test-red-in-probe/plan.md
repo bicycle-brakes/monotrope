@@ -28,7 +28,7 @@ Starts unless you say stop.
 
 ## Files and steps
 
-1. In `scripts/kit/probe.py`, call pytest with `--tb=short` so the report names file and line, and carry JUnit failure and error messages and bodies alongside case states before the temporary tree is removed; associate each unexpected red case with its own detail in the blocking verdict, cap detail per case at its last 2,000 characters with a marker, and state when detail is unavailable. Preserve existing verdict policy, counts, exit codes and measurement mapping; adapt the existing case-map callers without creating a separate probe route.
+1. In `scripts/kit/probe.py`, call pytest with `--tb=short` so the report names file and line, and carry JUnit failure and error messages and bodies alongside case states before the temporary tree is removed; associate each unexpected red case with its own detail in the blocking verdict, cut detail per case to its first 500 and last 1,500 characters with a line naming the count left out, and state when detail is unavailable. Preserve existing verdict policy, counts, exit codes and measurement mapping; adapt the existing case-map callers without creating a separate probe route.
 2. In `tests/test_kit_probe.py`, exercise parsing through verdict rendering with synthetic JUnit reports: failed tests, collection errors, multiple cases, missing text, truncation, declared reds, and measurement output; compare outcomes and counts with and without detail. Adjust existing probe fixtures and callers in `tests/test_kit.py` if the case representation changes.
 3. In `plans/changes/queue-test-red-in-probe/plan.md`, update ledger entries as tests are written and record phase-4 time. No held path needs an implementation edit.
 
