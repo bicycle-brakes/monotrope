@@ -28,6 +28,9 @@ PROGRAMS = {"claude-code", "codex", "pi", "stage2-research-swarm"}
 # a file's last change is read from git, never from a date written in the file.
 GATE = "research-census"
 PENDING = {"status": "pending", "approved_by": None, "approved_at": None}
+MERGE_TAG = "tag:yaml.org,2002:merge"
+# A sequence with one of these tags is one record written as pairs, not a list of records.
+PAIR_TAGS = {"tag:yaml.org,2002:omap", "tag:yaml.org,2002:pairs"}
 SINGLE_PUBLICATION = re.compile(r"(?m)^## Runner exploration — (\d{4}-\d{2}-\d{2})[ \t]*\r?\n\s*\S")
 SWARM_DAY = re.compile(r"(?m)^## Research swarm — (\d{4}-\d{2}-\d{2})[ \t]*\r?$")
 
@@ -178,12 +181,61 @@ def metadata_problems(
     return problems
 
 
-def model_attribution(producer) -> bool:
-    """Whether a producer record names a model: a ``model`` key of any value, or ``kind: llm-session``."""
-    records = producer if isinstance(producer, list) else [producer]
-    return any(
-        isinstance(record, Mapping) and ("model" in record or record.get("kind") == "llm-session") for record in records
-    )
+def _key_identity(key: yaml.Node) -> object:
+    return (key.tag, key.value) if isinstance(key, yaml.ScalarNode) else key
+
+
+def _written_pairs(node: yaml.MappingNode) -> list[tuple[yaml.Node, yaml.Node]]:
+    """The pairs of a written mapping, its merge keys resolved as YAML resolves them.
+
+    Every own pair counts, one a later duplicate hides included; a merged pair counts unless an own
+    key or a higher-ranking merge source overrides it. Rewrites ``node`` in place: the merge keys
+    leave before the recursion, so a merge cycle ends.
+    """
+    own, groups = [], []
+    for key, value in node.value:
+        if key.tag == MERGE_TAG:
+            groups.append(value.value if isinstance(value, yaml.SequenceNode) else [value])
+        else:
+            own.append((key, value))
+    if not groups:
+        return own
+    node.value = own
+    taken = {_key_identity(key) for key, _ in own}
+    merged = []
+    # A later merge key outranks an earlier one; inside one merge list the first source wins.
+    for source in (source for group in reversed(groups) for source in group):
+        pairs = [pair for pair in _written_pairs(source) if _key_identity(pair[0]) not in taken]
+        taken.update(_key_identity(key) for key, _ in pairs)
+        merged.extend(pairs)
+    node.value = merged + own
+    return node.value
+
+
+def written_attribution(raw_header: str) -> bool:
+    """Whether any written ``produced_by`` field names a model, whatever the loaded header keeps.
+
+    The one owner of the rule: a record names a model by a ``model`` key of any value, or by
+    ``kind: llm-session``. What the loaded header shows was written, so it is covered too.
+    Reads the node tree, so a hidden duplicate field and every tag count. ``raw_header`` must
+    already have loaded as a mapping.
+    """
+    for field, value in _written_pairs(yaml.compose(raw_header)):
+        if field.value != "produced_by":
+            continue
+        is_list = isinstance(value, yaml.SequenceNode) and value.tag not in PAIR_TAGS
+        for record in value.value if is_list else [value]:
+            if isinstance(record, yaml.MappingNode):
+                pairs = _written_pairs(record)
+            elif isinstance(record, yaml.SequenceNode) and record.tag in PAIR_TAGS:
+                pairs = [pair for item in record.value for pair in _written_pairs(item)]
+            else:
+                continue
+            if any(
+                key.value == "model" or (key.value == "kind" and kind.value == "llm-session") for key, kind in pairs
+            ):
+                return True
+    return False
 
 
 def last_change_day(root: Path, relative: str) -> date | None:
@@ -244,7 +296,7 @@ def _file_findings(path: Path, relative: str, text_findings: list[str]) -> None:
     except ValueError as error:
         text_findings.append(f"{relative}: {error}")
         program, publication_day = None, None
-    if program or model_attribution(header.get("produced_by")) or header.get("provenance") == "ai-drafted-reviewed":
+    if program or header.get("provenance") == "ai-drafted-reviewed" or written_attribution(frontmatter.group(1)):
         text_findings.extend(
             f"{relative}: {problem}"
             for problem in metadata_problems(header, frontmatter.group(1), program, publication_day)

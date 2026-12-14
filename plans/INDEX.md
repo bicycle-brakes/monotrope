@@ -999,6 +999,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-13-swarm-test-speed/plan.md`](changes/archive/2026-12-13-swarm-test-speed/plan.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/archive/2026-12-13-swarm-test-speed/research.md`](changes/archive/2026-12-13-swarm-test-speed/research.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/archive/2026-12-13-swarm-test-speed/spec.md`](changes/archive/2026-12-13-swarm-test-speed/spec.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
+| [`changes/census-attribution-forms/decisions.md`](changes/census-attribution-forms/decisions.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/findings.md`](changes/census-attribution-forms/findings.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/plan.md`](changes/census-attribution-forms/plan.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/research.md`](changes/census-attribution-forms/research.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/spec.md`](changes/census-attribution-forms/spec.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
 | [`changes/census-producer-kind/decisions.md`](changes/census-producer-kind/decisions.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
 | [`changes/census-producer-kind/findings.md`](changes/census-producer-kind/findings.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
 | [`changes/census-producer-kind/plan.md`](changes/census-producer-kind/plan.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
@@ -1038,6 +1043,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/job-record-in-tests/research.md`](changes/job-record-in-tests/research.md) | draft | none | 2026-12-13 | coding-harness-1cza |
 | [`changes/job-record-in-tests/spec.md`](changes/job-record-in-tests/spec.md) | draft | done | 2026-12-13 | coding-harness-1cza |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
+| [`changes/machine-facts-private-scripts/decisions.md`](changes/machine-facts-private-scripts/decisions.md) | draft | none | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/findings.md`](changes/machine-facts-private-scripts/findings.md) | draft | none | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/plan.md`](changes/machine-facts-private-scripts/plan.md) | draft | done | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/research.md`](changes/machine-facts-private-scripts/research.md) | draft | none | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/spec.md`](changes/machine-facts-private-scripts/spec.md) | draft | done | 2026-12-14 | coding-harness-wblp |
 | [`changes/no-system-python/decisions.md`](changes/no-system-python/decisions.md) | draft | none | 2026-12-12 | coding-harness-nysb |
 | [`changes/no-system-python/findings.md`](changes/no-system-python/findings.md) | draft | none | 2026-12-12 | coding-harness-nysb |
 | [`changes/no-system-python/plan.md`](changes/no-system-python/plan.md) | draft | done | 2026-12-12 | coding-harness-nysb |
@@ -1046,6 +1056,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
+| [`changes/queue-test-red-in-probe/decisions.md`](changes/queue-test-red-in-probe/decisions.md) | draft | none | 2026-12-14 | coding-harness-wy5q |
+| [`changes/queue-test-red-in-probe/findings.md`](changes/queue-test-red-in-probe/findings.md) | draft | none | 2026-12-14 | coding-harness-wy5q |
+| [`changes/queue-test-red-in-probe/plan.md`](changes/queue-test-red-in-probe/plan.md) | draft | done | 2026-12-14 | coding-harness-wy5q |
+| [`changes/queue-test-red-in-probe/research.md`](changes/queue-test-red-in-probe/research.md) | draft | none | 2026-12-14 | coding-harness-wy5q |
+| [`changes/queue-test-red-in-probe/spec.md`](changes/queue-test-red-in-probe/spec.md) | draft | done | 2026-12-14 | coding-harness-wy5q |
 | [`changes/research-blocking-items/decisions.md`](changes/research-blocking-items/decisions.md) | draft | none | 2026-12-12 | coding-harness-6swr |
 | [`changes/research-blocking-items/design.md`](changes/research-blocking-items/design.md) | draft | none | 2026-12-12 | coding-harness-6swr |
 | [`changes/research-blocking-items/findings.md`](changes/research-blocking-items/findings.md) | draft | none | 2026-12-12 | coding-harness-6swr |
