@@ -200,17 +200,20 @@ def module_graph(root: Path) -> tuple[list[str], dict[str, set[str]]]:
     present = existing_modules(root)
     problems: list[str] = []
     edges: dict[str, set[str]] = {}
+    facade = ast.parse((root / "scripts" / "stage2.py").read_text(encoding="utf-8"))
+    runner_names = set(definitions(facade.body))
     for name, path in present.items():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         imported = _imported(tree)
         if "stage2" in imported:
             problems.append(f"{name} imports the facade")
-        if any(isinstance(node, ast.arg) and node.arg == "runner" for node in ast.walk(tree)):
+        parameters = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)}
+        runner_access = split_compare.parameter_reads(tree, runner_names)
+        if "runner" in parameters or runner_access:
             problems.append(f"{name} takes a runner object")
         if any(isinstance(n, ast.Subscript) and ast.unparse(n.value) == "sys.modules" for n in ast.walk(tree)):
             problems.append(f"{name} reads sys.modules")
         edges[name] = (imported & set(present)) - {name}
-    facade = ast.parse((root / "scripts" / "stage2.py").read_text(encoding="utf-8"))
     for node in ast.walk(facade):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
@@ -761,3 +764,32 @@ def test_compare_script_reports_each_kind_of_difference(side: str, old: str, new
     sources[side] = sources[side].replace(old, new, 1)
     problems = split_compare.compare(BASE_RUNNER, sources["facade"], sources["module"], "stage2_moved", HOMES)
     assert any(wanted in problem for problem in problems), problems
+
+
+def test_module_graph_rejects_runner_with_another_parameter_name(tmp_path: Path) -> None:
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "stage2_module_map.yaml").write_text("modules:\n  stage2_a:\n    definitions: []\n")
+    (scripts / "stage2.py").write_text("def today(): pass\n")
+    (scripts / "stage2_a.py").write_text("def go(context):\n    return context.today()\n")
+    try:
+        problems, _ = module_graph(tmp_path)
+    except AttributeError as exc:
+        pytest.fail(f"Runner parameter detection is unavailable: {exc}")
+    assert any("takes a runner object" in problem for problem in problems), problems
+
+
+def test_rename_import_is_visible_to_each_patch_scope() -> None:
+    source = (
+        b"import stage2\n\ndef first():\n    import stage2_moved\n"
+        b"\ndef second(monkeypatch):\n    monkeypatch.setattr(stage2, 'moved', 1)\n"
+    )
+    renamed = split_rename.rename_source(source, "stage2_moved", frozenset({"moved"}))
+    tree = ast.parse(renamed)
+    assert any(isinstance(n, ast.Import) and n.names[0].name == "stage2_moved" for n in tree.body)
+
+
+def test_compare_nested_parameter_does_not_shadow_outer_global() -> None:
+    base = "def outer():\n    def inner(helper):\n        return helper\n    return helper()\n"
+    head = "import stage2_moved\ndef outer():\n    def inner(helper):\n        return helper\n    return stage2_moved.helper()\n"
+    assert split_compare.compare(base, head, "", "stage2_moved", {"stage2_moved": frozenset({"helper"})}) == []

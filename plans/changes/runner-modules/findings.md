@@ -947,9 +947,9 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py::module_graph | A mapped module can receive the runner under a parameter named `context` and use `context.today()`: the architecture check only rejects a parameter literally named `runner`, so it accepts the prohibited coupling. Mechanism: runner-argument-name; Choke point: module_graph (criterion 4) | Codex | taken — the architecture check must reject the runner passed as any argument, with a planted case | — |
-| F-2 | MAJOR | SPEC | base | scripts/split_rename.py::_with_import | If a test file imports the moved module inside one function but patches `stage2.name` in another, the rename script changes the patch to use the moved module without adding an import in that function’s scope. The rewritten test raises `NameError` instead of patching the moved name. Mechanism: import-scope-blindness; Choke point: _with_import (criterion 14) | Codex | taken — the import has to stand in the scope the rewritten patch site reads, with a planted case | — |
-| F-3 | MINOR | SPEC | base | scripts/split_compare.py::_shape | A pure move can be reported as a changed definition when a nested function has a parameter with the same name as a moved global. The comparison treats that name as local throughout the outer definition, so it does not normalize a valid qualified read of the global outside the nested function. Mechanism: nested-scope-confusion; Choke point: _shape (criterion 15) | Codex | taken — a nested function's parameter must not hide a global outside that function, with a planted case | — |
+| F-1 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py::module_graph | A mapped module can receive the runner under a parameter named `context` and use `context.today()`: the architecture check only rejects a parameter literally named `runner`, so it accepts the prohibited coupling. Mechanism: runner-argument-name; Choke point: module_graph (criterion 4) | Codex | fixed — tests/test_runner_modules_contract.py::test_module_graph_rejects_runner_with_another_parameter_name | — |
+| F-2 | MAJOR | SPEC | base | scripts/split_rename.py::_with_import | If a test file imports the moved module inside one function but patches `stage2.name` in another, the rename script changes the patch to use the moved module without adding an import in that function’s scope. The rewritten test raises `NameError` instead of patching the moved name. Mechanism: import-scope-blindness; Choke point: _with_import (criterion 14) | Codex | fixed — tests/test_runner_modules_contract.py::test_rename_import_is_visible_to_each_patch_scope | — |
+| F-3 | MINOR | SPEC | base | scripts/split_compare.py::_shape | A pure move can be reported as a changed definition when a nested function has a parameter with the same name as a moved global. The comparison treats that name as local throughout the outer definition, so it does not normalize a valid qualified read of the global outside the nested function. Mechanism: nested-scope-confusion; Choke point: _shape (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_nested_parameter_does_not_shadow_outer_global | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1269,3 +1269,25 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-14: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1704 files, 8113 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1704 files, 8114 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/split_compare.py` +35 -9
+> - `scripts/split_rename.py` +16 -3
+> - `tests/test_runner_modules_contract.py` +37 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_runner_modules_contract.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - F-1: tests/test_runner_modules_contract.py::test_module_graph_rejects_runner_with_another_parameter_name: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-modules/attempt-1-20261214T112255946090Z-e1f6070d.md
+> ```
+
+Stage-2 call, 2026-12-14: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1704 files, 8115 commits, 12 rules.
+
+Runner restoration, 2026-12-14: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged

@@ -62,11 +62,24 @@ def _with_import(data: bytes, module: str) -> bytes:
     lines = data.splitlines(keepends=True)
     matches = [_IMPORT_LINE.match(line) for line in lines]
     wanted = module.encode()
-    if any(match and match[2] == wanted for match in matches):
+    if any(match and not match[1] and match[2] == wanted for match in matches):
         return data
-    anchor = next((i for i, match in enumerate(matches) if match and match[2] == FACADE.encode()), None)
+    anchor = next(
+        (i for i, match in enumerate(matches) if match and not match[1] and match[2] == FACADE.encode()), None
+    )
     if anchor is None:
-        return data
+        tree = ast.parse(data)
+        prefix = [n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "__future__"]
+        if (
+            tree.body
+            and isinstance(tree.body[0], ast.Expr)
+            and isinstance(tree.body[0].value, ast.Constant)
+            and isinstance(tree.body[0].value.value, str)
+        ):
+            prefix.append(tree.body[0])
+        place = max((n.end_lineno for n in prefix), default=0)
+        lines.insert(place, b"import " + wanted + b"\n")
+        return b"".join(lines)
     indent = matches[anchor][1]
     place = anchor + 1
     while place < len(lines) and matches[place] and matches[place][1] == indent and matches[place][2] < wanted:

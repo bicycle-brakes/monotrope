@@ -60,6 +60,40 @@ class _Unqualify(ast.NodeTransformer):
         self.homes = homes
         self.local = local
 
+    def _scope(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> ast.AST:
+        previous = self.local
+        args = node.args
+        local = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+        local.update(arg.arg for arg in (args.vararg, args.kwarg) if arg)
+
+        class Bindings(ast.NodeVisitor):
+            def visit_Name(self, item: ast.Name) -> None:
+                if isinstance(item.ctx, ast.Store):
+                    local.add(item.id)
+
+            def visit_FunctionDef(self, item: ast.FunctionDef) -> None:
+                local.add(item.name)
+
+            visit_AsyncFunctionDef = visit_FunctionDef
+
+            def visit_Lambda(self, item: ast.Lambda) -> None:
+                pass
+
+            def visit_ClassDef(self, item: ast.ClassDef) -> None:
+                local.add(item.name)
+
+        body = node.body if isinstance(node.body, list) else [node.body]
+        for statement in body:
+            Bindings().visit(statement)
+        self.local = previous | local
+        self.generic_visit(node)
+        self.local = previous
+        return node
+
+    visit_FunctionDef = _scope
+    visit_AsyncFunctionDef = _scope
+    visit_Lambda = _scope
+
     def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
         self.generic_visit(node)
         if (
@@ -72,17 +106,21 @@ class _Unqualify(ast.NodeTransformer):
         return node
 
 
+def parameter_reads(tree: ast.AST, names: set[str]) -> bool:
+    """Whether a parameter reads an attribute matching a runner definition."""
+    parameters = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)}
+    return any(
+        isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id in parameters
+        and node.attr in names
+        for node in ast.walk(tree)
+    )
+
+
 def _shape(node: ast.stmt, homes: dict[str, frozenset[str]]) -> str:
     """The statement's tree without positions, with tolerated qualifiers removed."""
-    local = {inner.arg for inner in ast.walk(node) if isinstance(inner, ast.arg)}
-    local |= {
-        inner.id
-        for statement in ast.walk(node)
-        if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda)
-        for inner in ast.walk(statement)
-        if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Store)
-    }
-    return ast.dump(_Unqualify(homes, local).visit(copy.deepcopy(node)))
+    return ast.dump(_Unqualify(homes, set()).visit(copy.deepcopy(node)))
 
 
 def _parts(
