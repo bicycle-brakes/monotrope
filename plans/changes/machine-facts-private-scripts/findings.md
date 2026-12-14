@@ -89,3 +89,25 @@ Spec review commit: 04a08dc6fda45bb2346ca6dcc386aca1998d321b
 | S-3 | MINOR | SPEC | base | spec.md, criterion 2 and its *Refuted by*; Terms (*Bytecode*); criterion 4's list | The only refuting case covers half of what the criterion claims. *Bytecode* is defined as a `*.pyc` file or a `__pycache__` folder, but the case plants a `*.pyc` directly in the folder of `machine_facts.py`, so in the copy's `scripts/` itself. The interpreter writes import bytecode one level deeper, as `scripts/__pycache__/<module>.cpython-312.pyc`, and that is what today's test guards with `rglob("*.pyc")` and a separate `__pycache__` comparison (`tests/test_machine_facts.py:478-482,519-520`). Input that shows the gap: a check whose readings list only `*.pyc` files at the top level of the copy's `scripts/`, and a command that writes `__pycache__/run_report.cpython-312.pyc` or creates an empty `__pycache__` and exits with 0. That check passes, although criterion 2 says it must fail, and no stated refutation shows it: the case of criterion 2 is still caught, criteria 1 and 3 are unaffected, and criterion 4's list of kept assertions does not name the bytecode comparison, so its diff check does not cover the weakening either. Whoever builds this must decide alone whether the `__pycache__` form needs its own red case. | Opus | taken — [DETAIL] S-3 in spec.md: three red cases, readings at every depth | — |
 
 Stage-2 call, 2026-12-14: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1703 files, 8136 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1703 files, 8137 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1703 files, 8137 commits, 12 rules.
