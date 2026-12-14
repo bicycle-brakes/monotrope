@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-14
 created: 2026-12-14
 last_reviewed: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 supersedes: null
 superseded_by: null
 bead: coding-harness-lny3
@@ -115,3 +115,7 @@ Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-
 Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1713 files, 8190 commits, 12 rules.
 
 Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1713 files, 8191 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1713 files, 8198 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1713 files, 8198 commits, 12 rules.
