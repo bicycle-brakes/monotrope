@@ -662,3 +662,59 @@ The answer was not only six-cell rows; what is not one is kept below as it came.
 > | R2-3 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::core_problems, exercised by test_core_modules_follow_the_core_rules | The one allowance the `cores` parameter exists for - a core importing another core - is never exercised: every call passes `cores=set()` (the repository has no core module and every planted source is checked against an empty set), so the `CORE_STDLIB \| cores` union, and the same union in the import branch, could drop the parameter or reject a sibling-core import and the test would stay green. The "lets it import only other cores and these modules" half of the core rule has no evidence. Mechanism: unexercised-cores-allowance |
 > | R2-4 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::test_rename_script_rewrites_patch_sites_and_nothing_else against scripts/split_rename.py::_sites | The plant covers only `setattr` (positional and dotted-string form) and one attribute assignment, although the script also claims `delattr`, `patch.object` and a deletion of `stage2.<name>`. Those three spellings are never planted, so a regression that stopped matching a deletion or `patch.object` would keep the test green while a slice's test file keeps a patch site on the facade and the readers of the moved name are wrong. Mechanism: unplanted-patch-spellings |
 > | R2-5 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::test_compare_script_accepts_a_pure_move against scripts/split_compare.py::_parts and ::_installs_facade | The pure-move fixture's facade carries only `__getattr__`, so the comparison's tolerance for the rest of the forwarding set - the class that refuses an assignment, the statement that installs it on the module object, and the list of moved names - is never exercised. A tolerance that no longer recognises those statements (or a renaming of them) would still pass the planted cases and only surface as a false difference at the first real cut, which is exactly the moment the comparison is meant to be trusted. Mechanism: untested-forwarding-tolerance |
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8087 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8088 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8088 commits, 12 rules.
