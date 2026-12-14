@@ -1298,8 +1298,8 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/split_compare.py:56 | The comparison accepts a changed call when a function parameter shadows the module name: `def f(stage2_moved): return helper()` can become `return stage2_moved.helper()` and still compare equal, although it now calls a method on the argument. A stage-1 change can therefore alter behavior while the pure-move comparison exits successfully. Mechanism: shadowed-module-qualifier; Choke point: _Unqualify (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_rejects_shadowed_module_qualifier | — |
-| F-2 | MAJOR | SPEC | base | scripts/split_compare.py:158 | The comparison accepts an added duplicate definition when its syntax matches an existing one. For example, duplicating a decorated function can execute its decorator twice, yet the comparison reports no difference because it checks membership rather than the number of earlier definitions. Mechanism: duplicate-definition-count; Choke point: compare (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_rejects_duplicate_definition | — |
+| F-1 | MAJOR | SPEC | base | scripts/split_compare.py:56 | The comparison accepts a changed call when a function parameter shadows the module name: `def f(stage2_moved): return helper()` can become `return stage2_moved.helper()` and still compare equal, although it now calls a method on the argument. A stage-1 change can therefore alter behavior while the pure-move comparison exits successfully. Mechanism: shadowed-module-qualifier; Choke point: _Unqualify (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_rejects_shadowed_module_qualifier | no |
+| F-2 | MAJOR | SPEC | base | scripts/split_compare.py:158 | The comparison accepts an added duplicate definition when its syntax matches an existing one. For example, duplicating a decorated function can execute its decorator twice, yet the comparison reports no difference because it checks membership rather than the number of earlier definitions. Mechanism: duplicate-definition-count; Choke point: compare (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_rejects_duplicate_definition | no |
 
 Reviewed commit: 635dd57f80ab89668baebeef6ba8b6f300325f2a
 
@@ -1311,3 +1311,23 @@ Reviewer session: codex 01a27473-6aca-7292-bdbd-df0859247366 — a fresh session
 Stage-2 call, 2026-12-14: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1704 files, 8121 commits, 12 rules.
 
 Runner restoration, 2026-12-14: repair · attempt 1 · route codex — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+
+Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1, F-2 · leak check clean over 1704 files, 8125 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-14
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/split_rename.py::_with_import | When a test file already contains `import stage2_findings as alias`, the rename script treats it as an import of `stage2_findings`. It then rewrites a patch to use `stage2_findings` without adding that name to the file, so the rewritten test raises `NameError`. Mechanism: aliased-import-binding; Choke point: _with_import (criterion 14) | Codex | open | — |
+| F-2 | MAJOR | SPEC | base | scripts/split_compare.py::compare | The comparison accepts a reordered pair of module-level definitions: `X = 1; Y = X` can become `Y = X; X = 1` with no reported difference, although importing the latter raises `NameError`. A slice can therefore pass the pure-move comparison while changing behavior. Mechanism: definition-order-loss; Choke point: compare (criteria 1 and 15) | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — fault: a workflow example omits the required reason after `--stage2-off`, producing an invocation the runner refuses — catches without switch: yes, the same assertion checks the workflow text if that fault is present independently.
+
+Reviewed commit: 348573668b475881a47185118703fc925c2f1adf
+
+Phase 6 budget route: authorization maintainer-2026-12-14-1235-relayed · mechanism shadowed-module-qualifier and duplicate-definition-count in scripts/split_compare.py · repair revision 348573668b475881a47185118703fc925c2f1adf
+
+Phase 6 verdict: codex 01a274a4-117d-7103-a6f2-3bf9d66efb0e, 2026-12-14
+Reviewer session: codex 01a274a4-117d-7103-a6f2-3bf9d66efb0e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
