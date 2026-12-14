@@ -1,10 +1,10 @@
 ---
 title: "Spec — lens-evidence-filter"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-13
 last_reviewed: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-5lpq

@@ -1039,9 +1039,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/job-record-in-tests/spec.md`](changes/job-record-in-tests/spec.md) | draft | done | 2026-12-13 | coding-harness-1cza |
 | [`changes/lens-evidence-filter/decisions.md`](changes/lens-evidence-filter/decisions.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
 | [`changes/lens-evidence-filter/findings.md`](changes/lens-evidence-filter/findings.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
-| [`changes/lens-evidence-filter/plan.md`](changes/lens-evidence-filter/plan.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
+| [`changes/lens-evidence-filter/plan.md`](changes/lens-evidence-filter/plan.md) | draft | done | 2026-12-13 | coding-harness-5lpq |
 | [`changes/lens-evidence-filter/research.md`](changes/lens-evidence-filter/research.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
-| [`changes/lens-evidence-filter/spec.md`](changes/lens-evidence-filter/spec.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
+| [`changes/lens-evidence-filter/spec.md`](changes/lens-evidence-filter/spec.md) | draft | done | 2026-12-13 | coding-harness-5lpq |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/no-system-python/decisions.md`](changes/no-system-python/decisions.md) | draft | none | 2026-12-12 | coding-harness-nysb |
 | [`changes/no-system-python/findings.md`](changes/no-system-python/findings.md) | draft | none | 2026-12-12 | coding-harness-nysb |
