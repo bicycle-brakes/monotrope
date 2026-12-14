@@ -1256,3 +1256,21 @@ Answered on 2026-12-14 at 16:17 UTC in the watch session's window and relayed by
 In the context of a first cut that would break at run time, facing a map whose later modules still read each other in circles, we decided to reassign six definitions now and to close the map for each module before its cut (maintainer, relayed by the watch session), so that the confirmed order stands, accepting that 15 modules keep a cycle on the map until their own cut. — 2026-12-14
 
 The night session answered the small rows of round 10 in the sense of Q-60: S-118, the named duties bind in every case and the exemption covers only forms neither criterion names; S-119, the list is closed, a silent form outside it goes to the maintainer as a bead, and a class body counts as a local binding; S-120, criterion 15 names the doubled definition.
+
+## Q-63 · Unused imports and long lines after the rename (row S-117)
+
+asked: 2026-12-14
+answer: '"A"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 10, row S-117: in some later cuts the renamed patch site leaves an import unused or a line too long; the check is then red, and criterion 14 forbids the correction.
+  Intention: a green check without a hand edit nobody can repeat.
+  Today: the import case was read at one test (`tests/test_stage2_review_lenses.py`, `test_weekly_cleanup_cli_lists_uncollected_rows`), the line case at one line of `tests/test_stage2.py`; the other places the row names were not checked.
+  Recommendation: A, a fourth permitted change: two fixed ruff commands on the rewritten test files only, repeatable. Alternative: B, change by hand and list it in the pull request.
+  Repository change: criteria 14 and 15.
+  Architecture change: none.
+
+Answered on 2026-12-14 at 16:23 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. The watch session had put two questions in one message, this one and the grant of spec-review round 11. His whole message was the one letter; the watch session assigns it to this question, and the night session agrees. It is not recorded as a grant of round 11. He was told that the two commands remove unused imports and format, not their full names.
+
+In the context of a rename script whose output the linter can reject, facing a criterion that forbids the correction, we decided to allow two fixed ruff commands on the rewritten test files (maintainer, relayed by the watch session), so that the result can be repeated from the base commit, accepting a fourth kind of change to existing tests. — 2026-12-14
