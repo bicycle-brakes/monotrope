@@ -100,6 +100,7 @@ class _Unqualify(ast.NodeTransformer):
             isinstance(node.ctx, ast.Load)
             and isinstance(node.value, ast.Name)
             and node.attr in self.homes.get(node.value.id, frozenset())
+            and node.value.id not in self.local
             and node.attr not in self.local
         ):
             return ast.Name(id=node.attr, ctx=ast.Load())
@@ -172,7 +173,7 @@ def compare(base: str, facade: str, module_source: str, module: str, homes: dict
         for name, shapes in side.items():
             if name not in old:
                 problems.append(f"added definition in {where}: {name}")
-            elif any(shape not in old[name] for shape in shapes[:-1]):
+            elif Counter(shapes[:-1]) - Counter(old[name][:-1]):
                 problems.append(f"added definition in {where}: {name} (an earlier one)")
     together = new_unnamed + moved_unnamed
     problems += [f"missing statement: {shape[:80]}" for shape in old_unnamed - together]

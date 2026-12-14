@@ -1298,8 +1298,8 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/split_compare.py:56 | The comparison accepts a changed call when a function parameter shadows the module name: `def f(stage2_moved): return helper()` can become `return stage2_moved.helper()` and still compare equal, although it now calls a method on the argument. A stage-1 change can therefore alter behavior while the pure-move comparison exits successfully. Mechanism: shadowed-module-qualifier; Choke point: _Unqualify (criterion 15) | Codex | taken — a qualifier shadowed by a local binding must count as a change, with a planted case | — |
-| F-2 | MAJOR | SPEC | base | scripts/split_compare.py:158 | The comparison accepts an added duplicate definition when its syntax matches an existing one. For example, duplicating a decorated function can execute its decorator twice, yet the comparison reports no difference because it checks membership rather than the number of earlier definitions. Mechanism: duplicate-definition-count; Choke point: compare (criterion 15) | Codex | taken — the comparison must count definitions, so an added duplicate is reported, with a planted case | — |
+| F-1 | MAJOR | SPEC | base | scripts/split_compare.py:56 | The comparison accepts a changed call when a function parameter shadows the module name: `def f(stage2_moved): return helper()` can become `return stage2_moved.helper()` and still compare equal, although it now calls a method on the argument. A stage-1 change can therefore alter behavior while the pure-move comparison exits successfully. Mechanism: shadowed-module-qualifier; Choke point: _Unqualify (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_rejects_shadowed_module_qualifier | — |
+| F-2 | MAJOR | SPEC | base | scripts/split_compare.py:158 | The comparison accepts an added duplicate definition when its syntax matches an existing one. For example, duplicating a decorated function can execute its decorator twice, yet the comparison reports no difference because it checks membership rather than the number of earlier definitions. Mechanism: duplicate-definition-count; Choke point: compare (criterion 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_rejects_duplicate_definition | — |
 
 Reviewed commit: 635dd57f80ab89668baebeef6ba8b6f300325f2a
 
@@ -1307,3 +1307,7 @@ Phase 6 budget route: ordinary re-check
 
 Phase 6 verdict: codex 01a27473-6aca-7292-bdbd-df0859247366, 2026-12-14
 Reviewer session: codex 01a27473-6aca-7292-bdbd-df0859247366 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-14: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1704 files, 8121 commits, 12 rules.
+
+Runner restoration, 2026-12-14: repair · attempt 1 · route codex — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged

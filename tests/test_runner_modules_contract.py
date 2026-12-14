@@ -793,3 +793,16 @@ def test_compare_nested_parameter_does_not_shadow_outer_global() -> None:
     base = "def outer():\n    def inner(helper):\n        return helper\n    return helper()\n"
     head = "import stage2_moved\ndef outer():\n    def inner(helper):\n        return helper\n    return stage2_moved.helper()\n"
     assert split_compare.compare(base, head, "", "stage2_moved", {"stage2_moved": frozenset({"helper"})}) == []
+
+
+def test_compare_rejects_shadowed_module_qualifier() -> None:
+    homes = {"stage2_moved": frozenset({"helper"})}
+    base = "def f(stage2_moved):\n    return helper()\n"
+    head = "def f(stage2_moved):\n    return stage2_moved.helper()\n"
+    assert any("changed definition: f" in p for p in split_compare.compare(base, head, "", "stage2_moved", homes))
+
+
+def test_compare_rejects_duplicate_definition() -> None:
+    definition = "@staticmethod\ndef f():\n    return 1\n"
+    problems = split_compare.compare(definition, definition * 2, "", "stage2_moved", {})
+    assert any("added definition" in p for p in problems), problems
