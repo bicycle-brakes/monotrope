@@ -64,3 +64,5 @@ None beyond the non-goals.
 [DETAIL] Keep the last 1,500 characters of each output stream and mark any omitted prefix: the end usually contains the immediate failure and bounds the log.
 
 [DETAIL] Use a two-hour phase-4 appetite including repairs, as a stop: this bounded change has no recorded appetite.
+
+[DETAIL] S2-1: the finding's detail gives the two labelled output tails first, standard output before standard error, and ends with a block of at most five lines that says again whether the report is missing or unreadable, with the read error, the exit code and the signal, because the runner keeps only the last lines of a red gate; a test checks that the last five lines of the detail hold them.
