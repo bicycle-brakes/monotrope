@@ -77,4 +77,8 @@ None beyond the non-goals.
 
 [DETAIL] S-5: a sequence is one record only by its tag, `!!omap` or `!!pairs`; a plain list inside the field's list is nested deeper and does not count.
 
+[DETAIL] S-6: merges are followed as far as YAML resolves them, a merge inside a merged mapping included; the words "one level" in the S-3 answer refer to the record the keys end up in, not to the number of merge steps.
+
+[DETAIL] S-7: a merged key that the record's own key overrides is not part of the record, because YAML does not merge it; the S-1 answer is about a key written twice in the same mapping.
+
 [DETAIL] Existing findings remain the output for invalid tagged forms, because the interview record excludes a new finding kind.
