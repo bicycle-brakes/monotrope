@@ -1044,6 +1044,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-14-verify-disk-floor/plan.md`](changes/archive/2026-12-14-verify-disk-floor/plan.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
 | [`changes/archive/2026-12-14-verify-disk-floor/research.md`](changes/archive/2026-12-14-verify-disk-floor/research.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
 | [`changes/archive/2026-12-14-verify-disk-floor/spec.md`](changes/archive/2026-12-14-verify-disk-floor/spec.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
+| [`changes/census-attribution-forms/decisions.md`](changes/census-attribution-forms/decisions.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/findings.md`](changes/census-attribution-forms/findings.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/plan.md`](changes/census-attribution-forms/plan.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/research.md`](changes/census-attribution-forms/research.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/spec.md`](changes/census-attribution-forms/spec.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
