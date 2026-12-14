@@ -60,3 +60,5 @@ Terms. *Source tree*: the folder the check copies; by default this repository ro
 ## Open decisions
 
 [DETAIL] Set the phase 4 appetite to one hour, repairs included: this is a bounded test change and the limit is reversible.
+
+[DETAIL] S-3: criterion 2 has three red cases, one planted statement each: a `*.pyc` file beside `machine_facts.py`, a `*.pyc` file inside `scripts/__pycache__/`, and an empty `scripts/__pycache__` folder; both readings list `*.pyc` files and `__pycache__` folders at every depth of the copy's `scripts/`, as today's test does.
