@@ -27,16 +27,18 @@ On 2026-12-09 a Ruff cache stopped a repair twice: the scope check treated its f
 
 ## Acceptance criteria
 
-1. When an untracked Ruff cache exists without its own ignore file, the repository's root ignore rules ignore its contents.
-   *Refuted by:* Git lists a cache file as untracked with local and global excludes disabled.
-2. When an attempt creates an untracked Ruff cache after its scope baseline, the scope check excludes its files from new-file candidates using the root rule present at the baseline.
-   *Refuted by:* A cache file, including its self-generated ignore file, appears among the attempt's new-file candidates.
-3. When an untracked Ruff cache without its own ignore file contains a denylist match, the leak check excludes that cache file from its scan.
-   *Refuted by:* The cache match causes a blocked leak-check verdict.
+All three criteria hold in a repository whose only ignore rules are a byte copy of this repository's tracked root `.gitignore`, with `.git/info/exclude` and `core.excludesFile` holding nothing. A **cache** is an untracked `.ruff_cache/` directory at the repository root or in a subdirectory that no other rule ignores, such as `scripts/`, with or without the ignore file Ruff writes inside it.
+
+1. When a cache exists, Git ignores every file in it.
+   *Refuted by:* Git lists a file of the cache as untracked.
+2. When an attempt starts from a tree that carries the rule and creates a cache, the list of new files the scope check returns (`attempt_new_files`) holds no file of the cache.
+   *Refuted by:* A file of the cache, Ruff's own ignore file included, appears in that list.
+3. When a file of a cache holds a denylist match, the leak check does not block on it.
+   *Refuted by:* The match causes a blocked leak-check verdict.
 
 ## Non-goals
 
-Changing the runner or leak-check code, relocating Ruff's cache, and adding rules for other caches are outside this change. Ignoring tracked or forcibly staged cache files is also outside scope.
+Changing the runner or leak-check code, relocating Ruff's cache, and adding rules for other caches (`.pytest_cache/` included) are outside this change. Ignoring tracked or forcibly staged cache files is also outside scope. An attempt that itself adds the rule is not covered: the scope check judges by the rules from before the attempt. Why the leak check of 2026-12-09 still saw the cache is not established here (`research.md`, "What is unclear", item 1); the rule covers an untracked cache in either state.
 
 ## Protected areas
 
@@ -45,6 +47,7 @@ The runner and leak-check implementation remain unchanged as recorded in `decisi
 ## Definition of Done
 
 - `make verify` green.
+- A regression test for criteria 1 to 3 that reads this repository's root `.gitignore` and fails when the `.ruff_cache/` line is removed.
 - Documents moved with the change: this spec, `plan.md` and `findings.md`; no ADR or design is due for a bounded change.
 - Protected areas and non-goals checked against the pull request's file list.
 - The pull request closes bead coding-harness-dt11 and its last commit carries `Closes-Bead: coding-harness-dt11`.
@@ -52,4 +55,4 @@ The runner and leak-check implementation remain unchanged as recorded in `decisi
 
 ## Open decisions
 
-[DETAIL] Test with local and global Git excludes disabled and remove Ruff's own cache ignore file where applicable: this isolates the repository rule and makes the regression independent of machine settings.
+None. The test setup stands above the acceptance criteria.
