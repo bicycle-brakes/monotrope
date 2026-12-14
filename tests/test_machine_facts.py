@@ -455,7 +455,7 @@ def test_snapshot_is_local_and_read_only(tmp_path: Path) -> None:
     # The real command with fake system commands on PATH leaves the temporary repository
     # byte-for-byte as it was - no state file, no bytecode, no Git or tracker change.
     before = sorted(str(path.relative_to(worktree)) for path in worktree.rglob("*"))
-    done, _ = check_snapshot_leaves_no_bytecode(tmp_path)
+    done, _, _ = check_snapshot_leaves_no_bytecode(tmp_path)
     for label in ("free disk:", "swap:", "registered worktrees:", "running jobs:"):
         assert label in done.stdout
     assert STAMP_RE.search(done.stdout) is not None
@@ -542,7 +542,9 @@ def run_probe(tmp_path: Path, scripts: Path) -> tuple[subprocess.CompletedProces
         check=False,
     )
     assert done.returncode == 0, done.stdout + done.stderr
-    return done, json.loads(report.read_text(encoding="utf-8"))
+    loaded = json.loads(report.read_text(encoding="utf-8"))
+    report.unlink()  # each run writes its own report; none is left for a later read
+    return done, loaded
 
 
 def bytecode_state(scripts: Path) -> tuple[dict[str, bytes], set[str]]:
@@ -554,10 +556,11 @@ def bytecode_state(scripts: Path) -> tuple[dict[str, bytes], set[str]]:
 
 def check_snapshot_leaves_no_bytecode(
     tmp_path: Path, source: Path = REPO_ROOT, between: Callable[[], None] | None = None
-) -> tuple[subprocess.CompletedProcess[str], dict]:
+) -> tuple[subprocess.CompletedProcess[str], dict, Path]:
     """Run the command from a private copy of the source tree and compare the copy's bytecode around it.
 
     Other test workers write into the repository's own `scripts/`; only the copy belongs to this run.
+    Returns the ended command, its report of loaded modules and the copy's scripts folder.
     """
     copy = tmp_path / "copy"
     copy_snapshot_tree(source, copy)
@@ -572,7 +575,7 @@ def check_snapshot_leaves_no_bytecode(
     assert folders_after == folders_before, (
         f"the invocation created a bytecode directory: {sorted(folders_after - folders_before)}"
     )
-    return done, report
+    return done, report, scripts
 
 
 def test_snapshot_ignores_shared_scripts_bytecode(tmp_path: Path) -> None:
@@ -624,11 +627,11 @@ def test_snapshot_copy_loads_the_same_modules(tmp_path: Path) -> None:
         return {name: path.relative_to(scripts) for name, path in files.items() if path.is_relative_to(scripts)}
 
     checkout = (REPO_ROOT / "scripts").resolve()
-    _, copied = check_snapshot_leaves_no_bytecode(tmp_path)
+    _, copied, copy_scripts = check_snapshot_leaves_no_bytecode(tmp_path)
     _, original = run_probe(tmp_path, checkout)
     assert copied["stage2"], "the copy runs without the runner module"
     assert loaded_from(copied, checkout) == {}, "the copy loaded modules from the checkout"
-    modules = loaded_from(copied, (tmp_path / "copy" / "scripts").resolve())
+    modules = loaded_from(copied, copy_scripts.resolve())
     assert "stage2" in modules
     assert modules == loaded_from(original, checkout)
 

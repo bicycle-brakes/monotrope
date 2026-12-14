@@ -2,7 +2,7 @@
 title: "Plan — machine-facts-private-scripts"
 category: plan
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-14
 created: 2026-12-14
 last_reviewed: 2026-12-14
@@ -30,7 +30,7 @@ Starts unless you say stop.
 
 ## Files and steps
 
-1. `tests/test_machine_facts.py`: move the subprocess part of `test_snapshot_is_local_and_read_only` into one function, the check of the spec. It takes the source tree (default: the repository root), copies `scripts/` without `__pycache__` and `*.pyc` and the files of `tools/pi/` that `scripts/stage2.py` reads on import into a folder of the test's temporary directory, runs the existing probe from the copy and compares the bytecode in the copy. An optional callable, called once after the first bytecode reading and before the command starts, lets a test write into a temporary source tree at a fixed point, without timing. The check asserts exit code 0 before it compares the bytecode; the temporary source trees are runnable copies made by the same copy rule. Each reading lists `*.pyc` files and `__pycache__` folders at every depth; the test of criterion 2 runs three cases (a file beside the script, a file in `scripts/__pycache__/`, an empty `scripts/__pycache__`). The probe also reports whether `run_report.stage2` was loaded and where the loaded modules lie. Keep every assertion of today's test and the two removed environment variables. Add the three tests of the criterion ledger; no test writes into the repository's own `scripts/`.
+1. `tests/test_machine_facts.py`: move the subprocess part of `test_snapshot_is_local_and_read_only` into one function, the check of the spec. It takes the source tree (default: the repository root), copies `scripts/` without `__pycache__` and `*.pyc` and the files of `tools/pi/` that `scripts/stage2.py` reads on import into a folder of the test's temporary directory, runs the existing probe from the copy and compares the bytecode in the copy. An optional callable, called once after the first bytecode reading and before the command starts, lets a test write into a temporary source tree at a fixed point, without timing. The check asserts exit code 0 before it compares the bytecode; the temporary source trees are runnable copies made by the same copy rule. Each reading lists `*.pyc` files and `__pycache__` folders at every depth; the test of criterion 2 runs three cases (a file beside the script, a file in `scripts/__pycache__/`, an empty `scripts/__pycache__`). The probe also reports whether `run_report.stage2` was loaded and where the loaded modules lie. Keep the assertions criterion 4 lists and the two removed environment variables; the two comparisons of bytecode move from this repository's own `scripts/` to the copy, so nothing watches the shared folder any longer (third non-goal of the spec). Add the three tests of the criterion ledger; no test writes into the repository's own `scripts/`.
 2. `plans/changes/machine-facts-private-scripts/spec.md` and `plans/changes/machine-facts-private-scripts/plan.md`: retain these acceptance criteria and this implementation record; `plans/changes/machine-facts-private-scripts/findings.md` records subsequent review findings.
 
 ## Verification
@@ -47,7 +47,7 @@ Inspect the detached verification job's exit using `python3 scripts/jobs.py list
 - 1: tests/test_machine_facts.py::test_snapshot_ignores_shared_scripts_bytecode — the check reads the source tree instead of the copy.
 - 2: tests/test_machine_facts.py::test_snapshot_detects_own_bytecode — a command that writes bytecode beside its scripts passes the check.
 - 3: tests/test_machine_facts.py::test_snapshot_copy_loads_the_same_modules — the copy lacks a file, so the command runs without the runner module, or it loads modules from the checkout.
-- 4: tests/test_machine_facts.py::test_snapshot_is_local_and_read_only — an assertion of today's test is removed or weakened; shown by the diff.
+- 4: not a test — the diff of `test_snapshot_is_local_and_read_only` shows that the listed assertions stay.
 
 ## What stays untouched
 
