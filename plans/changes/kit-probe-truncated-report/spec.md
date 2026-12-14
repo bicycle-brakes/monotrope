@@ -28,24 +28,24 @@ On 2026-12-14 the research found that the probe discards pytest's exit code and 
 
 ## Acceptance criteria
 
-1. When pytest leaves no `junit.xml`, the normal probe blocks with a finding identifying the report as missing.
-   *Refuted by:* The probe passes, reports only an empty case set, or emits a traceback instead.
-2. When pytest leaves an empty or malformed `junit.xml`, the normal probe blocks with a finding identifying the report as unreadable.
-   *Refuted by:* The probe passes, reports only an empty case set, or emits a traceback instead.
-3. When a report is missing or unreadable, the finding states pytest's exit code, and a negative exit code also identifies the terminating signal by number.
-   *Refuted by:* The code is omitted or wrong, or a negative code is not identified as a signal.
-4. When a report is missing or unreadable, the finding shows the end of each of pytest's standard output and standard error, retaining at most 1,500 characters per stream and visibly marking each omitted prefix.
-   *Refuted by:* Either stream's tail is missing or wrong, either stream exceeds the limit apart from its marker, or truncation is unmarked.
-5. When `--messen` encounters a missing or unreadable report, it prints the same diagnostic on standard error, exits non-zero, and prints no case list.
-   *Refuted by:* The diagnostic differs, appears only on standard output, the exit is zero, a case list appears, or a traceback escapes.
-6. When a readable report contains no cases, the probe retains its existing empty-case finding.
+1. When pytest leaves no `junit.xml`, the normal probe blocks with one finding identifying the report as missing; this finding replaces the empty-case finding.
+   *Refuted by:* The probe passes, also or only reports the empty case set, or emits a traceback.
+2. When `junit.xml` exists but cannot be opened, read or parsed as XML (a zero-byte file, a cut file and a denied read among them), the normal probe blocks with one finding identifying the report as unreadable; this finding replaces the empty-case finding.
+   *Refuted by:* The probe passes, also or only reports the empty case set, or emits a traceback.
+3. When a report is missing or unreadable, the finding states pytest's exit code as the child process returned it; for a negative code it also names the signal by its number (`-9` is signal 9).
+   *Refuted by:* The code is omitted, converted or wrong, or a negative code is not identified as a signal.
+4. When a report is missing or unreadable, the finding shows pytest's standard output and standard error, each under its own label. A stream of up to 1,500 characters appears whole, a longer one as exactly its last 1,500 characters with a marker that text was left out, an empty one as a note that it is empty. Bytes that are not valid text are replaced and lose nothing else.
+   *Refuted by:* A label is missing, a tail is wrong or longer than the limit, a cut is unmarked, an empty stream goes unmentioned, or an undecodable byte raises.
+5. When `--messen` meets a missing or unreadable report, it prints the title and the detail text of the normal probe's finding on standard error, prints nothing on standard output and exits non-zero. Only the verdict's own layout around that text may differ.
+   *Refuted by:* The title or detail text differs, anything appears on standard output, the exit is zero, or a traceback escapes.
+6. When `junit.xml` parses as XML and holds no test case, whatever its root element is, the probe retains its existing empty-case finding.
    *Refuted by:* That report is treated as missing or unreadable, or its existing finding changes.
 7. When a readable report accompanies a non-zero pytest exit, the probe judges its cases as before.
    *Refuted by:* The exit code alone blocks a run whose cases would otherwise pass, or changes the verdict for the same cases.
 
 ## Non-goals
 
-Changing declared red-case reasons, the probe's case policy, the test suite run by pytest, or truncation of individual case failure details.
+Changing declared red-case reasons, the probe's case policy, the test suite run by pytest, or truncation of individual case failure details. A pytest process that cannot be started at all keeps today's behaviour: no run, no report and no exit code to explain.
 
 ## Protected areas
 
