@@ -1,10 +1,10 @@
 ---
 title: "Spec — research-blocking-items"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-12
 last_reviewed: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-6swr
