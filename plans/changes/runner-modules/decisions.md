@@ -1289,3 +1289,19 @@ context: |
   Architecture change: none.
 
 In the context of a spec changed after round 10, facing a repair that would be measured against unreviewed criteria, we decided to grant round 11 (maintainer, relayed by the watch session), so that the changed criteria are reviewed before they are built, accepting one more round on a long spec. — 2026-12-14
+
+## Q-65 · Sorting the imports after the rename, and the repair without a twelfth round
+
+asked: 2026-12-14
+answer: '"A"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: S-121 of spec-review round 11: the rename script places the new import where the lint configuration rejects it, and neither permitted command sorts it.
+  Intention: a later cut must not turn red through the permitted commands alone.
+  Today: measured on 2026-12-14 at `507ef2d22`, each module of the map on its own: 31 of 34 modules rewrite test files; 7 keep an unsorted import block (I001) after `ruff check --select F401 --fix` and `ruff format`; with `--select F401,I001` all 31 are clean.
+  Options: the question in the watch session's window was "Soll das Sortieren der Importe in die erlaubten Ruff-Befehle aufgenommen werden, und mit oder ohne neue Runde?", A "Aufnehmen und gleich reparieren, ohne zwölfte Runde (empfohlen)", B "Aufnehmen, aber erst eine zwölfte Runde". His answer was read at 17:39 UTC and relayed by the watch session; the night session did not hear it itself.
+  Repository change: criterion 14 of `spec.md`.
+  Architecture change: none.
+
+In the context of a rename that leaves imports unsorted, facing a spec reviewed eleven times, we decided to let the permitted command sort imports too and to repair without a twelfth round (maintainer, relayed by the watch session), so that a cut is not stopped by the order of its imports, accepting that this one sentence of criterion 14 was not reviewed again. It does not grant the re-check after the repair. — 2026-12-14
