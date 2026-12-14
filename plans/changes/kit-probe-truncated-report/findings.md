@@ -198,3 +198,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-15: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1713 files, 8204 commits, 12 rules.
+
+Stage-2 call, 2026-12-15: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1713 files, 8206 commits, 12 rules.
+
+Stage-2 call, 2026-12-15: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1713 files, 8206 commits, 12 rules.
