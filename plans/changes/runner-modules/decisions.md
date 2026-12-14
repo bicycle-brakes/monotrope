@@ -1234,3 +1234,25 @@ context: |
   Architecture change: none.
 
 In the context of a spec changed after its last review, facing a repair that would be measured against unreviewed criteria, we decided to grant round 10 (maintainer, relayed by the watch session), so that the list of forms is reviewed before it is built, accepting one more round on a long spec. — 2026-12-14
+
+## Q-62 · The first cut does not work on the map (row S-116)
+
+asked: 2026-12-14
+answer: '"A"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 10, row S-116: definitions the map assigns to `stage2_findings` read five names it assigns to later modules, so the moved code would fail with a `NameError`.
+  Intention: the first cut works without changing the confirmed order or the boundaries.
+  Today: confirmed by the night session's own measurement at `9e2badb81`; 16 of 34 modules of the map lie on an import cycle, the facade left out, 15 after option A.
+  Recommendation: A, six definitions change module on the map, and reassigning becomes a duty before every later cut, checked by the architecture test. Alternatives: B, start with another module; C, added by the watch session, free the whole map of cycles first.
+  Repository change: `scripts/stage2_module_map.yaml`, criteria 4 and 15, design.md; the test follows with the repair.
+  Architecture change: none; no module is added, removed or merged.
+
+To `stage2_findings` go `_QUOTED_SPAN`, `RELEASE_HEADING`, `KEPT_FROM` and `quote_reviewer`; to `stage2_loop_record` go `record_mechanism_history` and `returning_mechanism_notices`. Measured with these six: `stage2_findings` reads nothing outside itself.
+
+Answered on 2026-12-14 at 16:17 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. The watch session told him that four definitions go one way and two the other, without naming the six, and that it had not repeated the measurement.
+
+In the context of a first cut that would break at run time, facing a map whose later modules still read each other in circles, we decided to reassign six definitions now and to close the map for each module before its cut (maintainer, relayed by the watch session), so that the confirmed order stands, accepting that 15 modules keep a cycle on the map until their own cut. — 2026-12-14
+
+The night session answered the small rows of round 10 in the sense of Q-60: S-118, the named duties bind in every case and the exemption covers only forms neither criterion names; S-119, the list is closed, a silent form outside it goes to the maintainer as a bead, and a class body counts as a local binding; S-120, criterion 15 names the doubled definition.

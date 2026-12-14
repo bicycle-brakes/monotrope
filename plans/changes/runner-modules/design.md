@@ -131,7 +131,7 @@ An arrow reads "is imported by the level above"; a module imports only lower lev
 
 ### First cuts
 
-The order is `stage2_findings`, `stage2_errors`, `stage2_git`, the clock module, the module of the atomic write and append, `stage2_recovery`, then by level (`decisions.md#Q-40`, `#Q-45`). `stage2_findings` reads no other top-level name of the runner and has one test patch site on its names (`ROW_COLUMNS`); every later module needs the exception classes; `stage2_recovery` then depends on moved names only.
+The order is `stage2_findings`, `stage2_errors`, `stage2_git`, the clock module, the module of the atomic write and append, `stage2_recovery`, then by level (`decisions.md#Q-40`, `#Q-45`). `stage2_findings` reads no other top-level name of the runner once six definitions have changed module on the map (`decisions.md#Q-62`; measured by syntax tree on 2026-12-14 at `9e2badb81`, before that it read five), and has one test patch site on its names (`ROW_COLUMNS`); every later module needs the exception classes; `stage2_recovery` then depends on moved names only.
 
 ### The constraint that decides stage 1
 

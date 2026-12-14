@@ -38,7 +38,7 @@ modules:
       split_row, loose_table_line, row_like_loose_line, _furniture, review_severity, parse_rows,
       split_guard_evidence, MECHANISM_NAME, AMBIGUITY_MARK, _MECHANISM_TAIL, normalize_mechanism,
       _mechanism_name_problem, mechanism_suffix, mechanism_exempt, mechanism_problem, mechanism_of_row,
-      mechanism_history, record_mechanism_history, returning_mechanism_notices, render_table, answer_parts,
+      mechanism_history, render_table, answer_parts, quote_reviewer, _QUOTED_SPAN, RELEASE_HEADING, KEPT_FROM,
       answer_block, GUARD_EVIDENCE_LINE, _GUARD_PATH, _GUARD_NAME, _GUARD_SEPARATOR]
   stage2_diff:
     purpose: "Build the bounded review diffs and split them into chunks."
@@ -118,7 +118,7 @@ modules:
     purpose: "Read and write the review-loop record and resolve its rows."
     effects: true
     definitions: [STATE_KEY, STATE_LINE, RESTART_LINE, SUPERSEDED_CLAUSE, SUPERSEDED_RESTART_LINE,
-      ARCHIVE_DIR_NAME, ARCHIVE_PATH_FORM, MANIFEST_NAME, STAGING_PREFIX, RELEASE_HEADING, KEPT_FROM, NO_LOOP_LINE,
+      ARCHIVE_DIR_NAME, ARCHIVE_PATH_FORM, MANIFEST_NAME, STAGING_PREFIX, NO_LOOP_LINE,
       RELEASE_LINE, NO_LOOP, RELEASE_END, DIGEST_KEY, DIGEST_LINE, LOOP_AUDIT_LINE, NO_ROUND_KEY, NO_ROUND_LINE,
       QUOTE_LINE_CHARS, RECORD_HEADING, RECORD_INTRO, _last_release, _last_restart, record_digest,
       released_digest, record_identity, released_identity, matches_released_identity, worktree_digests,
@@ -130,7 +130,8 @@ modules:
       ROUND_ID, round_rows, accepted_row, ORIGIN_VALUE, origin_refusal, target_origin_refusal, CUT_LINE,
       cut_rounds, released_cut_rounds, round_was_cut, clean_round, fix_r_only, history_rounds, new_state,
       lens_order, stages_of, next_stage, model_admission_problem, stage_is_eligible, passed_over_models,
-      publish_next_step, drop_next_step, replace_record, write_round, read_state, persist_run_state, quote_reviewer,
+      publish_next_step, drop_next_step, replace_record, write_round, read_state, persist_run_state,
+      record_mechanism_history, returning_mechanism_notices,
       highest_assigned_round, rounds_run, kept_lines]
   stage2_verify:
     purpose: "Verify an attempt: derived files, format, cheap checks, test selection, gates and the full check."
@@ -231,7 +232,7 @@ modules:
   stage2_review_phase6:
     purpose: "The phase-6 review: language check, scope, budget, verdict and marks."
     effects: true
-    definitions: [GERMAN_WORDS, GERMAN_MIN_WORDS, GERMAN_RATIO_DENOMINATOR, _QUOTED_SPAN, _CODE_LIKE_TOKEN,
+    definitions: [GERMAN_WORDS, GERMAN_MIN_WORDS, GERMAN_RATIO_DENOMINATOR, _CODE_LIKE_TOKEN,
       _LETTER_WORD, PHASE6_GUARD_EVIDENCE, PHASE6_GUARD_INSTRUCTION, PHASE6_ANSWER_FORMAT,
       PHASE6_MECHANISM_ANSWER_FORMAT, MARK_FORMAT, VERDICT_LINE, VERDICT_START, REVIEWED_COMMIT_KEY, SESSION_LINE,
       ROUNDS_LINE, CUT_ROUNDS_LINE, ROUND_HEADING, recorded_2a_session, rejected_review_block, german_score,
