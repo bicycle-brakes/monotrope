@@ -740,6 +740,12 @@ def test_compare_script_accepts_a_pure_move() -> None:
         ("module", "LIMIT = 3", "LIMIT = 4", "changed definition: LIMIT"),
         ("module", "LIMIT = 3\n", "", "missing definition: LIMIT"),
         ("module", "LIMIT = 3\n", "LIMIT = 3\nEXTRA = 1\n", "added definition in scripts/stage2_moved.py: EXTRA"),
+        (
+            "module",
+            "LIMIT = 3\n",
+            "LIMIT = 3\nMOVED_NAMES = ()\n",
+            "added definition in scripts/stage2_moved.py: MOVED",
+        ),
         ("facade", "print(stage2_moved.LIMIT)\n", "", "missing statement"),
         ("facade", "print(stage2_moved.LIMIT)\n", "print(stage2_moved.LIMIT)\nprint(2)\n", "added statement"),
         ("module", "import os\n", "import os\nimport sys\n", "import that the base does not have"),

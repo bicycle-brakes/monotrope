@@ -85,8 +85,13 @@ def _shape(node: ast.stmt, homes: dict[str, frozenset[str]]) -> str:
     return ast.dump(_Unqualify(homes, local).visit(copy.deepcopy(node)))
 
 
-def _parts(source: str, homes: dict[str, frozenset[str]]) -> tuple[dict[str, list[str]], Counter, list[ast.stmt]]:
-    """(definitions per name in order, unnamed statements, import statements) of one file."""
+def _parts(
+    source: str, homes: dict[str, frozenset[str]], *, facade: bool
+) -> tuple[dict[str, list[str]], Counter, list[ast.stmt]]:
+    """(definitions per name in order, unnamed statements, import statements) of one file.
+
+    Only a facade file has forwarding definitions: in a module they count like any other.
+    """
     body = ast.parse(source).body
     if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0].value, "value", None), str):
         docstring, body = body[0], body[1:]
@@ -98,7 +103,7 @@ def _parts(source: str, homes: dict[str, frozenset[str]]) -> tuple[dict[str, lis
     for node in body:
         if isinstance(node, ast.Import | ast.ImportFrom):
             imports.append(node)
-        elif _installs_facade(node) or FORWARDING.intersection(_names(node)):
+        elif facade and (_installs_facade(node) or FORWARDING.intersection(_names(node))):
             continue
         elif names := _names(node):
             for name in names:
@@ -112,9 +117,9 @@ def _parts(source: str, homes: dict[str, frozenset[str]]) -> tuple[dict[str, lis
 
 def compare(base: str, facade: str, module_source: str, module: str, homes: dict[str, frozenset[str]]) -> list[str]:
     """Every way the head differs from a pure move of definitions into `module`; empty for a pure move."""
-    old, old_unnamed, old_imports = _parts(base, homes)
-    new, new_unnamed, new_imports = _parts(facade, homes)
-    moved, moved_unnamed, moved_imports = _parts(module_source, homes)
+    old, old_unnamed, old_imports = _parts(base, homes, facade=True)
+    new, new_unnamed, new_imports = _parts(facade, homes, facade=True)
+    moved, moved_unnamed, moved_imports = _parts(module_source, homes, facade=False)
     moved.pop("(module docstring)", None)
     problems: list[str] = []
     for name, shapes in old.items():

@@ -6,7 +6,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-12
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -62,7 +62,7 @@ flowchart LR
 
 ## Measurement
 
-Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here before stage 2. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak checker; choose the highest-cost candidate inside `scripts/stage2.py` for this slice, with lexical tie-break. Record the updated external-reader inventory here before extraction.
+Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here before stage 2. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak check. This change builds no Rust core from the result (`decisions.md#Q-8`), so no candidate is chosen here; `scripts/leakcheck.py` is a candidate only for the following change, `coding-harness-yv9i.5` (S-18). Record the updated external-reader inventory here before extraction.
 
 ## Later slices
 
@@ -72,7 +72,7 @@ The existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py`
 
 ## Module map (confirmed 2026-12-11, decisions.md#Q-40)
 
-Measured at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines; 563 top-level functions, 30 classes, 263 module-level assignments) by static analysis of the syntax tree; no test was run. The maintainer confirmed the map on 2026-12-11 with one change: `stage2_base` is split into `stage2_errors` (exception classes, constants) and `stage2_git` (git calls); the clock stays in `scripts/stage2.py` for now. The measured module graph has no cycle and no module reaches 2,000 lines. The machine-readable form is `scripts/stage2_module_map.yaml`; the architecture test reads it (`decisions.md#Q-35`, `#Q-45`). Line counts are definition lines without the imports a new file needs. "Level" is the dependency order: a module depends only on lower levels.
+Measured at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines; 563 top-level functions, 30 classes, 263 module-level assignments) by static analysis of the syntax tree; no test was run. The maintainer confirmed the map on 2026-12-11 with one change: `stage2_base` is split into `stage2_errors` (exception classes, constants) and `stage2_git` (git calls); the clock stays in `scripts/stage2.py` for now (replaced on 2026-12-12, see below, `decisions.md#Q-45`). The module list and the assignments are owned by `scripts/stage2_module_map.yaml`; the table and the diagram are the static measurement as confirmed on 2026-12-11 and are not kept in step with it, so where they differ from the map or from the later answers below, the map and those answers hold. The measured module graph has no cycle and no module reaches 2,000 lines. The machine-readable form is `scripts/stage2_module_map.yaml`; the architecture test reads it (`decisions.md#Q-35`, `#Q-45`). Line counts are definition lines without the imports a new file needs. "Level" is the dependency order: a module depends only on lower levels.
 
 | Level | Module | Lines | Definitions | Responsibility | Depends on | Language |
 |---|---|---|---|---|---|---|
