@@ -62,7 +62,7 @@ flowchart LR
 
 ## Measurement
 
-Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here before stage 2. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak check. This change builds no Rust core from the result (`decisions.md#Q-8`), so no candidate is chosen here; `scripts/leakcheck.py` is a candidate only for the following change, `coding-harness-yv9i.5` (S-18). Record the updated external-reader inventory here before extraction.
+Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here before stage 2. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak check. This change builds no Rust core from the result (`decisions.md#Q-8`), so no Rust candidate is chosen here. The first core is the costlier of the findings row logic and the test selection; `scripts/leakcheck.py` is measured and reported for `coding-harness-yv9i.5` and cannot be chosen (criterion 9, S-18). Record the updated external-reader inventory here before extraction.
 
 ## Later slices
 
