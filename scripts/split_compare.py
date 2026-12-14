@@ -94,6 +94,22 @@ class _Unqualify(ast.NodeTransformer):
     visit_AsyncFunctionDef = _scope
     visit_Lambda = _scope
 
+    def visit_ClassDef(self, node: ast.ClassDef) -> ast.AST:
+        previous = self.local
+        bindings = {
+            n.id
+            for statement in node.body
+            for n in ast.walk(statement)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+        }
+        bindings.update(
+            n.name for n in node.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+        )
+        self.local = previous | bindings
+        self.generic_visit(node)
+        self.local = previous
+        return node
+
     def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
         self.generic_visit(node)
         if (
@@ -175,6 +191,24 @@ def compare(base: str, facade: str, module_source: str, module: str, homes: dict
                 problems.append(f"added definition in {where}: {name}")
             elif Counter(shapes[:-1]) - Counter(old[name][:-1]):
                 problems.append(f"added definition in {where}: {name} (an earlier one)")
+
+    def ordered(source: str, *, is_facade: bool) -> list[str]:
+        body = ast.parse(source).body
+        if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0].value, "value", None), str):
+            body = body[1:]
+        return [
+            _shape(node, homes)
+            for node in body
+            if not isinstance(node, ast.Import | ast.ImportFrom)
+            and not (is_facade and (_installs_facade(node) or FORWARDING.intersection(_names(node))))
+        ]
+
+    original = ordered(base, is_facade=True)
+    for source, is_facade in ((facade, True), (module_source, False)):
+        sequence = ordered(source, is_facade=is_facade)
+        remaining = iter(original)
+        if any(not any(item == candidate for candidate in remaining) for item in sequence):
+            problems.append("definition or statement order differs from base")
     together = new_unnamed + moved_unnamed
     problems += [f"missing statement: {shape[:80]}" for shape in old_unnamed - together]
     problems += [f"added statement: {shape[:80]}" for shape in together - old_unnamed]

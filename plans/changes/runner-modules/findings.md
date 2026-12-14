@@ -1318,8 +1318,8 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/split_rename.py::_with_import | When a test file already contains `import stage2_findings as alias`, the rename script treats it as an import of `stage2_findings`. It then rewrites a patch to use `stage2_findings` without adding that name to the file, so the rewritten test raises `NameError`. Mechanism: aliased-import-binding; Choke point: _with_import (criterion 14) | Codex | taken — repair the whole list of criterion 14, not this case alone: only a plain module-level import counts as present; an import in a function or under another name does not; a patch site of a moved name the script cannot rewrite is reported with file and line and left unchanged, such as `patch("stage2.<name>", …)` or the runner under another name; each with its own test | — |
-| F-2 | MAJOR | SPEC | base | scripts/split_compare.py::compare | The comparison accepts a reordered pair of module-level definitions: `X = 1; Y = X` can become `Y = X; X = 1` with no reported difference, although importing the latter raises `NameError`. A slice can therefore pass the pure-move comparison while changing behavior. Mechanism: definition-order-loss; Choke point: compare (criteria 1 and 15) | Codex | taken — repair the whole list of criterion 15, not this case alone: order of definitions and nameless statements in both files, a missing, doubled or added definition, and a class body as local binding, each with a planted fault; and criterion 4: the field `next_cut: stage2_findings` in `scripts/stage2_module_map.yaml`, checked by the architecture test with a planted read of a later module's name | — |
+| F-1 | MAJOR | SPEC | base | scripts/split_rename.py::_with_import | When a test file already contains `import stage2_findings as alias`, the rename script treats it as an import of `stage2_findings`. It then rewrites a patch to use `stage2_findings` without adding that name to the file, so the rewritten test raises `NameError`. Mechanism: aliased-import-binding; Choke point: _with_import (criterion 14) | Codex | fixed — tests/test_runner_modules_contract.py::test_rename_alias_import_is_not_the_plain_import | — |
+| F-2 | MAJOR | SPEC | base | scripts/split_compare.py::compare | The comparison accepts a reordered pair of module-level definitions: `X = 1; Y = X` can become `Y = X; X = 1` with no reported difference, although importing the latter raises `NameError`. A slice can therefore pass the pure-move comparison while changing behavior. Mechanism: definition-order-loss; Choke point: compare (criteria 1 and 15) | Codex | fixed — tests/test_runner_modules_contract.py::test_compare_reports_order_count_and_binding_faults | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1359,3 +1359,42 @@ Spec review commit: 507ef2d22a789d34e0469fed6f6abca79263d870
 | S-121 | MAJOR | SPEC | base | spec.md criterion 14 (fourth kind of change: `ruff check --select F401 --fix`, then `ruff format`; "plain `import <module>` at module level"), criterion 15 ("no finding against a pull request of this change"; named file set); decisions.md#Q-63; ruff.toml:51; scripts/split_rename.py:70-82; tests/test_stage2_review_lenses.py:8-19, 913, 1316, 1353, 1371 | The spec does not say where the rename script puts the module-level import, and no permitted change can correct a wrong place. `tests/test_stage2_review_lenses.py` imports `stage2` only inside functions. For such a file the script at this head inserts `import stage2_git` directly under `from __future__ import annotations`, above `import json`. The lint configuration selects the `I` rules, so `ruff check scripts/ tests/` then reports an unsorted import block (I001; read from the rules, not run). `--select F401 --fix` replaces that selection and does not sort, and `ruff format` does not sort imports either. The third cut (`stage2_git`) meets this through its four `_git_output` sites. Later cuts meet it in the same file, for example through `declared_class`, `persist_run_state` and `_reachable_models`. The full check is then red. Moving the import by hand refutes criterion 14, and changing `scripts/split_rename.py` in the cut makes it no pure move under criterion 15. Phase 6 of this change cannot raise it, because criterion 15 says a fault the full check turns red for certain is no finding. The builder has to invent a placement rule now, or the third cut stops. | Opus | taken — criterion 14: the permitted command sorts the imports too (`decisions.md#Q-65`) | — |
 | S-122 | [AMBIGUITY] | SPEC | base | spec.md criterion 4 ("The map names the module of the next cut in the field `next_cut`, and the architecture test checks the map for that module, by the names its definitions read in `scripts/stage2.py`"; "the cut's pull request first reassigns definitions"; "not a fault until their cut"); decisions.md#Q-62 | The spec does not say what `next_cut` holds at the head of a cut's own pull request, where the cut module's definitions no longer stand in `scripts/stage2.py`. Reading A: the cut advances the field to the following module. The test then requires the following module's map to be closed already, so each cut must also do the next cut's reassignments or be red. That contradicts "the cut's pull request first reassigns" and "not a fault until their cut". Reading B: the field keeps naming the module just cut until the next cut's pull request changes it. At every head that is checked and merged, the test then looks for reads of definitions that have left `scripts/stage2.py`, finds none and stays green. The refutation "a cut moves code although the map is not closed for its module" could then go red only at an intermediate commit between the reassignment and the move, and the spec asks for neither that commit nor a recorded run on it. The first cut of this change already has to choose a value. | Opus | taken — criterion 4: the field names the module being cut, the check runs on the commit before the move and the pull request names that run | — |
 | S-123 | [AMBIGUITY] | SPEC | base | spec.md criterion 8 ("The cut order is: … `stage2_recovery`, then by derived level"), criterion 4 ("derives each module's level from the imports"; "Cycles of the map among later modules are not a fault until their cut"), Terms "Module"; decisions.md#Q-62; design.md:75, 115 | After `stage2_recovery` the order follows the derived level, but a level is derived from a module's imports, and a module that is not yet cut has no file and no imports. Reading A: the level comes from the names the map's definitions read in `scripts/stage2.py`. Q-62 records that 15 modules still lie on a cycle there, so they have no level, and the spec gives no rule for which of them comes first. Reading B: the level column of `design.md` gives the order. That file calls the column "a measurement, not a rule", measured at `ba4612556` and not kept in step with the map. The two readings put different modules into `next_cut` from the seventh cut on. Because no level is defined for an uncut module, a cut taken out of order cannot refute criterion 8. | Opus | taken — criterion 8: after the six named modules the order goes by the fewest reassignments, then by name | — |
+
+Stage-2 call, 2026-12-14: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1704 files, 8160 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/split_compare.py` +34 -0
+> - `scripts/split_rename.py` +33 -1
+> - `scripts/stage2_module_map.yaml` +1 -0
+> - `tests/test_runner_modules_contract.py` +93 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2_module_map.yaml` is an input kind the targeted selector does not cover
+> - F-2: tests/test_runner_modules_contract.py::test_next_cut_rejects_read_of_later_module: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-modules/attempt-1-20261214T174054291724Z-6fd56ed2.md
+> ```
+
+Stage-2 call, 2026-12-14: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1704 files, 8163 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_runner_modules_contract.py` +1 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2_module_map.yaml` is an input kind the targeted selector does not cover
+> - F-1: tests/test_runner_modules_contract.py::test_rename_function_import_does_not_bind_module: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-modules/attempt-2-20261214T174054291724Z-6fd56ed2.md
+> ```
+
+Stage-2 call, 2026-12-14: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1704 files, 8165 commits, 12 rules.
+
+Runner restoration, 2026-12-14: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged

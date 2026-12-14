@@ -4,6 +4,7 @@
 # its own pull request; tests/test_runner_modules_contract.py compares it with the tree.
 # Levels are not declared: the test derives them from the imports.
 schema_version: 1
+next_cut: stage2_findings
 commit: 62259246bf17c3c7780decf4ef8133e3a165dc4d
 facade:
   purpose: "The one entry point: it parses the verb, dispatches, and forwards moved names."

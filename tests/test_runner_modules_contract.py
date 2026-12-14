@@ -129,6 +129,33 @@ def map_problems(root: Path) -> list[str]:
     return problems
 
 
+def cut_closure_problems(root: Path) -> list[str]:
+    data = load_map(root)
+    cut = data.get("next_cut")
+    if cut is None:
+        return []
+    modules = data["modules"]
+    if cut not in modules:
+        return [f"unknown next cut: {cut}"]
+    if (root / "scripts" / f"{cut}.py").exists():
+        return []
+    forbidden = set(data.get("facade", {}).get("definitions", []))
+    for name, entry in modules.items():
+        if name != cut and not (root / "scripts" / f"{name}.py").exists():
+            forbidden.update(entry.get("definitions", []))
+    own = set(modules[cut]["definitions"])
+    tree = ast.parse((root / "scripts" / "stage2.py").read_text(encoding="utf-8"))
+    problems = []
+    for node in tree.body:
+        names = set(definitions([node])) & own
+        if names:
+            reads = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+            problems.extend(
+                f"{name} reads uncut {read}" for name in sorted(names) for read in sorted(reads & forbidden)
+            )
+    return problems
+
+
 def unlisted_modules(root: Path) -> list[str]:
     listed = set(load_map(root)["modules"])
     return sorted(
@@ -250,6 +277,7 @@ def levels(edges: dict[str, set[str]]) -> tuple[dict[str, int], list[str]]:
 
 def test_module_graph_is_acyclic(tmp_path: Path) -> None:
     """Criterion 4. Planted fault: a module imports the facade, takes a runner or closes a cycle."""
+    assert cut_closure_problems(REPO_ROOT) == []
     problems, edges = module_graph(REPO_ROOT)
     derived, cycle = levels(edges)
     assert problems == [] and cycle == []
@@ -806,3 +834,87 @@ def test_compare_rejects_duplicate_definition() -> None:
     definition = "@staticmethod\ndef f():\n    return 1\n"
     problems = split_compare.compare(definition, definition * 2, "", "stage2_moved", {})
     assert any("added definition" in p for p in problems), problems
+
+
+def test_rename_alias_import_is_not_the_plain_import() -> None:
+    """Criterion 14. Planted fault: `import <module> as <alias>` counts as the plain import."""
+    source = (
+        b"import stage2\nimport stage2_moved as alias\n\n\n"
+        b"def f(monkeypatch):\n    monkeypatch.setattr(stage2, 'moved', 1)\n"
+    )
+    renamed = split_rename.rename_source(source, "stage2_moved", frozenset({"moved"}))
+    assert any(
+        isinstance(n, ast.Import) and any(a.name == "stage2_moved" and a.asname is None for a in n.names)
+        for n in ast.parse(renamed).body
+    )
+
+
+def _rename_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, source: bytes
+) -> tuple[Path, str]:
+    """Run the rename script on one file that it must leave unchanged; return the file and the report."""
+    path = tmp_path / "test_example.py"
+    path.write_bytes(source)
+    map_path = tmp_path / "map.yaml"
+    map_path.write_text("modules:\n  stage2_moved:\n    definitions: [moved]\n")
+    monkeypatch.setattr(split_rename, "MAP_PATH", map_path)
+    assert split_rename.main(["stage2_moved", str(path)]) == 0
+    assert path.read_bytes() == source
+    return path, capsys.readouterr().err
+
+
+def test_rename_reports_a_dotted_patch_string(
+    tmp_path: Path, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 14. Planted fault: `patch("stage2.<name>")` passes without a report."""
+    source = b"def f():\n    patch('stage2.moved', 1)\n"
+    path, report = _rename_report(tmp_path, capsys, monkeypatch, source)
+    assert f"{path}:2:" in report
+
+
+def test_rename_reports_the_runner_under_another_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 14. Planted fault: a patch through another name of the runner passes without a report."""
+    source = b"def f(monkeypatch, runner):\n    monkeypatch.setattr(runner, 'moved', 1)\n    runner.moved = 2\n"
+    path, report = _rename_report(tmp_path, capsys, monkeypatch, source)
+    assert f"{path}:2:" in report and f"{path}:3:" in report
+
+
+@pytest.mark.parametrize(
+    ("base", "facade", "module", "wanted"),
+    [
+        pytest.param("X = 1\nY = X\n", "Y = X\nX = 1\n", "", "order differs", id="facade-definition-order"),
+        pytest.param("X = 1\nprint(X)\n", "print(X)\nX = 1\n", "", "order differs", id="facade-statement-order"),
+        pytest.param("X = 1\nY = 2\n", "", "Y = 2\nX = 1\n", "order differs", id="module-definition-order"),
+        pytest.param("X = 1\nprint(X)\n", "", "print(X)\nX = 1\n", "order differs", id="module-statement-order"),
+        pytest.param("X = 1\n", "", "", "missing definition: X", id="missing"),
+        pytest.param("X = 1\n", "X = 1\nX = 1\n", "", "added definition", id="doubled-in-one-file"),
+        pytest.param("X = 1\n", "X = 1\n", "X = 1\n", "definition in both head files", id="doubled-across-files"),
+        pytest.param("X = 1\n", "X = 1\nY = 2\n", "", "added definition", id="added"),
+        pytest.param(
+            "class C:\n    x = 1\n    y = x\n",
+            "class C:\n    x = 1\n    y = stage2_moved.x\n",
+            "",
+            "changed definition: C",
+            id="class-body-binding",
+        ),
+    ],
+)
+def test_compare_reports_order_count_and_binding_faults(base: str, facade: str, module: str, wanted: str) -> None:
+    """Criterion 15. Planted fault: a reordering, a miscount or a class-body binding goes unreported."""
+    problems = split_compare.compare(base, facade, module, "stage2_moved", {"stage2_moved": frozenset({"x"})})
+    assert any(wanted in problem for problem in problems), problems
+
+
+def test_next_cut_rejects_read_of_later_module(tmp_path: Path) -> None:
+    """Criterion 4. Planted fault: a definition of the next cut reads a name of a later module."""
+    assert load_map(REPO_ROOT).get("next_cut") in load_map(REPO_ROOT)["modules"]
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "stage2_module_map.yaml").write_text(
+        "next_cut: stage2_findings\nfacade: {definitions: []}\nmodules:\n"
+        "  stage2_findings: {definitions: [first]}\n  stage2_later: {definitions: [later]}\n"
+    )
+    (scripts / "stage2.py").write_text("def first():\n    return later()\ndef later(): pass\n")
+    assert cut_closure_problems(tmp_path) == ["first reads uncut later"]

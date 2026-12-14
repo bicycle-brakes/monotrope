@@ -62,13 +62,16 @@ def _with_import(data: bytes, module: str) -> bytes:
     lines = data.splitlines(keepends=True)
     matches = [_IMPORT_LINE.match(line) for line in lines]
     wanted = module.encode()
-    if any(match and not match[1] and match[2] == wanted for match in matches):
+    tree = ast.parse(data)
+    if any(
+        isinstance(node, ast.Import) and any(alias.name == module and alias.asname is None for alias in node.names)
+        for node in tree.body
+    ):
         return data
     anchor = next(
         (i for i, match in enumerate(matches) if match and not match[1] and match[2] == FACADE.encode()), None
     )
     if anchor is None:
-        tree = ast.parse(data)
         prefix = [n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "__future__"]
         if (
             tree.body
@@ -106,6 +109,32 @@ def rename_source(data: bytes, module: str, moved: frozenset[str]) -> bytes:
     return _with_import(data, module)
 
 
+def unrewritable_sites(data: bytes, moved: frozenset[str]) -> list[int]:
+    """Line numbers of patch sites naming moved definitions that need a hand rewrite."""
+    tree = ast.parse(data)
+    rewritten = {id(node) for node in _sites(tree, moved)}
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and node.args:
+            func = node.func
+            called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+            if called not in PATCHERS | {"patch"}:
+                continue
+            first = node.args[0]
+            if id(first) in rewritten:
+                continue
+            if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                parts = first.value.split(".")
+                if len(parts) > 1 and parts[1] in moved:
+                    lines.add(node.lineno)
+            elif len(node.args) > 1 and isinstance(node.args[1], ast.Constant) and node.args[1].value in moved:
+                lines.add(node.lineno)
+        elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store | ast.Del):
+            if node.attr in moved and id(node.value) not in rewritten:
+                lines.add(node.lineno)
+    return sorted(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
     modules = yaml.safe_load(MAP_PATH.read_text(encoding="utf-8"))["modules"]
@@ -117,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
     paths = [Path(item) for item in arguments[1:]] or sorted((REPO_ROOT / "tests").glob("*.py"))
     for path in paths:
         before = path.read_bytes()
+        for line in unrewritable_sites(before, moved):
+            print(f"{path}:{line}: patch site needs a hand rewrite", file=sys.stderr)
         after = rename_source(before, module, moved)
         if after != before:
             path.write_bytes(after)
