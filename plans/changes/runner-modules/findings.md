@@ -1398,3 +1398,23 @@ Stage-2 call, 2026-12-14: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-14: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1704 files, 8165 commits, 12 rules.
 
 Runner restoration, 2026-12-14: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+
+Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1, F-2 · leak check clean over 1704 files, 8175 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-14
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | BLOCKER | SPEC | design review | plans/changes/runner-modules/spec.md criterion 8; plans/changes/runner-modules/design.md “First cuts” | [DIVERGENT] After the six named modules, the spec orders cuts by the fewest required reassignments, breaking ties by name; the design orders them by level. These rules can choose different next modules. Mechanism: conflicting-cut-order | Codex | open | — |
+| F-2 | MAJOR | SPEC | architecture test | tests/test_runner_modules_contract.py `module_graph` | A mapped module containing `import` of itself produces a self-cycle, but the graph removes its own name from its edges. The acyclicity test therefore accepts that cycle instead of reporting it. Mechanism: self-cycle-exclusion; Choke point: `module_graph` (criterion 4) | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — fault: a documented `--stage2-off` invocation omits its required reason — catches without switch: yes, if the same omission occurs in the checked documentation, the unconditional assertion detects it.
+
+Reviewed commit: e0509c8b043a4f301dfb779168a9fbb961af210a
+
+Phase 6 budget route: authorization maintainer-2026-12-14-2053-relayed · mechanism aliased-import-binding in scripts/split_rename.py and definition-order-loss in scripts/split_compare.py · repair revision e0509c8b043a4f301dfb779168a9fbb961af210a
+
+Phase 6 verdict: codex 01a2766c-3c89-7391-af21-eafe340a4f14, 2026-12-14
+Reviewer session: codex 01a2766c-3c89-7391-af21-eafe340a4f14 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
