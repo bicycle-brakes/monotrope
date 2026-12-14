@@ -1058,7 +1058,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/ruff-cache-ignored/decisions.md`](changes/ruff-cache-ignored/decisions.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
+| [`changes/ruff-cache-ignored/findings.md`](changes/ruff-cache-ignored/findings.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
+| [`changes/ruff-cache-ignored/plan.md`](changes/ruff-cache-ignored/plan.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/research.md`](changes/ruff-cache-ignored/research.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
+| [`changes/ruff-cache-ignored/spec.md`](changes/ruff-cache-ignored/spec.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/runner-modules/research-evidence/2f033cde26f8ffe04e3a0991d2446988.md`](changes/runner-modules/research-evidence/2f033cde26f8ffe04e3a0991d2446988.md) | draft | none | 2026-12-11 | coding-harness-vg9 |
 | [`changes/runner-modules/research-evidence/c9f37d5ca435b7f494993dc101bc8840.md`](changes/runner-modules/research-evidence/c9f37d5ca435b7f494993dc101bc8840.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
 | [`changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md`](changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
