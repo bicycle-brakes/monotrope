@@ -135,6 +135,11 @@ def parameter_reads(tree: ast.AST, names: set[str]) -> bool:
     )
 
 
+def import_edges(imported: set[str], present: set[str]) -> set[str]:
+    """The modules of the map a module imports, itself included: a self-import is a cycle."""
+    return imported & present
+
+
 def _shape(node: ast.stmt, homes: dict[str, frozenset[str]]) -> str:
     """The statement's tree without positions, with tolerated qualifiers removed."""
     return ast.dump(_Unqualify(homes, set()).visit(copy.deepcopy(node)))

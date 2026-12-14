@@ -240,7 +240,7 @@ def module_graph(root: Path) -> tuple[list[str], dict[str, set[str]]]:
             problems.append(f"{name} takes a runner object")
         if any(isinstance(n, ast.Subscript) and ast.unparse(n.value) == "sys.modules" for n in ast.walk(tree)):
             problems.append(f"{name} reads sys.modules")
-        edges[name] = (imported & set(present)) - {name}
+        edges[name] = split_compare.import_edges(imported, set(present))
     for node in ast.walk(facade):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
