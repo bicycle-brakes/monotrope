@@ -44,9 +44,9 @@ Inspect the detached verification job's exit using `python3 scripts/jobs.py list
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_machine_facts.py::test_snapshot_ignores_shared_scripts_bytecode — the check reads the source tree instead of the copy.
-- 2: not yet written tests/test_machine_facts.py::test_snapshot_detects_own_bytecode — a command that writes bytecode beside its scripts passes the check.
-- 3: not yet written tests/test_machine_facts.py::test_snapshot_copy_loads_the_same_modules — the copy lacks a file, so the command runs without the runner module, or it loads modules from the checkout.
+- 1: tests/test_machine_facts.py::test_snapshot_ignores_shared_scripts_bytecode — the check reads the source tree instead of the copy.
+- 2: tests/test_machine_facts.py::test_snapshot_detects_own_bytecode — a command that writes bytecode beside its scripts passes the check.
+- 3: tests/test_machine_facts.py::test_snapshot_copy_loads_the_same_modules — the copy lacks a file, so the command runs without the runner module, or it loads modules from the checkout.
 - 4: tests/test_machine_facts.py::test_snapshot_is_local_and_read_only — an assertion of today's test is removed or weakened; shown by the diff.
 
 ## What stays untouched
@@ -60,3 +60,4 @@ On 2026-12-14 exploration used the Stage-1 route `haiku`, model `claude-haiku-5-
 ## Time used
 
 2026-12-14 13:17:07–13:19:18 UTC, 131 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-14 14:06:32–14:09:07 UTC, 155 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_machine_facts.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
