@@ -60,3 +60,7 @@ Terms. *Source tree*: the folder the check copies; by default this repository ro
 ## Open decisions
 
 [DETAIL] Set the phase 4 appetite to one hour, repairs included: this is a bounded test change and the limit is reversible.
+
+[DETAIL] S-1: the write of criterion 1 happens after the first bytecode reading and before the second; the check takes an optional callable beside the source tree and calls it once, right after the first reading and before the command starts, and the test writes its `*.pyc` file there.
+
+[DETAIL] S-2: the check itself asserts exit code 0 of the command before it compares the bytecode, so a command that never ran passes nowhere; the temporary source trees of criteria 1 and 2 are therefore runnable copies made from this repository by the same copy rule, and the planted statement of criterion 2 leaves the exit code at 0.
