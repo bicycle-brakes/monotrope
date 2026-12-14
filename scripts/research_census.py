@@ -234,7 +234,7 @@ def written_attribution(raw_header: str) -> bool:
             if isinstance(record, yaml.MappingNode):
                 pairs = _written_pairs(record)
             elif isinstance(record, yaml.SequenceNode) and record.tag in PAIR_TAGS:
-                pairs = [pair for item in record.value for pair in item.value]
+                pairs = [pair for item in record.value for pair in _written_pairs(item)]
             else:
                 continue
             if any(

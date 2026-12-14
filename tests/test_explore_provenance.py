@@ -774,8 +774,37 @@ def test_census_tagged_producer_attribution(tmp_path, record, shape):
     producer = record if shape == "alone" else f"[{HUMAN}, {record}]"
     findings = written_findings(tmp_path, f"produced_by: {producer}")
     assert findings >= UNATTRIBUTED
+    # The existing field count reads the header's literal keys, so a merged field also draws its finding.
     merged_field = written_findings(tmp_path, f"<<: {{produced_by: {producer}}}")
-    assert merged_field >= UNATTRIBUTED
+    assert merged_field == findings | {"produced_by: expected exactly one field"}
+
+
+@pytest.mark.parametrize("tag", ["!!omap", "!!pairs"])
+def test_census_pair_record_follows_merged_item(tmp_path, tag):
+    fields = f"base: &base {{<<: {{model: claude-x}}}}\nproduced_by: {tag} [*base]"
+    assert written_findings(tmp_path, fields) >= UNATTRIBUTED
+
+
+@pytest.mark.parametrize(
+    ("record", "attributed"),
+    [
+        ("{<<: {<<: {model: claude-x}, name: pi}}", True),
+        ("{<<: {<<: {<<: {kind: llm-session}}}}", True),
+        ("{<<: {kind: human}, <<: {kind: llm-session}}", True),
+        ("{<<: {kind: llm-session}, <<: {kind: human}}", False),
+    ],
+)
+def test_census_merge_depth_and_rank(tmp_path, record, attributed):
+    fields = f"produced_by: {record}\nproduced_by: {HUMAN}"
+    findings = written_findings(tmp_path, fields)
+    # Two merge keys in one record also draw the existing duplicate-key finding.
+    repeated = {"produced_by: duplicate metadata keys"} if record.count("<<") == 2 and ", <<" in record else set()
+    expected = HUMAN_DEFECTS | repeated | {"produced_by: expected exactly one field"}
+    assert findings == (expected if attributed else set())
+
+
+def test_census_duplicate_human_producers_stay_exempt(tmp_path):
+    assert written_findings(tmp_path, f"produced_by: {HUMAN}\nproduced_by: {HUMAN}") == set()
 
 
 def test_census_written_attribution_reports_metadata_defects(tmp_path):
