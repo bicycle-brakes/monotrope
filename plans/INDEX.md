@@ -1039,6 +1039,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-13-verify-lock-marker-race/plan.md`](changes/archive/2026-12-13-verify-lock-marker-race/plan.md) | accepted | done | 2026-12-13 | coding-harness-tw6g |
 | [`changes/archive/2026-12-13-verify-lock-marker-race/research.md`](changes/archive/2026-12-13-verify-lock-marker-race/research.md) | accepted | done | 2026-12-13 | coding-harness-tw6g |
 | [`changes/archive/2026-12-13-verify-lock-marker-race/spec.md`](changes/archive/2026-12-13-verify-lock-marker-race/spec.md) | accepted | done | 2026-12-13 | coding-harness-tw6g |
+| [`changes/archive/2026-12-14-verify-disk-floor/decisions.md`](changes/archive/2026-12-14-verify-disk-floor/decisions.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
+| [`changes/archive/2026-12-14-verify-disk-floor/findings.md`](changes/archive/2026-12-14-verify-disk-floor/findings.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
+| [`changes/archive/2026-12-14-verify-disk-floor/plan.md`](changes/archive/2026-12-14-verify-disk-floor/plan.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
+| [`changes/archive/2026-12-14-verify-disk-floor/research.md`](changes/archive/2026-12-14-verify-disk-floor/research.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
+| [`changes/archive/2026-12-14-verify-disk-floor/spec.md`](changes/archive/2026-12-14-verify-disk-floor/spec.md) | accepted | done | 2026-12-14 | coding-harness-87b0 |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
@@ -1084,9 +1089,4 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/plan.md`](changes/stage2-session/plan.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
-| [`changes/verify-disk-floor/decisions.md`](changes/verify-disk-floor/decisions.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
-| [`changes/verify-disk-floor/findings.md`](changes/verify-disk-floor/findings.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
-| [`changes/verify-disk-floor/plan.md`](changes/verify-disk-floor/plan.md) | draft | done | 2026-12-13 | coding-harness-87b0 |
-| [`changes/verify-disk-floor/research.md`](changes/verify-disk-floor/research.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
-| [`changes/verify-disk-floor/spec.md`](changes/verify-disk-floor/spec.md) | draft | done | 2026-12-13 | coding-harness-87b0 |
 | [`specs/implementation-verification/spec.md`](specs/implementation-verification/spec.md) | accepted | done | 2026-10-08 | coding-harness-mfv |

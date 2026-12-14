@@ -1,12 +1,12 @@
 ---
 title: "Findings — verify-disk-floor"
 category: findings
-status: draft
-implementation_status: none
+status: accepted
+implementation_status: done
 date: 2026-12-13
 created: 2026-12-13
-last_reviewed: 2026-12-13
-updated: 2026-12-13
+last_reviewed: 2026-12-14
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-87b0
