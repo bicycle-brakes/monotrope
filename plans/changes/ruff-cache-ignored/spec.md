@@ -56,3 +56,5 @@ The runner and leak-check implementation remain unchanged as recorded in `decisi
 ## Open decisions
 
 None. The test setup stands above the acceptance criteria.
+
+[DETAIL] S1-1: criterion 3 covers a cache outside the folder of the change under check; the leak check reads that folder whole without asking git, so a cache inside it stays scanned, and changing that is a non-goal (no gate or runner step runs ruff there).
