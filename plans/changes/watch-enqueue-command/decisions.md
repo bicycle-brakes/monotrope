@@ -95,7 +95,9 @@ context: |
 ## Q-5 · How the watch session is started so that this one dialog can open
 
 asked: 2026-12-14
-status: open
+answer: '"A mit messen"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: Q-1 needs a dialog in the watch session's window, and three layers of the night launcher deny every dialog: the hook (`HARNESS_UNATTENDED`), the overlay (every sourced ask becomes a deny) and `--permission-mode dontAsk` (`tools/claude-code/night.py`).
   Intention: one dialog opens for one command; everything else in the watch session stays denied at once, so that no other prompt can hold it.
@@ -103,6 +105,12 @@ context: |
   Recommendation: A, a watch profile of the same launcher, in which exactly this command may ask and every other ask stays a deny; the night session's profile does not change. Alternative: B, the watch session starts as a normal attended session, which needs no new code but lets every unlisted command open a dialog. Whether A is possible in Claude Code is not measured; the measurement comes before the spec is accepted.
   Repository change: none before the spec is accepted.
   Architecture change: open, see Q-8.
+
+Answered on 2026-12-14 at 22:30 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. The maintainer first asked what the watch session recommends; it named itself a party and recommended A after a measurement, with the terminal as the way that stays if the measurement fails, and B as no substitute.
+
+What follows: the measurement is prepared now and runs in a throwaway session with a harmless command in place of the enqueue command. It changes no settings of a running session and nothing in `scripts/agent_policy_hooks.py`, `tools/claude-code/night.py` or `scripts/enqueue_pr.py`. The confirmation from the maintainer's own device needs them present. If the measurement fails, the question goes back to them.
+
+In the context of a launcher that denies every dialog, facing one command that needs one, we decided to give the watch session a profile of its own in the same launcher once a measurement shows that it works (maintainer, relayed by the watch session), so that no other prompt can hold that window, accepting that the terminal stays the only way if it does not work. — 2026-12-14
 
 ## Q-6 · What counts as a decision pull request for this command
 
