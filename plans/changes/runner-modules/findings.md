@@ -1455,3 +1455,22 @@ Stage-2 call, 2026-12-14: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-14: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1705 files, 8187 commits, 12 rules.
 
 Runner restoration, 2026-12-14: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+
+Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1, F-2 · leak check clean over 1705 files, 8194 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-14
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py::module_graph; scripts/split_compare.py::parameter_reads | After a definition moves out of the facade, a mapped module can accept the runner under a parameter such as `context` and call `context.<moved_name>()` without the architecture test reporting the forbidden coupling: the test checks parameter attributes only against names still defined in the facade. The moved name is absent from that set. Mechanism: moved-runner-parameter-blindness; Choke point: module_graph (criterion 4) | Codex | taken | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — fault: a workflow instruction presents `--stage2-off` without its required reason — catches without switch: yes, because the same assertions reject that incorrect instruction if it exists in the source.
+
+Reviewed commit: 0364241fc73669c4ab461d396bbf04bf068408ac
+
+Phase 6 budget route: authorization maintainer-2026-12-14-2144-relayed · mechanism one re-check after the repair of F-1 and F-2 of 2026-12-14, granted by the maintainer at 21:44 UTC, relayed by the watch session · repair revision 0364241fc73669c4ab461d396bbf04bf068408ac
+
+Phase 6 verdict: codex 01a276b0-05f3-7931-a281-c3c5ba23bc6f, 2026-12-14
+Reviewer session: codex 01a276b0-05f3-7931-a281-c3c5ba23bc6f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
