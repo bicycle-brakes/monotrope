@@ -794,3 +794,77 @@ Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" ha
 Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
 
 Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1704 files, 8092 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1704 files, 8094 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1704 files, 8094 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1704 files, 8094 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1704 files, 8094 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1704 files, 8094 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1704 files, 8094 commits, 12 rules.
+
+Loop attempt: 2026-12-14 — no round was written; the review-loop calls above consumed no stage; audit calls: 6
+
+Notice: the data terms of longcat-2.0 expire on 2026-12-14 (0 days left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (0 days left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (0 days left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (0 days left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (0 days left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (0 days left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (0 days left).
+
+The diff is read in 2 parts of at most 4000 lines each; a seat counts only when every part answered.
+
+mimo-v2.6-flash failed on part 2 of 2 of the diff: /Users/mikypiky/coding-harness/.claude/worktrees/runner-modules/tools/pi/pi was stopped by the round time limit of 45 minutes (573 seconds were left for this call); the seat did not read it all
+
+minimax-m3.1-flash failed on part 2 of 2 of the diff: /Users/mikypiky/coding-harness/.claude/worktrees/runner-modules/tools/pi/pi was stopped by the round time limit of 45 minutes (573 seconds were left for this call); the seat did not read it all
+
+mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/runner-modules/tools/pi/pi was stopped by the round time limit of 45 minutes (573 seconds were left for this call); the round time limit expired; no substitute starts
+
+mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/runner-modules/tools/pi/pi was stopped by the round time limit of 45 minutes (573 seconds were left for this call); no eligible substitute answered
+
+minimax-m3.1-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/runner-modules/tools/pi/pi was stopped by the round time limit of 45 minutes (573 seconds were left for this call); the round time limit expired; no substitute starts
+
+minimax-m3.1-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/runner-modules/tools/pi/pi was stopped by the round time limit of 45 minutes (573 seconds were left for this call); no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+The answers of qwen3.8-flash are saved with the run; the next call resumes this round on the same input without calling them again.
