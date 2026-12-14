@@ -4,8 +4,8 @@ The targeted check runs the kit probe outside the verify admission; its process 
 only because the probe starts pytest without an xdist worker option (bead coding-harness-bxxt.13).
 The child suite is told its interpreter through `PYTHON` (bead coding-harness-f921). The failure
 detail of an unexpected red case stands in the verdict (bead coding-harness-wy5q). The probe's
-subprocess is doubled here, so no second pytest session starts; the one exception is the test of
-the file and line in a detail, which needs the report a real pytest writes over two small files.
+subprocess is doubled here, so no second pytest session starts; the exceptions are the test of the
+file and line in a detail and the test of the whole run, which need the report a real pytest writes.
 """
 
 from __future__ import annotations
@@ -92,6 +92,35 @@ def test_unexpected_failures_show_their_own_junit_details(tmp_path: Path, monkey
         "tests.x::test_both\n    the call broke\n    the teardown broke\n"
         "tests.x::test_message\n    only the message"
     )
+
+
+def test_the_whole_run_prints_the_detail_and_ends_with_the_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criteria 1 and 3 on the printed text. Planted fault: the texts are lost with the removed tree, or the print cuts."""
+    target = tmp_path / "tree"
+
+    def build(ziel: Path) -> None:
+        (ziel / "tests").mkdir(parents=True)
+        (ziel / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+        (ziel / "tests" / "test_bare.py").write_text(
+            'def test_long():\n    raise AssertionError("START" + "m" * 3000 + "END")\n', encoding="utf-8"
+        )
+
+    monkeypatch.setattr(probe, "_baue", build)
+    monkeypatch.setattr(probe.tempfile, "mkdtemp", lambda **_kwargs: str(target))
+    monkeypatch.setattr(sys, "argv", ["probe.py"])
+    assert probe.main() != 0
+    assert not target.exists(), "the throwaway tree is removed before the verdict is printed"
+
+    printed = capsys.readouterr().out
+    block = printed.split("1 red case(s) without a declared reason\n", 1)[1].split("\n  - ", 1)[0].split("\n\n", 1)[0]
+    name = "tests.test_bare::test_long"
+    assert block.startswith(f"      {name}\n"), block
+    assert "test_bare.py:2:" in block and "START" in block and "characters left out" in block, block
+    assert block.rstrip().endswith("END") or "END\n" in block, block
+    after = printed.split("END", 1)[1]
+    assert f"      {name}\n" in after and HINT in after, after
 
 
 def test_missing_failure_detail_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,14 +222,19 @@ def test_measurement_output_omits_failure_details(
     cases = _cases(
         tmp_path,
         monkeypatch,
-        [("tests.x::test_red", _element("failure", "the text")), ("tests.x::test_green", "")],
+        [
+            (DECLARED, _element("failure", "the declared text")),
+            ("tests.x::test_red", _element("failure", "the text")),
+            ("tests.x::test_green", ""),
+        ],
     )
     monkeypatch.setattr(probe, "fahre", lambda: cases)
     monkeypatch.setattr(sys, "argv", ["probe.py", "--messen"])
     assert probe.main() == 0
     assert capsys.readouterr().out == (
-        "# 1 red of 2; set the reasons by hand\n"
+        "# 2 red of 3; set the reasons by hand\n"
         "REIST_NICHT: dict[str, str] = {\n"
+        f'    "{DECLARED}": "bestand-dieses-repos",\n'
         '    "tests.x::test_red": "bestand-dieses-repos",\n'
         "}\n"
     )
