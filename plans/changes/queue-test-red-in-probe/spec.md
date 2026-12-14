@@ -30,18 +30,18 @@ On 2026-12-14 the research found that the probe reads only each case's pass or f
 
 **Unexpected red case:** a failed test or collection error absent from the probe's declared-reason mapping `REIST_NICHT`.
 
-**Failure detail:** the text content of every `failure` and `error` element the JUnit report holds under the case's name, in report order, joined by a line break. An element whose text content is empty or only whitespace contributes its `message` attribute instead. If that is empty too, the element contributes nothing; a case whose elements all contribute nothing has no failure detail.
+**Failure detail:** the text content of every `failure` and `error` element the JUnit report holds under the case's name, in report order, each element's text cut on its own by criterion 3 and the results joined by a line break. An element whose text content is empty or only whitespace contributes its `message` attribute instead. If that is empty too, the element contributes nothing; a case whose elements all contribute nothing has no failure detail.
 
-**The list of unexpected red cases:** the entry of the blocking verdict that names them today: the first 25 by name, then an ellipsis if there are more.
+**The list of unexpected red cases:** the entry of the blocking verdict that names them today: the first 25 by name, then an ellipsis if there are more. Its text today, names, ellipsis and the hint about `--messen`, is called the **name block**.
 
 ## Acceptance criteria
 
-1. When a probe run ends with unexpected red cases, the list of unexpected red cases shows under each name it prints that case's own failure detail. For a failed test the detail, before any cut of criterion 3, names the file and line of the failing statement as well as the assertion or exception; for a collection error it is whatever the report holds.
-   *Refuted by:* A named case that has a failure detail stands without it or with another case's; of a case with a failure and a teardown error only one is shown; or two bare assertions in different lines of one test give the same detail.
+1. When a probe run ends with unexpected red cases, the list of unexpected red cases first shows, for each of the cases the name block names, the name and under it that case's own failure detail, and then ends with the name block, unchanged. For a failed test the detail, before any cut of criterion 3, names the file and line of the failing statement as well as the assertion or exception; for a collection error, and for a test that itself asks for a failure without traceback (`pytrace=False`), it is whatever the report holds.
+   *Refuted by:* A named case that has a failure detail stands without it or with another case's; of a case with a failure and a teardown error only one is shown; two bare assertions in different lines of one test give the same detail; or the list ends with anything but the name block as it reads today, so that a reader who keeps only the last lines, such as the stage-2 runner, sees fewer names than before.
 2. When a case in that list has no failure detail, the list says under its name that none is available. This includes a caller that hands the verdict only pass and fail states: such a call keeps working.
    *Refuted by:* The case stands without that note, with invented text, or a call with plain pass and fail states fails.
-3. When a failure detail is longer than 2,000 characters, the list shows its first 500 and its last 1,500 characters, and between them a line that says how many characters were left out. That line does not count towards the 2,000.
-   *Refuted by:* More than 2,000 characters of one detail are printed, a cut carries no such line or a wrong count, or a detail of exactly 2,000 characters is cut.
+3. When the text one element contributes to a failure detail is longer than 2,000 characters, the list shows its first 500 and its last 1,500 characters, and between them a line that says how many characters were left out. That line does not count towards the 2,000.
+   *Refuted by:* More than 2,000 characters of one element's text are printed, a cut carries no such line or a wrong count, a text of exactly 2,000 characters is cut, or the end of a case's first element is left out because a second element follows it.
 4. When a red case is declared in `REIST_NICHT`, the probe prints its failure detail nowhere.
    *Refuted by:* Text from a declared red case's failure detail appears in the verdict or in the output of `--messen`.
 5. When the same pass and fail states are evaluated with and without failure details, the verdict blocks on the same conditions, with the same headings, counts and exit code. The list still names at most 25 cases, and a case beyond them gets neither name nor detail. The block about the coverage enforcer `BESITZER_FALL` stays as it is; if that case is an unexpected red one, its detail stands in the list only.
@@ -67,7 +67,7 @@ None beyond the non-goals.
 
 ## Open decisions
 
-[DETAIL] Limit each case's detail to 2,000 characters, 500 from the start and 1,500 from the end: the start holds the test's file and line, the end the assertion or exception, and with at most 25 cases the list stays near 50,000 characters.
+[DETAIL] Limit each element's text to 2,000 characters, 500 from the start and 1,500 from the end: the start holds the test's file and line, the end the assertion or exception. With at most 25 cases the list stays near 50,000 characters, or twice that if every case also fails in its teardown.
 
 [DETAIL] Report unavailable detail explicitly: an empty JUnit failure element otherwise looks like a lost diagnostic.
 
