@@ -282,7 +282,7 @@ Notice: the data terms of beam-free expire on 2026-12-14 (1 day left).
 
 The diff is read in 10 parts of at most 4000 lines each; a seat counts only when every part answered.
 
-mimo-v2.6-flash failed on part 2 of 10 of the diff: /Users/mikypiky/coding-harness/.claude/worktrees/research-blocking-items-2/tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); the seat did not read it all
+mimo-v2.6-flash failed on part 2 of 10 of the diff: tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); the seat did not read it all
 
 deepseek-v4.1-flash failed on part 3 of 10 of the diff: the round time limit expired; no further reviewer starts; the seat did not read it all
 
@@ -290,9 +290,9 @@ deepseek-v4.1-flash failed: the round time limit expired; no further reviewer st
 
 deepseek-v4.1-flash failed: the round time limit expired; no further reviewer starts; no eligible substitute answered
 
-mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/research-blocking-items-2/tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); the round time limit expired; no substitute starts
+mimo-v2.6-flash failed: tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); the round time limit expired; no substitute starts
 
-mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/research-blocking-items-2/tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); no eligible substitute answered
+mimo-v2.6-flash failed: tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); no eligible substitute answered
 
 Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
 
@@ -435,3 +435,31 @@ Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-
 Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1698 files, 8068 commits, 12 rules.
 
 Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1698 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1698 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1698 files, 8069 commits, 12 rules.
