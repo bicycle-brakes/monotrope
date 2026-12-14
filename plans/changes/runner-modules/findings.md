@@ -559,3 +559,106 @@ Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6
 Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1699 files, 8061 commits, 12 rules.
 
 Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1699 files, 8061 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1704 files, 8068 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8069 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1704 files, 8070 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1704 files, 8072 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1704 files, 8072 commits, 12 rules.
+
+Loop attempt: 2026-12-14 — no round was written; the review-loop calls above consumed no stage; audit calls: 7
+
+Notice: the data terms of longcat-2.0 expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (1 day left).
+
+The diff is read in 2 parts of at most 4000 lines each; a seat counts only when every part answered.
+
+deepseek-v4.1-flash failed on part 1 of 2 of the diff: malformed finding output: expected six-cell findings or exactly 'No finding.'; the seat did not read it all
+
+deepseek-v4.1-flash was asked again with the format reminder: the first answer was malformed
+
+deepseek-v4.1-flash failed on part 2 of 2 of the diff: malformed finding output: expected six-cell findings or exactly 'No finding.'; the seat did not read it all
+
+glm-5.3-flash failed on part 2 of 2 of the diff: tools/pi/pi was stopped by the round time limit of 45 minutes (274 seconds were left for this call); the seat did not read it all
+
+substitute glm-5.3-flash for deepseek-v4.1-flash failed: tools/pi/pi was stopped by the round time limit of 45 minutes (274 seconds were left for this call)
+
+deepseek-v4.1-flash failed: malformed finding output: expected six-cell findings or exactly 'No finding.'; the round time limit expired; no substitute starts
+
+deepseek-v4.1-flash failed: malformed finding output: expected six-cell findings or exactly 'No finding.'; no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+The answers of mimo-v2.6-pro are saved with the run; the next call resumes this round on the same input without calling them again.
+
+From deepseek-v4.1-flash:
+
+deepseek-v4.1-flash's first answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> | ID | Severity | Dimension | Origin | Where | Finding |
+> |---|---|---|---|---|---|
+> | RM-T1 | MAJOR | SPEC | base | `scripts/split_compare.py` (`compare`, `_parts`, `_Unqualify`); the pure-move fixture in `tests/test_runner_modules_contract.py` | The tool that is meant to prove a cut is a pure move compares AST shapes and strips a `<module>.` prefix from a read, but it never requires that prefix to be present. A facade body that read `helper()` before the cut and still reads `helper()` after it compares equal, so a cut that moves `helper` out but leaves its facade call sites unqualified passes even though the facade then raises `NameError`; the map check does not refuse it because the bare name is a reference, not a definition. For the same reason a moved body that uses `os`, `dt` or `re` passes when the new module imports none of them: the import check only rejects an import the base file lacks and never an unbound free name. The fixture qualifies every read and imports every name, so neither fault is planted and the comparison cannot go red on the exact breakage the move risks. Mechanism: binding-not-checked; Choke point: make the comparison demand that a read of a name whose home is another module is qualified and that every free name in a moved body is bound by an import carried into the module |
+> | RM-T2 | MINOR | SPEC | base | `tests/test_ci.py` (`test_every_script_has_a_caller_or_a_declared_reason`, `test_an_import_by_a_script_counts_as_a_caller`, `_run_orphan_control`) and `tests/test_model_registry_admission.py` (`runner_calls`, `parity_problems`) | The new planted-fault tests exercise the private helpers (`_imported_by_a_script`, `runner_calls`) but no test drives the production call sites on the planted tree: the orphan control calls `_heimatlose_namen` directly and so bypasses the new `imported` subtraction, and the registry parity test still runs on the current bare-name runner. No script in the tree depends on that subtraction today (the imported-only scripts already stand in `OHNE_AUFRUFER`), so dropping the subtraction from `test_every_script_has_a_caller_or_a_declared_reason`, or dropping `runner_sources.name_of` from `parity_problems`, leaves the whole change green. A fault in the integration is therefore invisible. Mechanism: planted-below-callsite; Choke point: call the gate and the parity function on the tree that carries the planted exemption or qualified name |
+
+From deepseek-v4.1-flash:
+
+deepseek-v4.1-flash's second answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> | ID | Severity | Dimension | Origin | Where | Finding |
+> |---|---|---|---|---|---|
+> | R2-1 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::test_the_clock_guard_covers_every_module_of_the_map | The check never opens a mapped module. Its repository half only compares the module names from the YAML with `runner_clock_guard.GUARDED_FILES`, which is built from that same YAML through the guard's own regex, so it passes for every listed path although none of those files exists. The asserted fault in the docstring - a module of the map reads the clock outside the runtime guard - cannot turn it red, and the planted half exercises the pure `guarded_files` function on a tree the installed guard never sees, not the live guard. A guard-set that silently stopped tracking the map, or a module that exists but is not guarded, has no evidence here. Mechanism: guard-set-echo; Choke point: tests/test_runner_modules_contract.py::test_the_clock_guard_covers_every_module_of_the_map |
+> | R2-2 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::map_problems and ::module_graph, exercised by test_module_map_matches_tree and test_module_graph_is_acyclic | Three checker branches are dead in every run, so nothing proves they bite: the map check that a moved definition no longer stands in the facade needs a module file that exists while one of its listed definitions still stands in the facade; the purpose/`effects` validation never sees a missing or mistyped entry; and the "reads `sys.modules`" branch of the import-graph check never sees a module that touches it. No module of the map exists yet, and neither planted tree plants any of the three, so deleting all three lines leaves both tests green and a cut could leave the old definition standing in the facade without a red test. Mechanism: unplanted-checker-branch; Choke point: the planted trees in tests/test_runner_modules_contract.py::test_module_map_matches_tree and ::test_module_graph_is_acyclic |
+> | R2-3 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::core_problems, exercised by test_core_modules_follow_the_core_rules | The one allowance the `cores` parameter exists for - a core importing another core - is never exercised: every call passes `cores=set()` (the repository has no core module and every planted source is checked against an empty set), so the `CORE_STDLIB \| cores` union, and the same union in the import branch, could drop the parameter or reject a sibling-core import and the test would stay green. The "lets it import only other cores and these modules" half of the core rule has no evidence. Mechanism: unexercised-cores-allowance |
+> | R2-4 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::test_rename_script_rewrites_patch_sites_and_nothing_else against scripts/split_rename.py::_sites | The plant covers only `setattr` (positional and dotted-string form) and one attribute assignment, although the script also claims `delattr`, `patch.object` and a deletion of `stage2.<name>`. Those three spellings are never planted, so a regression that stopped matching a deletion or `patch.object` would keep the test green while a slice's test file keeps a patch site on the facade and the readers of the moved name are wrong. Mechanism: unplanted-patch-spellings |
+> | R2-5 | MINOR | SPEC | runner-modules | tests/test_runner_modules_contract.py::test_compare_script_accepts_a_pure_move against scripts/split_compare.py::_parts and ::_installs_facade | The pure-move fixture's facade carries only `__getattr__`, so the comparison's tolerance for the rest of the forwarding set - the class that refuses an assignment, the statement that installs it on the module object, and the list of moved names - is never exercised. A tolerance that no longer recognises those statements (or a renaming of them) would still pass the planted cases and only surface as a false difference at the first real cut, which is exactly the moment the comparison is meant to be trusted. Mechanism: untested-forwarding-tolerance |
