@@ -11,6 +11,11 @@ bead: coding-harness-uzos
 owner: Data Architect
 provenance: human-written
 tags: [research]
+neighbours:
+  - plans/changes/archive/2026-12-07-enqueue-pr/spec.md
+  - plans/changes/archive/2026-12-07-enqueue-pr-rulesets/spec.md
+  - plans/changes/archive/2026-12-07-agent-policy-list/spec.md
+  - plans/changes/archive/2026-12-13-night-allow-list/spec.md
 ---
 
 # watch enqueue command — Research
