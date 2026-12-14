@@ -42482,6 +42482,15 @@ def _full_change(world: World) -> None:
     )
 
 
+def _three_seat_answers() -> list[dict]:
+    """One answer per seat model: unbound answers can reach two seats of one lens twice."""
+    return [
+        {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+        {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+        {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+    ]
+
+
 def _run_every_lens(world: World) -> None:
     for _ in stage2_review_policy.APPROVED_IDS:
         world.script(
@@ -42568,7 +42577,7 @@ def test_resumed_lens_input_is_filtered(world: World) -> None:
     """
     pin_review_policy(world.root / "model-endpoints.yaml")
     (world.root / "src" / "app.py").write_text("value = 2\n", encoding="utf-8")
-    world.script(pi=[{"stdout": rows(1)}, {"stdout": rows(1, "M")}])
+    world.script(pi=_three_seat_answers())
     assert world.run("review-loop") == 0
     decide_record(world, status="rejected — noise")
     state = _run_state(world)
@@ -42613,7 +42622,7 @@ def test_lens_stage_refuses_a_sidecar_only_diff(
         _full_change(world)
         _run_every_lens(world)
     else:
-        world.script(pi=[{"stdout": rows(1)}, {"stdout": rows(1, "M")}])
+        world.script(pi=_three_seat_answers())
         assert world.run("review-loop") == 0
         decide_record(world, status="rejected — noise")
     state = _run_state(world)

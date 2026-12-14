@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-13
 last_reviewed: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-5lpq
@@ -41,6 +41,7 @@ I could not run the phase's commands from here: this session has only Read, Grep
 - **Docs.** `docs/WORKFLOW.md` (≈ lines 1321–1337) describes the sidecar: the run's complete evidence goes into `research-evidence/<run>.md`, and the runner refuses it when it is malformed, duplicated, or outside that directory.
 - **Other callers of `change_diff`.** Besides the focused round, `change_diff` feeds a fingerprint at ≈ lines 17120 and 17130 and a digest in `scripts/stage2_availability.py` (≈ line 1410). `scripts/check_interview_minimums.py` (≈ line 40) describes its diff as "the `stage2.change_diff()` states".
 - **Free-round caller.** `scripts/stage2.py` ≈ line 3455 calls `free_diff` for the free-round prompt, and ≈ line 19118 calls it once more.
+- **Correction (2026-12-14, review-loop row L1-3).** The two facts on `free_diff` hold for runs started before the focused loop. In a focused run the free round is built from `change_diff`, so it did receive the records; `decisions.md` rests on this.
 
 ### What the topic says and what I could not confirm
 
