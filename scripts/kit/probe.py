@@ -651,15 +651,16 @@ def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
 
     unerklaert = [n for n in rot if n not in REIST_NICHT]
     if unerklaert:
+        shown = unerklaert[:25]
         name_block = (
-            "\n".join(unerklaert[:25])
-            + ("\n  …" if len(unerklaert) > 25 else "")
+            "\n".join(shown)
+            + ("\n  …" if len(unerklaert) > len(shown) else "")
             + "\n\nAdd them with: python3 scripts/kit/probe.py --messen"
         )
         # The names stand last: a reader that keeps only the tail of a report still sees all of them.
         v.block(
             f"{len(unerklaert)} red case(s) without a declared reason",
-            _evidence(unerklaert[:25], faelle) + "\n\n" + name_block,
+            _evidence(shown, faelle) + "\n\n" + name_block,
         )
 
     # The third direction, found in a cross-reading on 2026-09-08: an entry whose

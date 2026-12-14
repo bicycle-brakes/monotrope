@@ -1,7 +1,7 @@
 ---
 title: "Spec — queue-test-red-in-probe"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-14
 last_reviewed: 2026-12-14
 updated: 2026-12-14
