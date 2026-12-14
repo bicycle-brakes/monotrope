@@ -67,4 +67,14 @@ None beyond the non-goals.
 
 [DETAIL] The two-hour phase-4 appetite matches the neighbouring bounded census fix; it is a stop including repairs, not an estimate.
 
+[DETAIL] S-1: every key as written counts, one that a later key of the same record hides included.
+
+[DETAIL] S-2: the existing checks stay as they are, the duplicate-key walk over every written field included; criterion 3 forbids a new check that reads a hidden copy or rebuilds a record, not what the existing walk already reports.
+
+[DETAIL] S-3: a merge key is a way to write a record, so the keys it merges into a record count, one level as YAML merges them.
+
+[DETAIL] S-4: a value written in a set counts as written, so a set written with `kind: llm-session` is attributed.
+
+[DETAIL] S-5: a sequence is one record only by its tag, `!!omap` or `!!pairs`; a plain list inside the field's list is nested deeper and does not count.
+
 [DETAIL] Existing findings remain the output for invalid tagged forms, because the interview record excludes a new finding kind.
