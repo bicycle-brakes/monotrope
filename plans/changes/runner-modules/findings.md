@@ -1462,7 +1462,7 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py::module_graph; scripts/split_compare.py::parameter_reads | After a definition moves out of the facade, a mapped module can accept the runner under a parameter such as `context` and call `context.<moved_name>()` without the architecture test reporting the forbidden coupling: the test checks parameter attributes only against names still defined in the facade. The moved name is absent from that set. Mechanism: moved-runner-parameter-blindness; Choke point: module_graph (criterion 4) | Codex | taken | — |
+| F-1 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py::module_graph; scripts/split_compare.py::parameter_reads | After a definition moves out of the facade, a mapped module can accept the runner under a parameter such as `context` and call `context.<moved_name>()` without the architecture test reporting the forbidden coupling: the test checks parameter attributes only against names still defined in the facade. The moved name is absent from that set. Mechanism: moved-runner-parameter-blindness; Choke point: module_graph (criterion 4) | Codex | fixed — tests/test_runner_modules_moved_parameter.py::test_module_graph_rejects_moved_runner_parameter | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1474,3 +1474,40 @@ Phase 6 budget route: authorization maintainer-2026-12-14-2144-relayed · mechan
 
 Phase 6 verdict: codex 01a276b0-05f3-7931-a281-c3c5ba23bc6f, 2026-12-14
 Reviewer session: codex 01a276b0-05f3-7931-a281-c3c5ba23bc6f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-14: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1705 files, 8196 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_runner_modules_contract.py` +17 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_runner_modules_contract.py`, `tests/test_runner_modules_self_cycle.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - F-1: tests/test_runner_modules_contract.py::test_module_graph_rejects_moved_runner_parameter: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-modules/attempt-1-20261214T223749195141Z-44ddc372.md
+> ```
+
+Stage-2 call, 2026-12-14: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1705 files, 8197 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_runner_modules_contract.py` +0 -15
+> - `tests/test_runner_modules_moved_parameter.py` +19 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_runner_modules_contract.py`, `tests/test_runner_modules_moved_parameter.py`, `tests/test_runner_modules_self_cycle.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - F-1: tests/test_runner_modules_moved_parameter.py::test_module_graph_rejects_moved_runner_parameter: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-modules/attempt-2-20261214T223749195141Z-44ddc372.md
+> ```
+
+Stage-2 call, 2026-12-14: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1706 files, 8198 commits, 12 rules.
+
+Runner restoration, 2026-12-14: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged

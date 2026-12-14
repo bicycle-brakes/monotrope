@@ -228,7 +228,7 @@ def module_graph(root: Path) -> tuple[list[str], dict[str, set[str]]]:
     problems: list[str] = []
     edges: dict[str, set[str]] = {}
     facade = ast.parse((root / "scripts" / "stage2.py").read_text(encoding="utf-8"))
-    runner_names = set(definitions(facade.body))
+    runner_names = split_compare.runner_names(set(definitions(facade.body)), load_map(root))
     for name, path in present.items():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         imported = _imported(tree)

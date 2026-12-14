@@ -123,6 +123,12 @@ class _Unqualify(ast.NodeTransformer):
         return node
 
 
+def runner_names(facade_names: set[str], module_map: dict) -> set[str]:
+    """Every definition of the runner: the facade's and each module's of the map, moved or not."""
+    modules = module_map.get("modules", {}).values()
+    return facade_names.union(*(entry.get("definitions", []) for entry in modules))
+
+
 def parameter_reads(tree: ast.AST, names: set[str]) -> bool:
     """Whether a parameter reads an attribute matching a runner definition."""
     parameters = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)}
