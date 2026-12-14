@@ -812,6 +812,16 @@ def test_census_written_nonattribution_stays_exempt(tmp_path, fields):
     assert written_findings(tmp_path, fields, body) == set()
 
 
+def test_census_written_attribution_with_publication_evidence(tmp_path):
+    body = (
+        "# Research\nStage-2 call, 2026-11-05: explore · endpoint glm-coding-plan\n"
+        "## Runner exploration — 2026-11-05\n\nAccepted research.\n"
+    )
+    findings = written_findings(tmp_path, "produced_by: !!set {model: null}", body)
+    assert "provenance: expected ai-drafted-reviewed" in findings
+    assert "produced_by: missing publication program/date" in findings
+
+
 @pytest.mark.parametrize("notice", stage2.skeleton_notices())
 def test_census_written_attribution_checks_opening_notice(tmp_path, notice):
     body = f"# Research\n\n{notice}\n\n"

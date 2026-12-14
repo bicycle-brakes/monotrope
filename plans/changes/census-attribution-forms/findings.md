@@ -83,3 +83,29 @@ Spec review commit: 8a4d6632a1329e874f903616e99765d264a9d299
 | S-7 | [AMBIGUITY] | SPEC | change | `spec.md` Open decisions, [DETAIL] S-1 ("every key as written counts, one that a later key of the same record hides included") with [DETAIL] S-3 ("the keys it merges into a record count ... as YAML merges them"), criteria 1 and 4 | The two answers do not say what happens to a merged key that the record's own key overrides. Input: a single `produced_by: {<<: {kind: llm-session, name: pi}, kind: human}`, human provenance, valid dates and pending review, no publication evidence; it loads as `{kind: human, name: pi}`. Reading A (S-1 governs, the merged `kind` is a written key that another key hides): the record is attributed, and the checks run and report the provenance, kind and version lines. Reading B (S-3 governs, and a YAML merge adds only keys the record does not already have): `kind: llm-session` is never merged into the record, the producer is human, and criterion 4 keeps the file silent. Unlike the case S-1 settled, this header repeats no key, so under reading A a valid human record that overrides a shared default is reported. | Opus | taken — [DETAIL] S-7 in spec.md: an overridden merged key is not part of the record | — |
 
 Stage-2 call, 2026-12-14: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1698 files, 8102 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1698 files, 8103 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1698 files, 8103 commits, 12 rules.

@@ -1001,9 +1001,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-13-swarm-test-speed/spec.md`](changes/archive/2026-12-13-swarm-test-speed/spec.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/census-attribution-forms/decisions.md`](changes/census-attribution-forms/decisions.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
 | [`changes/census-attribution-forms/findings.md`](changes/census-attribution-forms/findings.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
-| [`changes/census-attribution-forms/plan.md`](changes/census-attribution-forms/plan.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/plan.md`](changes/census-attribution-forms/plan.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
 | [`changes/census-attribution-forms/research.md`](changes/census-attribution-forms/research.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
-| [`changes/census-attribution-forms/spec.md`](changes/census-attribution-forms/spec.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
+| [`changes/census-attribution-forms/spec.md`](changes/census-attribution-forms/spec.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
 | [`changes/census-producer-kind/decisions.md`](changes/census-producer-kind/decisions.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
 | [`changes/census-producer-kind/findings.md`](changes/census-producer-kind/findings.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
 | [`changes/census-producer-kind/plan.md`](changes/census-producer-kind/plan.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
