@@ -1405,8 +1405,8 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | BLOCKER | SPEC | design review | plans/changes/runner-modules/spec.md criterion 8; plans/changes/runner-modules/design.md “First cuts” | [DIVERGENT] After the six named modules, the spec orders cuts by the fewest required reassignments, breaking ties by name; the design orders them by level. These rules can choose different next modules. Mechanism: conflicting-cut-order | Codex | fixed — not a test — orchestrator hand edit 1732ee404 | — |
-| F-2 | MAJOR | SPEC | architecture test | tests/test_runner_modules_contract.py `module_graph` | A mapped module containing `import` of itself produces a self-cycle, but the graph removes its own name from its edges. The acyclicity test therefore accepts that cycle instead of reporting it. Mechanism: self-cycle-exclusion; Choke point: `module_graph` (criterion 4) | Codex | taken | — |
+| F-1 | BLOCKER | SPEC | base | plans/changes/runner-modules/spec.md criterion 8; plans/changes/runner-modules/design.md “First cuts” | [DIVERGENT] After the six named modules, the spec orders cuts by the fewest required reassignments, breaking ties by name; the design orders them by level. These rules can choose different next modules. Mechanism: conflicting-cut-order | Codex | fixed — not a test — orchestrator hand edit 1732ee404 | — |
+| F-2 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py `module_graph` | A mapped module containing `import` of itself produces a self-cycle, but the graph removes its own name from its edges. The acyclicity test therefore accepts that cycle instead of reporting it. Mechanism: self-cycle-exclusion; Choke point: `module_graph` (criterion 4) | Codex | taken | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
