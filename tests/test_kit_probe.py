@@ -1,9 +1,11 @@
-"""How the kit probe launches its own pytest: serially, and with a known interpreter.
+"""How the kit probe launches its own pytest, and what it reports about an unexpected red case.
 
 The targeted check runs the kit probe outside the verify admission; its process count is bounded
 only because the probe starts pytest without an xdist worker option (bead coding-harness-bxxt.13).
-The child suite is told its interpreter through `PYTHON` (bead coding-harness-f921). The probe's
-subprocess is doubled here, so no second pytest session starts.
+The child suite is told its interpreter through `PYTHON` (bead coding-harness-f921). The failure
+detail of an unexpected red case stands in the verdict (bead coding-harness-wy5q). The probe's
+subprocess is doubled here, so no second pytest session starts; the one exception is the test of
+the file and line in a detail, which needs the report a real pytest writes over two small files.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape, quoteattr
 
 import pytest
 
@@ -18,7 +21,182 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT = REPO_ROOT / "scripts" / "kit"
 
 sys.path.insert(0, str(KIT))
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import probe  # noqa: E402
+from _verdict import Finding, Level, Verdict  # noqa: E402
+
+HINT = "Add them with: python3 scripts/kit/probe.py --messen"
+UNAVAILABLE = "no failure detail available"
+DECLARED = "tests.test_ci::test_every_gate_step_has_a_mutation_test"
+
+
+def _element(tag: str, text: str = "", message: str | None = None) -> str:
+    """One `failure` or `error` element of a JUnit report."""
+    attribute = "" if message is None else f" message={quoteattr(message)}"
+    return f"<{tag}{attribute}>{escape(text)}</{tag}>"
+
+
+def _cases(target: Path, monkeypatch: pytest.MonkeyPatch, entries: list[tuple[str, str]]) -> probe.Cases:
+    """What the probe reads from a report with these (case name, child elements) entries, in this order."""
+    body = ""
+    for name, children in entries:
+        classname, _, short = name.partition("::")
+        body += f"<testcase classname={quoteattr(classname)} name={quoteattr(short)}>{children}</testcase>"
+
+    def run(command, *_args, **_kwargs):
+        (target / "junit.xml").write_text(f"<testsuites><testsuite>{body}</testsuite></testsuites>", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(probe.subprocess, "run", run)
+        return probe._faelle(target)
+
+
+def _unexpected(verdict: Verdict) -> Finding:
+    """The one finding that names the unexpected red cases."""
+    (finding,) = [f for f in verdict.at(Level.BLOCK) if "red case(s) without a declared reason" in f.message]
+    return finding
+
+
+def test_unexpected_failures_show_their_own_junit_details(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 1. Planted fault: a detail is lost, assigned to another case, or names no file and line."""
+    suite = tmp_path / "real" / "tests"
+    suite.mkdir(parents=True)
+    (suite.parent / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (suite / "test_bare.py").write_text(
+        "def test_first():\n    assert 1 == 2\n\n\ndef test_second():\n    value = 1\n    assert value == 2\n",
+        encoding="utf-8",
+    )
+    real = probe._faelle(suite.parent)
+    first = "\n".join(real.details["tests.test_bare::test_first"])
+    second = "\n".join(real.details["tests.test_bare::test_second"])
+    assert "test_bare.py:2:" in first and "assert 1 == 2" in first, first
+    assert "test_bare.py:7:" in second and "assert 1 == 2" in second, second
+
+    cases = _cases(
+        tmp_path,
+        monkeypatch,
+        [
+            # A failed call and a failing teardown: pytest writes two entries under one name.
+            ("tests.x::test_both", _element("failure", "the call broke")),
+            ("tests.x::test_both", _element("error", "the teardown broke")),
+            ("::tests.test_broken", _element("error", "ImportError: no module", "collection failure")),
+            ("tests.x::test_message", _element("failure", "  \n ", "only the message")),
+        ],
+    )
+    detail = _unexpected(probe.pruefe(faelle=cases)).detail
+    names = f"::tests.test_broken\ntests.x::test_both\ntests.x::test_message\n\n{HINT}"
+    assert detail.endswith("\n\n" + names), detail
+    assert detail[: -len(names) - 2] == (
+        "::tests.test_broken\n    ImportError: no module\n"
+        "tests.x::test_both\n    the call broke\n    the teardown broke\n"
+        "tests.x::test_message\n    only the message"
+    )
+
+
+def test_missing_failure_detail_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2. Planted fault: an empty failure stands without a note, or a plain case map fails."""
+    cases = _cases(
+        tmp_path,
+        monkeypatch,
+        [
+            ("tests.x::test_blank", _element("failure", "  ", "  ")),
+            ("tests.x::test_empty", "<failure/>"),
+        ],
+    )
+    expected = f"tests.x::test_blank\n    {UNAVAILABLE}\ntests.x::test_empty\n    {UNAVAILABLE}\n\n"
+    for states in (cases, dict(cases)):  # the second is a caller with pass and fail states only
+        detail = _unexpected(probe.pruefe(faelle=states)).detail
+        assert detail.startswith(expected), detail
+
+
+def test_failure_detail_is_bounded_and_marked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 3. Planted fault: no cut, a cut without the right count, or a cut over the joined elements."""
+    exact = "e" * 2000
+    long = "a" * 500 + "b" * 10 + "c" * 1500
+    cases = _cases(
+        tmp_path,
+        monkeypatch,
+        [
+            ("tests.x::test_exact", _element("failure", exact)),
+            ("tests.x::test_long", _element("failure", long)),
+            ("tests.x::test_long", _element("error", "the teardown broke")),
+            ("tests.x::test_message", _element("failure", "", long)),
+        ],
+    )
+    cut = "a" * 500 + "\n… 10 characters left out …\n" + "c" * 1500
+    assert cases.details["tests.x::test_exact"] == [exact]
+    assert cases.details["tests.x::test_long"] == [cut, "the teardown broke"]
+    assert cases.details["tests.x::test_message"] == [cut]
+    detail = _unexpected(probe.pruefe(faelle=cases)).detail
+    assert detail.count("… 10 characters left out …") == 2
+    assert "b" * 10 not in detail
+
+
+def test_declared_failure_detail_is_not_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 4. Planted fault: the text of a declared red case reaches the verdict or `--messen`."""
+    assert DECLARED in probe.REIST_NICHT
+    cases = _cases(
+        tmp_path,
+        monkeypatch,
+        [
+            (DECLARED, _element("failure", "SECRET-OF-A-DECLARED-RED")),
+            ("tests.x::test_unexpected", _element("failure", "the unexpected text")),
+        ],
+    )
+    rendered = probe.pruefe(faelle=cases).render()
+    assert "the unexpected text" in rendered
+    assert "SECRET-OF-A-DECLARED-RED" not in rendered
+
+    monkeypatch.setattr(probe, "fahre", lambda: cases)
+    monkeypatch.setattr(sys, "argv", ["probe.py", "--messen"])
+    assert probe.main() == 0
+    assert "SECRET-OF-A-DECLARED-RED" not in capsys.readouterr().out
+
+
+def test_failure_details_do_not_change_probe_decisions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5. Planted fault: a detail changes a block, a count or the exit code, or a 26th case is shown."""
+    names = [f"tests.x::test_{i:02}" for i in range(26)]
+    entries = [(name, _element("failure", f"detail of {name}")) for name in names]
+    cases = _cases(tmp_path, monkeypatch, entries)
+    with_details = probe.pruefe(faelle=cases)
+    without = probe.pruefe(faelle=dict(cases))
+
+    assert with_details.exit_code() == without.exit_code() != 0
+    assert [(f.level, f.message) for f in with_details.findings] == [(f.level, f.message) for f in without.findings]
+    unexpected = _unexpected(with_details)
+    assert unexpected.message == "26 red case(s) without a declared reason"
+    assert unexpected.detail.endswith("\n\n" + "\n".join(names[:25]) + f"\n  …\n\n{HINT}")
+    assert f"detail of {names[24]}" in unexpected.detail
+    assert names[25] not in unexpected.detail
+    others = [f.detail for f in with_details.findings if f.message != unexpected.message]
+    assert others == [f.detail for f in without.findings if f.message != unexpected.message]
+
+    enforcer = _cases(tmp_path, monkeypatch, [(probe.BESITZER_FALL, _element("failure", "the owner is missing"))])
+    holding = [f for f in probe.pruefe(faelle=enforcer).findings if "the owner is missing" in f.detail]
+    assert [f.message for f in holding] == ["1 red case(s) without a declared reason"]
+
+
+def test_measurement_output_omits_failure_details(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 6. Planted fault: `--messen` prints a detail or another reason."""
+    cases = _cases(
+        tmp_path,
+        monkeypatch,
+        [("tests.x::test_red", _element("failure", "the text")), ("tests.x::test_green", "")],
+    )
+    monkeypatch.setattr(probe, "fahre", lambda: cases)
+    monkeypatch.setattr(sys, "argv", ["probe.py", "--messen"])
+    assert probe.main() == 0
+    assert capsys.readouterr().out == (
+        "# 1 red of 2; set the reasons by hand\n"
+        "REIST_NICHT: dict[str, str] = {\n"
+        '    "tests.x::test_red": "bestand-dieses-repos",\n'
+        "}\n"
+    )
 
 
 def test_probe_pytest_remains_serial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -47,13 +47,14 @@ The runner owns full verification and the commit.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_kit_probe.py::test_unexpected_failures_show_their_own_junit_details — a failure or error detail is lost or assigned to another case.
-- 2: not yet written tests/test_kit_probe.py::test_missing_failure_detail_is_reported — an empty failure has no explicit unavailable message.
-- 3: not yet written tests/test_kit_probe.py::test_failure_detail_is_bounded_and_marked — an overlong detail is unbounded or lacks a marker.
-- 4: not yet written tests/test_kit_probe.py::test_declared_failure_detail_is_not_printed — a declared red's detail leaks into output.
-- 5: not yet written tests/test_kit_probe.py::test_failure_details_do_not_change_probe_decisions — detail changes counts, blocking or exit status.
-- 6: not yet written tests/test_kit_probe.py::test_measurement_output_omits_failure_details — measurement emits details or changes its mapping.
+- 1: tests/test_kit_probe.py::test_unexpected_failures_show_their_own_junit_details — a failure or error detail is lost or assigned to another case.
+- 2: tests/test_kit_probe.py::test_missing_failure_detail_is_reported — an empty failure has no explicit unavailable message.
+- 3: tests/test_kit_probe.py::test_failure_detail_is_bounded_and_marked — an overlong detail is unbounded or lacks a marker.
+- 4: tests/test_kit_probe.py::test_declared_failure_detail_is_not_printed — a declared red's detail leaks into output.
+- 5: tests/test_kit_probe.py::test_failure_details_do_not_change_probe_decisions — detail changes counts, blocking or exit status.
+- 6: tests/test_kit_probe.py::test_measurement_output_omits_failure_details — measurement emits details or changes its mapping.
 
 ## Time used
 
 2026-12-14 16:30:41–16:33:13 UTC, 152 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-14 17:09:50–17:17:26 UTC, 456 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

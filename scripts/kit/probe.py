@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -495,7 +496,28 @@ def schreibe_besitzer(ziel: Path) -> str:
     return PROBE_HANDLE
 
 
-def _faelle(ziel: Path) -> dict[str, bool]:
+# A failure text longer than the two together keeps its start (file and line) and its end (the assertion).
+TEXT_HEAD = 500
+TEXT_TAIL = 1500
+
+
+class Cases(dict[str, bool]):
+    """Pass and fail state per case; `details` holds the failure texts of the red ones, in report order."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.details: dict[str, list[str]] = {}
+
+
+def _cut(text: str) -> str:
+    """One element's text, cut in the middle if it is longer than the limit."""
+    excess = len(text) - TEXT_HEAD - TEXT_TAIL
+    if excess <= 0:
+        return text
+    return f"{text[:TEXT_HEAD]}\n… {excess} characters left out …\n{text[-TEXT_TAIL:]}"
+
+
+def _faelle(ziel: Path) -> Cases:
     """Every collected test case as green or red. Collection errors count as red."""
     bericht = ziel / "junit.xml"
     # The foreign repository must not see THIS repository's tracker: CI sets
@@ -513,15 +535,26 @@ def _faelle(ziel: Path) -> dict[str, bool]:
         python = str(Path.cwd() / python)
     umgebung["PYTHON"] = python
     subprocess.run(
-        [sys.executable, "-m", "pytest", "tests/", "-q", "--tb=no", "-p", "no:cacheprovider", f"--junit-xml={bericht}"],
+        # `short`, not `no`: the report then names file and line of the failing statement.
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/",
+            "-q",
+            "--tb=short",
+            "-p",
+            "no:cacheprovider",
+            f"--junit-xml={bericht}",
+        ],
         cwd=ziel,
         capture_output=True,
         text=True,
         env=umgebung,
     )
+    aus = Cases()
     if not bericht.is_file():
-        return {}
-    aus: dict[str, bool] = {}
+        return aus
     for fall in ET.parse(bericht).getroot().iter("testcase"):
         name = f"{fall.get('classname', '')}::{fall.get('name', '')}"
         gescheitert = any(k.tag in ("failure", "error") for k in fall)
@@ -529,10 +562,19 @@ def _faelle(ziel: Path) -> dict[str, bool]:
         if uebersprungen:
             continue
         aus[name] = not gescheitert
+        # A failed call with a failing teardown is two report entries under one name: collect, never replace.
+        for element in fall:
+            if element.tag not in ("failure", "error"):
+                continue
+            text = "".join(element.itertext())
+            if not text.strip():
+                text = element.get("message") or ""
+            if text.strip():
+                aus.details.setdefault(name, []).append(_cut(text))
     return aus
 
 
-def fahre() -> dict[str, bool]:
+def fahre() -> Cases:
     ziel = Path(tempfile.mkdtemp(prefix="kit-probe-"))
     try:
         _baue(ziel)
@@ -544,6 +586,14 @@ def fahre() -> dict[str, bool]:
 # ---------------------------------------------------------------------------
 # The verdict
 # ---------------------------------------------------------------------------
+
+
+def _evidence(names: list[str], details: dict[str, list[str]]) -> str:
+    """Each name with its own failure detail under it."""
+    return "\n".join(
+        name + "\n" + textwrap.indent("\n".join(details.get(name, [])) or "no failure detail available", "    ")
+        for name in names
+    )
 
 
 def pruefe(faelle: dict[str, bool] | None = None) -> Verdict:
@@ -596,11 +646,15 @@ def pruefe(faelle: dict[str, bool] | None = None) -> Verdict:
 
     unerklaert = [n for n in rot if n not in REIST_NICHT]
     if unerklaert:
-        v.block(
-            f"{len(unerklaert)} red case(s) without a declared reason",
+        name_block = (
             "\n".join(unerklaert[:25])
             + ("\n  …" if len(unerklaert) > 25 else "")
-            + "\n\nAdd them with: python3 scripts/kit/probe.py --messen",
+            + "\n\nAdd them with: python3 scripts/kit/probe.py --messen"
+        )
+        # The names stand last: a reader that keeps only the tail of a report still sees all of them.
+        v.block(
+            f"{len(unerklaert)} red case(s) without a declared reason",
+            _evidence(unerklaert[:25], getattr(faelle, "details", {})) + "\n\n" + name_block,
         )
 
     # The third direction, found in a cross-reading on 2026-09-08: an entry whose
