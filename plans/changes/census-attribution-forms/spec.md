@@ -28,30 +28,28 @@ At commit `648db86a8`, the census uses the loaded `produced_by` value for its tr
 
 ## Terms
 
-**Model attribution** is a `model` key of any value or `kind: llm-session` within a written frontmatter `produced_by` field, including its YAML containers. A model mentioned only in another field or in the body is not attribution.
+**Model attribution** is a `model` key of any value, or `kind: llm-session`, of a **producer record**: the mapping in a frontmatter `produced_by` field, or each item of its list. A record counts in every form YAML lets it be written, whatever its tag: a mapping, a set (its members are keys), or an ordered map or pair list (its pairs together are the record). Nothing nested deeper inside a record counts, and a model named in another field or in the body is not attribution. **Written** attribution is attribution in any `produced_by` field as it stands in the frontmatter text, a field a later duplicate hides included; it counts in addition to what the loaded header already triggers.
 
 ## Acceptance criteria
 
-1. When any written `produced_by` field contains model attribution, the census runs its existing metadata checks even if another duplicate field hides it in the loaded header.
+1. When a file has written attribution, the census runs its existing metadata checks even if a duplicate field hides it in the loaded header.
    *Refuted by:* An earlier attributed field followed by a human producer, with no other trigger, escapes the checks.
-2. When a `produced_by` field contains model attribution in a YAML ordered map or set, the census runs its existing metadata checks.
-   *Refuted by:* An ordered map or set containing a `model` key or `kind: llm-session`, with no other trigger, escapes the checks.
-3. When the written producer attribution triggers the checks, the census reports each applicable existing metadata defect.
-   *Refuted by:* A duplicate producer field or invalid producer form, provenance, review or date lacks its applicable existing finding.
-4. When a file has no publication evidence, written producer attribution or `ai-drafted-reviewed` provenance, the census leaves it outside publication metadata validation.
-   *Refuted by:* A human producer or a model mentioned only outside `produced_by` triggers those checks.
+2. When the attributed record is written as a set, an ordered map or a pair list, alone or as a list item, the census runs its existing metadata checks.
+   *Refuted by:* Such a record with a `model` key or `kind: llm-session`, with no other trigger, escapes the checks.
+3. When written attribution triggers the checks, they run unchanged on the loaded header: a hidden duplicate is reported as the duplicate field, and a tagged form draws the findings its loaded value draws today.
+   *Refuted by:* A check reads a hidden copy or rebuilds a record from a tagged form, or a finding the loaded value draws is missing.
+4. When a file has no publication evidence, no written attribution and no `ai-drafted-reviewed` provenance, the census leaves it outside publication metadata validation.
+   *Refuted by:* A human producer, a `model` key nested deeper than the record, or a model mentioned only outside `produced_by` triggers those checks.
 5. When an existing publication, producer or provenance trigger applies, the census retains its existing findings and valid publications remain free of findings.
    *Refuted by:* An existing trigger loses a finding or a valid publication gains one.
-6. When written producer attribution triggers validation without publication evidence, the census does not require a publication program and date on that account alone.
-   *Refuted by:* The census reports `produced_by: missing publication program/date` solely because of attribution.
-7. When adoption exemptions are requested, findings from the newly recognised attribution follow the existing adoption rule.
+6. When adoption exemptions are requested, findings from the newly recognised attribution follow the existing adoption rule.
    *Refuted by:* An unchanged pre-adoption file is reported, or a modified, untracked, post-adoption or unreadable-history file is exempted.
-8. When a newly attributed file has the opening skeleton notice, the census emits the existing notice finding.
+7. When a newly attributed file has the opening skeleton notice, the census emits the existing notice finding.
    *Refuted by:* Such a file with no other trigger has no notice finding.
 
 ## Non-goals
 
-Changing the metadata contract, publication evidence reader, adoption policy, historical research, model routing, or the wording of the opening-notice finding is outside this fix.
+Changing the metadata contract, the publication program and date check, the publication evidence reader, adoption policy, historical research, model routing, or the wording of the opening-notice finding is outside this fix.
 
 ## Protected areas
 

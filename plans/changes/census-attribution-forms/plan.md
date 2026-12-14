@@ -28,7 +28,7 @@ Starts unless you say stop.
 
 ## Steps
 
-1. In `scripts/research_census.py`, inspect all written top-level `produced_by` values for `model` keys and `kind: llm-session` in YAML containers, including ordered maps and sets; retain the existing loaded-header validation, findings, other triggers, unreadable-file handling and adoption policy. Handle aliases and recursive structures without hanging, and do not treat unrelated scalar text as a key.
+1. In `scripts/research_census.py`, inspect every written top-level `produced_by` value for a `model` key or `kind: llm-session` of a producer record (the mapping, or each list item), whatever tag holds it, ordered maps, pair lists and sets included, and no deeper; retain the existing loaded-header validation, findings, other triggers, unreadable-file handling and adoption policy. Handle aliases and recursive structures without hanging, and do not treat unrelated scalar text as a key.
 2. In `tests/test_explore_provenance.py`, add file-level regressions with no other trigger for earlier and later duplicate fields, ordered maps and sets, both attribution forms and invalid metadata; cover non-attribution, existing triggers, publication evidence, notice and adoption. Assert specific findings and termination on recursive YAML.
 3. Run `python3 -m pytest tests/test_explore_provenance.py`, then full verification below. Do not edit the publication reader, adoption policy, historical research or notice wording.
 
@@ -45,9 +45,8 @@ python3 scripts/jobs.py start -- make verify
 - 3: not yet written tests/test_explore_provenance.py::test_census_written_attribution_reports_metadata_defects — an applicable existing finding is missing
 - 4: not yet written tests/test_explore_provenance.py::test_census_written_nonattribution_stays_exempt — unrelated model text or a human producer triggers validation
 - 5: tests/test_explore_provenance.py::test_census_existing_triggers_retained — an existing trigger loses a finding or a valid publication gains one
-- 6: not yet written tests/test_explore_provenance.py::test_census_written_attribution_without_publication — attribution alone requires a publication program and date
-- 7: not yet written tests/test_explore_provenance.py::test_census_written_attribution_obeys_adoption — adoption exempts or reports the wrong files
-- 8: not yet written tests/test_explore_provenance.py::test_census_written_attribution_checks_opening_notice — a newly attributed file loses its notice finding
+- 6: not yet written tests/test_explore_provenance.py::test_census_written_attribution_obeys_adoption — adoption exempts or reports the wrong files
+- 7: not yet written tests/test_explore_provenance.py::test_census_written_attribution_checks_opening_notice — a newly attributed file loses its notice finding
 
 ## Time used
 
