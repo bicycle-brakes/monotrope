@@ -1,10 +1,10 @@
 ---
 title: "Spec — runner-modules"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-12
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9

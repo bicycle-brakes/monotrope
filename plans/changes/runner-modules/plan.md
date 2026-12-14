@@ -2,11 +2,11 @@
 title: "Plan — runner-modules"
 category: plan
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
