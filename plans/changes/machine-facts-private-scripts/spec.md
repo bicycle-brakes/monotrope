@@ -28,17 +28,22 @@ On 2026-12-14, CI run 49267767103 failed the snapshot's bytecode assertion; the 
 
 ## Acceptance criteria
 
-1. When another worker writes bytecode under the shared `scripts/` tree during the snapshot check, that write alone does not fail the check.
-   *Refuted by:* An otherwise successful snapshot check fails after such a shared-tree write.
-2. When the snapshot creates bytecode beside its own scripts, the check fails.
-   *Refuted by:* A planted bytecode write beside the invoked scripts passes the check.
-3. When the snapshot check runs, it retains its checks for the command's output, allowed read-only commands, temporary repository state, and bytecode suppression before importing `run_report`.
-   *Refuted by:* A missing check permits a corresponding fault to pass.
+Terms. *Source tree*: the folder the check copies; by default this repository root. *Copy*: a folder in the test's own temporary directory, outside the temporary repository whose state the test compares. It holds the whole `scripts/` folder of the source tree without `__pycache__` folders and `*.pyc` files, and the files of `tools/pi/` that `scripts/stage2.py` needs for its import. *Bytecode*: a `*.pyc` file or a `__pycache__` folder. *The check*: one function in `tests/test_machine_facts.py` that takes the source tree, makes the copy, runs the real command from the copy in a subprocess and compares the bytecode in the copy's `scripts/` before and after that run. `test_snapshot_is_local_and_read_only` calls it.
+
+1. When bytecode appears in the source tree's `scripts/` after the copy is made and before the comparison, the check passes.
+   *Refuted by:* The check, given a temporary source tree into which the test writes a `*.pyc` file at that point, fails. A check that reads the source tree instead of the copy does so. The test never writes into this repository's own `scripts/`.
+2. When the command run from the copy writes bytecode beside the scripts in the copy, the check fails and its message names the bytecode.
+   *Refuted by:* The check passes on a temporary source tree whose `scripts/machine_facts.py` carries one added statement that writes a `*.pyc` file into its own folder.
+3. When the command runs from the copy, it loads the same modules from `scripts/` as it does in the checkout, `stage2` included, and loads none from this repository's own `scripts/`.
+   *Refuted by:* `run_report.stage2` is `None` in the run from the copy, or a loaded module's file lies in this repository's `scripts/`. A copy without the files of `tools/pi/` shows the first.
+4. When `test_snapshot_is_local_and_read_only` runs, it still asserts everything it asserts today: the three allowed read-only commands, exit code 0, the four output labels and the time stamp, the unchanged temporary repository, and bytecode disabled before `run_report` is imported. The child still runs without `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`.
+   *Refuted by:* The diff of the test removes or weakens one of these assertions, or the child's environment keeps one of the two variables. This criterion is shown by the diff, not by a new test.
 
 ## Non-goals
 
 - Change the snapshot command or its read-only contract.
 - Identify the writer of the bytecode observed in CI or change parallel test execution.
+- Watch this repository's own `scripts/` any longer: other workers write there. The command resolves its modules from its own folder (criterion 3), so what it would write beside its scripts appears in the copy.
 
 ## Protected areas
 
@@ -47,13 +52,11 @@ On 2026-12-14, CI run 49267767103 failed the snapshot's bytecode assertion; the 
 ## Definition of Done
 
 - `make verify` green.
-- Documents moved with the test: this spec and `plan.md`; no ADR.
+- This spec and `plan.md` are up to date in the same pull request; no ADR.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes bead `coding-harness-wblp` and its last commit carries `Closes-Bead: coding-harness-wblp`.
 - Special runs: none.
 
 ## Open decisions
-
-[DETAIL] Use a private, initially bytecode-free scripts copy containing the command's relative dependencies: it isolates the measurement while exercising the same command (`decisions.md`).
 
 [DETAIL] Set the phase 4 appetite to one hour, repairs included: this is a bounded test change and the limit is reversible.

@@ -30,7 +30,7 @@ Starts unless you say stop.
 
 ## Files and steps
 
-1. `tests/test_machine_facts.py`: copy `scripts/` to a private temporary directory without existing `*.pyc` or `__pycache__`, including the command's relative dependencies; run the existing subprocess probe from that copy and compare bytecode and cache directories there. Retain the output, import-boundary, allowed-command and temporary-repository assertions. Add deterministic regression checks that inject a shared-tree write during the measurement and a bytecode write in the invoked copy, without relying on timing; the latter must demonstrate the check fails. Exercise the same check and subprocess path as the real test, not a separate imitation.
+1. `tests/test_machine_facts.py`: move the subprocess part of `test_snapshot_is_local_and_read_only` into one function, the check of the spec. It takes the source tree (default: the repository root), copies `scripts/` without `__pycache__` and `*.pyc` and the files of `tools/pi/` that `scripts/stage2.py` reads on import into a folder of the test's temporary directory, runs the existing probe from the copy and compares the bytecode in the copy. A hook between copy and run lets a test write into a temporary source tree at a fixed point, without timing. The probe also reports whether `run_report.stage2` was loaded and where the loaded modules lie. Keep every assertion of today's test and the two removed environment variables. Add the three tests of the criterion ledger; no test writes into the repository's own `scripts/`.
 2. `plans/changes/machine-facts-private-scripts/spec.md` and `plans/changes/machine-facts-private-scripts/plan.md`: retain these acceptance criteria and this implementation record; `plans/changes/machine-facts-private-scripts/findings.md` records subsequent review findings.
 
 ## Verification
@@ -44,9 +44,10 @@ Inspect the detached verification job's exit using `python3 scripts/jobs.py list
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_machine_facts.py::test_snapshot_ignores_shared_scripts_bytecode — a write in the shared tree makes the isolated check fail.
-- 2: not yet written tests/test_machine_facts.py::test_snapshot_detects_own_bytecode — a planted bytecode write in the invoked copy passes the check.
-- 3: tests/test_machine_facts.py::test_snapshot_is_local_and_read_only — missing output, a forbidden command, changed temporary repository state or bytecode enabled at the import boundary passes the check.
+- 1: not yet written tests/test_machine_facts.py::test_snapshot_ignores_shared_scripts_bytecode — the check reads the source tree instead of the copy.
+- 2: not yet written tests/test_machine_facts.py::test_snapshot_detects_own_bytecode — a command that writes bytecode beside its scripts passes the check.
+- 3: not yet written tests/test_machine_facts.py::test_snapshot_copy_loads_the_same_modules — the copy lacks a file, so the command runs without the runner module, or it loads modules from the checkout.
+- 4: tests/test_machine_facts.py::test_snapshot_is_local_and_read_only — an assertion of today's test is removed or weakened; shown by the diff.
 
 ## What stays untouched
 
