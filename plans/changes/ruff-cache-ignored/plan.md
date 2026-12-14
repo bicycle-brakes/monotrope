@@ -41,10 +41,11 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_ruff_cache_root_ignore_without_self_ignore — Git lists the cache file without the root rule
-- 2: not yet written tests/test_stage2.py::test_ruff_cache_excluded_from_attempt_new_files — the scope check includes a newly generated cache file
-- 3: not yet written tests/test_leakcheck.py::test_ruff_cache_excluded_from_leak_check — a planted cache match blocks the scan
+- 1: tests/test_stage2.py::test_ruff_cache_root_ignore_without_self_ignore — Git lists the cache file without the root rule
+- 2: tests/test_stage2.py::test_ruff_cache_excluded_from_attempt_new_files — the scope check includes a newly generated cache file
+- 3: tests/test_leakcheck.py::test_ruff_cache_excluded_from_leak_check — a planted cache match blocks the scan
 
 ## Time used
 
 2026-12-14 08:58:44–09:00:56 UTC, 132 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-14 09:27:55–09:52:06 UTC, 1451 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `.gitignore` is an input kind the targeted selector does not cover · measured by the runner
