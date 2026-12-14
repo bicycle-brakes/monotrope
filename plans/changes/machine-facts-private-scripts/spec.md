@@ -28,12 +28,12 @@ On 2026-12-14, CI run 49267767103 failed the snapshot's bytecode assertion; the 
 
 ## Acceptance criteria
 
-Terms. *Source tree*: the folder the check copies; by default this repository root. *Copy*: a folder in the test's own temporary directory, outside the temporary repository whose state the test compares. It holds the whole `scripts/` folder of the source tree without `__pycache__` folders and `*.pyc` files, and the files of `tools/pi/` that `scripts/stage2.py` needs for its import. *Bytecode*: a `*.pyc` file or a `__pycache__` folder. *The check*: one function in `tests/test_machine_facts.py` that takes the source tree, makes the copy, runs the real command from the copy in a subprocess and compares the bytecode in the copy's `scripts/` before and after that run. `test_snapshot_is_local_and_read_only` calls it.
+Terms. *Source tree*: the folder the check copies; by default this repository root. *Copy*: a folder in the test's own temporary directory, outside the temporary repository whose state the test compares. It holds the whole `scripts/` folder of the source tree without `__pycache__` folders and `*.pyc` files, and the files of `tools/pi/` that `scripts/stage2.py` needs for its import. *Bytecode*: a `*.pyc` file or a `__pycache__` folder. *The check*: one function in `tests/test_machine_facts.py` that takes the source tree and an optional callable. In this order it makes the copy, takes the first reading of the bytecode in the copy's `scripts/`, calls the callable once if there is one, runs the real command from the copy in a subprocess, asserts that the command exited with 0, takes the second reading and asserts that both readings are equal. A temporary source tree of criteria 1 and 2 is made from this repository by the same copy rule, so the command runs in it. `test_snapshot_is_local_and_read_only` calls it.
 
-1. When bytecode appears in the source tree's `scripts/` after the copy is made and before the comparison, the check passes.
-   *Refuted by:* The check, given a temporary source tree into which the test writes a `*.pyc` file at that point, fails. A check that reads the source tree instead of the copy does so. The test never writes into this repository's own `scripts/`.
+1. When bytecode appears in the source tree's `scripts/` between the first and the second reading, the check passes.
+   *Refuted by:* The check, given a temporary source tree and a callable that writes a `*.pyc` file into that tree's `scripts/`, fails. A check that reads the source tree instead of the copy does so. The test never writes into this repository's own `scripts/`.
 2. When the command run from the copy writes bytecode beside the scripts in the copy, the check fails and its message names the bytecode.
-   *Refuted by:* The check passes on a temporary source tree whose `scripts/machine_facts.py` carries one added statement that writes a `*.pyc` file into its own folder.
+   *Refuted by:* The check passes on a temporary source tree whose `scripts/machine_facts.py` carries one added statement that writes a `*.pyc` file into its own folder and leaves the exit code at 0.
 3. When the command runs from the copy, it loads the same modules from `scripts/` as it does in the checkout, `stage2` included, and loads none from this repository's own `scripts/`.
    *Refuted by:* `run_report.stage2` is `None` in the run from the copy, or a loaded module's file lies in this repository's `scripts/`. A copy without the files of `tools/pi/` shows the first.
 4. When `test_snapshot_is_local_and_read_only` runs, it still asserts everything it asserts today: the three allowed read-only commands, exit code 0, the four output labels and the time stamp, the unchanged temporary repository, and bytecode disabled before `run_report` is imported. The child still runs without `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`.
@@ -60,7 +60,3 @@ Terms. *Source tree*: the folder the check copies; by default this repository ro
 ## Open decisions
 
 [DETAIL] Set the phase 4 appetite to one hour, repairs included: this is a bounded test change and the limit is reversible.
-
-[DETAIL] S-1: the write of criterion 1 happens after the first bytecode reading and before the second; the check takes an optional callable beside the source tree and calls it once, right after the first reading and before the command starts, and the test writes its `*.pyc` file there.
-
-[DETAIL] S-2: the check itself asserts exit code 0 of the command before it compares the bytecode, so a command that never ran passes nowhere; the temporary source trees of criteria 1 and 2 are therefore runnable copies made from this repository by the same copy rule, and the planted statement of criterion 2 leaves the exit code at 0.
