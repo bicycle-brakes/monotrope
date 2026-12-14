@@ -65,12 +65,30 @@ In the context of a command that skips protections, facing pull requests that ch
 ## Q-3 · Whether the dialog names the skipped conditions
 
 asked: 2026-12-14
-status: open
+answer: '"A"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: the extra text was part of option A of Q-2; with B it is neither chosen nor refused.
   Intention: he sees in the dialog why the normal mode would have refused, as with pull request 582 on 2026-12-14 (an old disagreement mark of the final review).
   Today: the normal mode prints its reasons; the maintainer mode skips those conditions and does not name them.
   Recommendation: A, the dialog names them; if a dialog cannot show the text, the watch session prints it directly before. Alternative: B, number and head only.
+  Repository change: none before the spec is accepted.
+  Architecture change: none.
+
+Answered on 2026-12-14 at 21:05 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. The question was "Soll der Bestätigungsdialog nennen, welche Schutzbedingungen der Standardmodus nicht erfüllt sieht?", A "Ja (empfohlen)", B "Nein, nur Nummer und Stand"; his whole message was the one letter. It covers that the unmet conditions are visible to him before he confirms. It does not say how they are shown; that is Q-4.
+
+In the context of a mode that skips conditions without naming them, facing a pull request whose final review had disagreed unseen, we decided to show the unmet conditions before the confirmation (maintainer, relayed by the watch session), so that he releases knowingly, accepting a longer dialog or an extra step before it. — 2026-12-14
+
+## Q-4 · Where the unmet conditions are shown
+
+asked: 2026-12-14
+status: open
+context: |
+  Topic: Q-3 settles that he sees the unmet conditions before he confirms, not where.
+  Intention: the list comes from the check itself, not from what a session remembers or chooses to say.
+  Today: not measured whether the permission dialog can carry text a command computed.
+  Recommendation: A, the command computes the list and it stands in the dialog; if the measurement shows the dialog cannot carry it, B, the command prints the list in a run before the dialog. In neither case does a session write the list itself; the watch session holds the same view and is a party to the question.
   Repository change: none before the spec is accepted.
   Architecture change: none.
 
