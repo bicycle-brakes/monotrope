@@ -1274,3 +1274,18 @@ context: |
 Answered on 2026-12-14 at 16:23 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. The watch session had put two questions in one message, this one and the grant of spec-review round 11. His whole message was the one letter; the watch session assigns it to this question, and the night session agrees. It is not recorded as a grant of round 11. He was told that the two commands remove unused imports and format, not their full names.
 
 In the context of a rename script whose output the linter can reject, facing a criterion that forbids the correction, we decided to allow two fixed ruff commands on the rewritten test files (maintainer, relayed by the watch session), so that the result can be repeated from the base commit, accepting a fourth kind of change to existing tests. — 2026-12-14
+
+## Q-64 · Further spec-review round 11
+
+asked: 2026-12-14
+answer: 'authorized — "Ja, elfte Spezifikationsrunde freigeben"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: ten spec-review rounds have run for runner-modules (round 10: Opus, 5 rows S-116 to S-120); the spec changed by the answers to Q-62 and Q-63 and by the night session's answers to the small rows. A further round runs only with the maintainer's grant.
+  Intention: review the changed criteria 4, 14 and 15 before the repair.
+  Today: the question stood alone, "Gibst du die elfte Spezifikationsrunde für runner-modules frei?", with A "Ja (empfohlen): Der Text hat sich durch S-116 und S-117 geändert; ohne neue Runde ist die Prüfung veraltet." and B "Nein: Die Lane bleibt bis nach dem Lauf stehen."; his whole answer is the sentence above, read at 16:24 UTC in the window of the watch session and relayed by it; the night session did not hear it itself. MAJOR rows of round 11 go to him.
+  Repository change: none; this entry only grants the round, not the re-check after the repair.
+  Architecture change: none.
+
+In the context of a spec changed after round 10, facing a repair that would be measured against unreviewed criteria, we decided to grant round 11 (maintainer, relayed by the watch session), so that the changed criteria are reviewed before they are built, accepting one more round on a long spec. — 2026-12-14
