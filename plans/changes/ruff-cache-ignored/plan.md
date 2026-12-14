@@ -1,7 +1,7 @@
 ---
 title: "Plan — ruff-cache-ignored"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-14
 last_reviewed: 2026-12-14
 updated: 2026-12-14
@@ -38,6 +38,8 @@ The Explore record names route `haiku`, endpoint `claude-code-plan` and model `c
 ```sh
 python3 scripts/jobs.py start -- make verify
 ```
+
+Delivery note (review row L1-1): the implementing attempt ran on a checkout whose `.git/info/exclude` already named `.ruff_cache/`, so its `make verify` says nothing about a checkout without that entry; the three criterion tests do not depend on it, because they empty the local and global excludes. On such a checkout an attempt that itself adds the rule can still be refused, as the spec's non-goals say: there the line has to stand before ruff first runs. Attempts from a tree that already carries the line are covered.
 
 ## Criterion ledger
 
