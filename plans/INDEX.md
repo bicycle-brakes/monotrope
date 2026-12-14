@@ -1068,6 +1068,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
+| [`changes/machine-facts-private-scripts/decisions.md`](changes/machine-facts-private-scripts/decisions.md) | draft | none | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/findings.md`](changes/machine-facts-private-scripts/findings.md) | draft | none | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/plan.md`](changes/machine-facts-private-scripts/plan.md) | draft | done | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/research.md`](changes/machine-facts-private-scripts/research.md) | draft | none | 2026-12-14 | coding-harness-wblp |
+| [`changes/machine-facts-private-scripts/spec.md`](changes/machine-facts-private-scripts/spec.md) | draft | done | 2026-12-14 | coding-harness-wblp |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
