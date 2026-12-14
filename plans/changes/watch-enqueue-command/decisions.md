@@ -115,7 +115,9 @@ In the context of a launcher that denies every dialog, facing one command that n
 ## Q-6 · What counts as a decision pull request for this command
 
 asked: 2026-12-14
-status: open
+answer: '"A"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: Q-2 excludes decision pull requests and names the label `decision` and files under `docs/adr/`. The default mode of `scripts/enqueue_pr.py` (`_attended_conditions`) also refuses every path that `provenance.yaml` reserves for human decisions.
   Intention: a dialog never admits a new rule.
@@ -123,6 +125,10 @@ context: |
   Recommendation: A, the wider definition the code already has, so that one definition holds everywhere. Alternative: B, only the two cases named in the answer to Q-2; a pull request that changes another reserved file could then pass through the dialog.
   Repository change: none before the spec is accepted.
   Architecture change: none.
+
+Answered on 2026-12-14 at 22:38 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. Both sessions recommended A. The question named examples of reserved files that the watch session had read from `provenance.yaml`; they illustrate and do not define. The definition is the function the default mode uses (`is_human_decided` in `scripts/enqueue_pr.py`): the longest matching prefix decides, and it is reserved only where `human-decided` is the single allowed class.
+
+In the context of a dialog that skips conditions, facing two definitions of a decision pull request, we decided to use the wider one of the default mode (maintainer, relayed by the watch session), so that one rule holds everywhere, accepting that more pull requests stay with the maintainer's own terminal. — 2026-12-14
 
 ## Q-7 · Whether code enforces "only directly after a message from the maintainer"
 
