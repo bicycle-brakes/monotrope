@@ -40,14 +40,15 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_explore_provenance.py::test_census_written_duplicate_producer_attribution — an attributed duplicate hidden by a later producer escapes validation
-- 2: not yet written tests/test_explore_provenance.py::test_census_tagged_producer_attribution — an attributed ordered map or set escapes validation
-- 3: not yet written tests/test_explore_provenance.py::test_census_written_attribution_reports_metadata_defects — an applicable existing finding is missing
-- 4: not yet written tests/test_explore_provenance.py::test_census_written_nonattribution_stays_exempt — unrelated model text or a human producer triggers validation
+- 1: tests/test_explore_provenance.py::test_census_written_duplicate_producer_attribution — an attributed duplicate hidden by a later producer escapes validation
+- 2: tests/test_explore_provenance.py::test_census_tagged_producer_attribution — an attributed ordered map or set escapes validation
+- 3: tests/test_explore_provenance.py::test_census_written_attribution_reports_metadata_defects — an applicable existing finding is missing
+- 4: tests/test_explore_provenance.py::test_census_written_nonattribution_stays_exempt — unrelated model text or a human producer triggers validation
 - 5: tests/test_explore_provenance.py::test_census_existing_triggers_retained — an existing trigger loses a finding or a valid publication gains one
-- 6: not yet written tests/test_explore_provenance.py::test_census_written_attribution_obeys_adoption — adoption exempts or reports the wrong files
-- 7: not yet written tests/test_explore_provenance.py::test_census_written_attribution_checks_opening_notice — a newly attributed file loses its notice finding
+- 6: tests/test_explore_provenance.py::test_census_written_attribution_obeys_adoption — adoption exempts or reports the wrong files
+- 7: tests/test_explore_provenance.py::test_census_written_attribution_checks_opening_notice — a newly attributed file loses its notice finding
 
 ## Time used
 
 2026-12-14 08:58:45–09:01:07 UTC, 143 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-14 09:27:52–09:32:14 UTC, 262 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_explore_provenance.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_research_deep_review.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

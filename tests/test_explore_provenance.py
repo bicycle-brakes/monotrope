@@ -711,6 +711,138 @@ def test_census_model_field_without_publication(tmp_path):
     assert "produced_by: missing publication program/date" not in findings
 
 
+HUMAN = "{kind: human, name: M}"
+UNATTRIBUTED = {"provenance: expected ai-drafted-reviewed", "produced_by: expected program and publication date"}
+HUMAN_DEFECTS = {
+    "provenance: expected ai-drafted-reviewed",
+    "produced_by.kind: expected llm-session",
+    "produced_by.name: expected producing program",
+    "produced_by.version: expected one publication date",
+}
+
+
+def written_research(fields: str, body: str = "# Research\n") -> str:
+    """Research whose producer fields stand in the text exactly as given."""
+    return (
+        f"---\nprovenance: human-written\n{fields}\n"
+        "review: {status: pending, approved_by: null, approved_at: null}\n"
+        "date: 2026-11-04\nlast_reviewed: 2026-11-04\nupdated: 2026-11-05\n---\n" + body
+    )
+
+
+def written_findings(root: Path, fields: str, body: str = "# Research\n") -> set[str]:
+    import research_census as census
+
+    path = root / "research.md"
+    path.write_text(written_research(fields, body), encoding="utf-8")
+    return {line.removeprefix("research.md: ") for line in census.census_findings([path], root)}
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "{model: claude-x}",
+        "{model: null}",
+        "{kind: llm-session}",
+        f"[{HUMAN}, {{model: claude-x}}]",
+        "!!set {model: null}",
+        "!!omap [{kind: llm-session}]",
+    ],
+)
+@pytest.mark.parametrize("position", ["earlier", "later"])
+def test_census_written_duplicate_producer_attribution(tmp_path, hidden, position):
+    values = [hidden, HUMAN] if position == "earlier" else [HUMAN, hidden]
+    findings = written_findings(tmp_path, "\n".join(f"produced_by: {value}" for value in values))
+    assert "produced_by: expected exactly one field" in findings
+    assert "provenance: expected ai-drafted-reviewed" in findings
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "!!set {model: null}",
+        "!!set {kind: llm-session}",
+        "!!set {<<: {model: null}}",
+        "!!omap [{model: claude-x}]",
+        "!!omap [{name: M}, {kind: llm-session}]",
+        "!!pairs [{model: null}]",
+        "!!pairs [{kind: llm-session}, {kind: human}]",
+    ],
+)
+@pytest.mark.parametrize("shape", ["alone", "item"])
+def test_census_tagged_producer_attribution(tmp_path, record, shape):
+    producer = record if shape == "alone" else f"[{HUMAN}, {record}]"
+    findings = written_findings(tmp_path, f"produced_by: {producer}")
+    assert findings >= UNATTRIBUTED
+    merged_field = written_findings(tmp_path, f"<<: {{produced_by: {producer}}}")
+    assert merged_field >= UNATTRIBUTED
+
+
+def test_census_written_attribution_reports_metadata_defects(tmp_path):
+    for tagged in ("!!set {model: null}", "!!omap [{kind: llm-session}, {model: x}]", "!!pairs [{model: x}]"):
+        assert written_findings(tmp_path, f"produced_by: {tagged}") == UNATTRIBUTED, tagged
+    # The hidden copy draws no finding of its own: only the loaded producer is checked.
+    hidden = written_findings(tmp_path, f"produced_by: {{model: '', name: unknown}}\nproduced_by: {HUMAN}")
+    assert hidden == HUMAN_DEFECTS | {"produced_by: expected exactly one field"}
+    repeated = written_findings(tmp_path, "produced_by: {kind: llm-session, kind: human, name: M}")
+    assert repeated == HUMAN_DEFECTS | {"produced_by: duplicate metadata keys"}
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        f"produced_by: {HUMAN}",
+        f"produced_by: [{HUMAN}]",
+        "produced_by: {name: M, more: {model: claude-x}}",
+        "produced_by: [[{model: claude-x}]]",
+        "produced_by: [!!omap [{more: {model: claude-x}}]]",
+        "produced_by: [model, llm-session]",
+        "produced_by: 'model: claude-x'",
+        "produced_by: !!set {kind, llm-session}",
+        "produced_by: {<<: {kind: llm-session}, kind: human}",
+        "produced_by: {<<: [{kind: human}, {kind: llm-session}]}",
+        "produced_by: &p {<<: *p, name: M}",
+        "produced_by: &p {name: M, more: *p}",
+        "produced_by: &p [*p]",
+        f"model: claude-x\nproducer: {{model: claude-x}}\nproduced_by: {HUMAN}",
+    ],
+)
+def test_census_written_nonattribution_stays_exempt(tmp_path, fields):
+    body = "# Research\nThe model claude-x, kind: llm-session.\nproduced_by: {model: claude-x}\n"
+    assert written_findings(tmp_path, fields, body) == set()
+
+
+@pytest.mark.parametrize("notice", stage2.skeleton_notices())
+def test_census_written_attribution_checks_opening_notice(tmp_path, notice):
+    body = f"# Research\n\n{notice}\n\n"
+    for fields in (f"produced_by: {{model: x}}\nproduced_by: {HUMAN}", "produced_by: !!set {model: null}"):
+        assert "opening skeleton notice over published research" in written_findings(tmp_path, fields, body)
+
+
+@pytest.mark.parametrize("fields", [f"produced_by: {{model: x}}\nproduced_by: {HUMAN}", "produced_by: !!set {model}"])
+@pytest.mark.parametrize("case", ["before", "adoption-day", "later", "modified", "untracked", "no-repo"])
+def test_census_written_attribution_obeys_adoption(tmp_path, case, fields):
+    import research_census as census
+
+    root = tmp_path / "repo"
+    if case == "no-repo":
+        (root / "decisions").mkdir(parents=True)
+        record = "schema_version: 1\nadopted:\n  research-census: 2026-11-10\n"
+        (root / "decisions" / "adoption.yaml").write_text(record)
+    else:
+        make_repo(root)
+    path = root / "research.md"
+    path.write_text(written_research(fields), encoding="utf-8")
+    days = {"before": "2026-11-09", "adoption-day": "2026-11-10", "later": "2026-11-11", "modified": "2026-11-09"}
+    if case in days:
+        commit(root, path, days[case])
+    if case == "modified":
+        path.write_text(path.read_text(encoding="utf-8") + "More.\n", encoding="utf-8")
+    raw = census.census_findings([path], root)
+    assert "research.md: provenance: expected ai-drafted-reviewed" in raw
+    assert census.census_findings([path], root, apply_adoption=True) == ([] if case == "before" else raw)
+
+
 @pytest.mark.parametrize("case", ["before", "adoption-day", "later", "modified", "untracked", "no-repo"])
 def test_census_model_field_obeys_adoption(tmp_path, case):
     import research_census as census
