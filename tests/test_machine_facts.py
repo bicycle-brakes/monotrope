@@ -14,10 +14,13 @@ TimeoutExpired failures for every subprocess source.
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -451,10 +454,66 @@ def test_snapshot_is_local_and_read_only(tmp_path: Path) -> None:
 
     # The real command with fake system commands on PATH leaves the temporary repository
     # byte-for-byte as it was - no state file, no bytecode, no Git or tracker change.
+    before = sorted(str(path.relative_to(worktree)) for path in worktree.rglob("*"))
+    done, _, _ = check_snapshot_leaves_no_bytecode(tmp_path)
+    for label in ("free disk:", "swap:", "registered worktrees:", "running jobs:"):
+        assert label in done.stdout
+    assert STAMP_RE.search(done.stdout) is not None
+    after = sorted(str(path.relative_to(worktree)) for path in worktree.rglob("*"))
+    assert after == before, "the invocation wrote into the temporary repository"
+    assert not list(worktree.rglob("__pycache__")), "the invocation left bytecode behind"
+
+
+# ---------------------------------------------------------------------------
+# The real command, run from a private copy of the scripts
+# ---------------------------------------------------------------------------
+
+# Check at the import boundary, before run_report can set the flag itself. The report of the loaded
+# modules is written after the command ended, outside the temporary repository.
+PROBE = """
+import builtins
+import json
+import runpy
+import sys
+original_import = builtins.__import__
+def checked_import(name, *args, **kwargs):
+    if name == "run_report":
+        assert sys.dont_write_bytecode, "bytecode must be disabled before importing run_report"
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = checked_import
+sys.dont_write_bytecode = False
+script, report = sys.argv[1], sys.argv[2]
+sys.argv = [script]
+try:
+    runpy.run_path(script, run_name="__main__")
+finally:
+    runner = sys.modules.get("run_report")
+    loaded = list(sys.modules.items())
+    modules = {name: module.__file__ for name, module in loaded if getattr(module, "__file__", None)}
+    with open(report, "w", encoding="utf-8") as handle:
+        json.dump({"stage2": getattr(runner, "stage2", None) is not None, "modules": modules}, handle)
+"""
+
+
+def copy_snapshot_tree(source: Path, destination: Path) -> None:
+    """The copy rule: all of `scripts/` without bytecode, and the pin file `scripts/stage2.py` reads on import.
+
+    The runner owns the pin file's path; `test_snapshot_copy_loads_the_same_modules` goes red when the copy
+    lacks a file the runner needs on import."""
+    shutil.copytree(source / "scripts", destination / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    pin = run_report.stage2.PI_MANIFEST.relative_to(REPO_ROOT)
+    (destination / pin).parent.mkdir(parents=True)
+    shutil.copy2(source / pin, destination / pin)
+
+
+def run_probe(tmp_path: Path, scripts: Path) -> tuple[subprocess.CompletedProcess[str], dict]:
+    """`machine_facts.py` of the given scripts folder, with fake system commands, in the temporary repository."""
+    worktree = tmp_path / "repo"
+    (worktree / "plans" / "changes").mkdir(parents=True, exist_ok=True)
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     fixtures = tmp_path / "fixtures"
-    fixtures.mkdir()
+    fixtures.mkdir(exist_ok=True)
     (fixtures / "toplevel.txt").write_text(f"{worktree}\n", encoding="utf-8")
     (fixtures / "worktrees.txt").write_text(worktree_list_fixture(MAIN), encoding="utf-8")
     (fixtures / "swapusage.txt").write_text(SWAPUSAGE, encoding="utf-8")
@@ -472,35 +531,13 @@ def test_snapshot_is_local_and_read_only(tmp_path: Path) -> None:
         tool.write_text(body, encoding="utf-8")
         tool.chmod(0o755)
 
-    before = sorted(str(path.relative_to(worktree)) for path in worktree.rglob("*"))
-    scripts = REPO_ROOT / "scripts"
-
-    def bytecode_state() -> dict[Path, bytes]:
-        return {path: path.read_bytes() for path in scripts.rglob("*.pyc")}
-
-    bytecode_before = bytecode_state()
-    cache_dirs_before = set(scripts.rglob("__pycache__"))
     env = {
         key: value for key, value in os.environ.items() if key not in {"PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}
     }
-    # Check at the import boundary, before run_report can set the flag itself.
-    probe = """
-import builtins
-import runpy
-import sys
-original_import = builtins.__import__
-def checked_import(name, *args, **kwargs):
-    if name == "run_report":
-        assert sys.dont_write_bytecode, "bytecode must be disabled before importing run_report"
-    return original_import(name, *args, **kwargs)
-builtins.__import__ = checked_import
-sys.dont_write_bytecode = False
-sys.argv = [sys.argv[1]]
-runpy.run_path(sys.argv[0], run_name="__main__")
-"""
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    report = tmp_path / "modules.json"
     done = subprocess.run(
-        [sys.executable, "-c", probe, str(scripts / "machine_facts.py")],
+        [sys.executable, "-c", PROBE, str(scripts / "machine_facts.py"), str(report)],
         cwd=worktree,
         capture_output=True,
         text=True,
@@ -509,15 +546,98 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         check=False,
     )
     assert done.returncode == 0, done.stdout + done.stderr
-    for label in ("free disk:", "swap:", "registered worktrees:", "running jobs:"):
-        assert label in done.stdout
-    assert STAMP_RE.search(done.stdout) is not None
-    after = sorted(str(path.relative_to(worktree)) for path in worktree.rglob("*"))
-    assert after == before, "the invocation wrote into the temporary repository"
-    assert not list(worktree.rglob("__pycache__")), "the invocation left bytecode behind"
+    loaded = json.loads(report.read_text(encoding="utf-8"))
+    report.unlink()  # each run writes its own report; none is left for a later read
+    return done, loaded
 
-    assert bytecode_state() == bytecode_before, "the invocation wrote bytecode beside its own scripts"
-    assert set(scripts.rglob("__pycache__")) == cache_dirs_before, "the invocation created a bytecode directory"
+
+def bytecode_state(scripts: Path) -> tuple[dict[str, bytes], set[str]]:
+    """The bytecode files and bytecode folders at every depth of one scripts folder."""
+    files = {str(path.relative_to(scripts)): path.read_bytes() for path in scripts.rglob("*.pyc")}
+    folders = {str(path.relative_to(scripts)) for path in scripts.rglob("__pycache__")}
+    return files, folders
+
+
+def check_snapshot_leaves_no_bytecode(
+    tmp_path: Path, source: Path = REPO_ROOT, between: Callable[[], None] | None = None
+) -> tuple[subprocess.CompletedProcess[str], dict, Path]:
+    """Run the command from a private copy of the source tree and compare the copy's bytecode around it.
+
+    Other test workers write into the repository's own `scripts/`; only the copy belongs to this run.
+    Returns the ended command, its report of loaded modules and the copy's scripts folder.
+    """
+    copy = tmp_path / "copy"
+    copy_snapshot_tree(source, copy)
+    scripts = copy / "scripts"
+    files_before, folders_before = bytecode_state(scripts)
+    if between is not None:
+        between()
+    done, report = run_probe(tmp_path, scripts)
+    files_after, folders_after = bytecode_state(scripts)
+    written = sorted(name for name, content in files_after.items() if files_before.get(name) != content)
+    assert files_after == files_before, f"the invocation wrote bytecode beside its own scripts: {written}"
+    assert folders_after == folders_before, (
+        f"the invocation created a bytecode directory: {sorted(folders_after - folders_before)}"
+    )
+    return done, report, scripts
+
+
+def test_snapshot_ignores_shared_scripts_bytecode(tmp_path: Path) -> None:
+    """Fault: the check reads the source tree instead of the copy, so another worker's bytecode fails it."""
+    source = tmp_path / "source"
+    copy_snapshot_tree(REPO_ROOT, source)
+    foreign = [source / "scripts" / "other_worker.pyc", source / "scripts" / "__pycache__" / "other_worker.pyc"]
+
+    def other_worker() -> None:
+        for path in foreign:
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"bytecode of another worker")
+
+    check_snapshot_leaves_no_bytecode(tmp_path, source, other_worker)
+    assert all(path.is_file() for path in foreign), "the outside writes never happened"
+
+
+@pytest.mark.parametrize(
+    ("statement", "named"),
+    [
+        ('__import__("py_compile").compile(__file__, cfile=__file__ + "c")', "machine_facts.pyc"),
+        ('__import__("py_compile").compile(__file__)', "__pycache__/machine_facts."),
+        ('Path(__file__).with_name("__pycache__").mkdir()', "__pycache__"),
+    ],
+    ids=["file-beside-script", "file-in-pycache", "empty-pycache"],
+)
+def test_snapshot_detects_own_bytecode(tmp_path: Path, statement: str, named: str) -> None:
+    """Fault: a command that writes bytecode beside its scripts passes the check."""
+    source = tmp_path / "source"
+    copy_snapshot_tree(REPO_ROOT, source)
+    script = source / "scripts" / "machine_facts.py"
+    entry = 'if __name__ == "__main__":'
+    text = script.read_text(encoding="utf-8")
+    assert text.count(entry) == 1
+    script.write_text(text.replace(entry, f"{statement}\n{entry}"), encoding="utf-8")
+
+    with pytest.raises(AssertionError) as caught:
+        check_snapshot_leaves_no_bytecode(tmp_path, source)
+    message = str(caught.value)
+    assert "bytecode" in message and named in message, message
+
+
+def test_snapshot_copy_loads_the_same_modules(tmp_path: Path) -> None:
+    """Fault: the copy lacks a file, so the command runs without the runner module, or it loads
+    modules from the checkout."""
+
+    def loaded_from(report: dict, scripts: Path) -> dict[str, Path]:
+        files = {name: Path(file).resolve() for name, file in report["modules"].items()}
+        return {name: path.relative_to(scripts) for name, path in files.items() if path.is_relative_to(scripts)}
+
+    checkout = (REPO_ROOT / "scripts").resolve()
+    _, copied, copy_scripts = check_snapshot_leaves_no_bytecode(tmp_path)
+    _, original = run_probe(tmp_path, checkout)
+    assert copied["stage2"], "the copy runs without the runner module"
+    assert loaded_from(copied, checkout) == {}, "the copy loaded modules from the checkout"
+    modules = loaded_from(copied, copy_scripts.resolve())
+    assert "stage2" in modules
+    assert modules == loaded_from(original, checkout)
 
 
 def test_worktree_paths_preserve_newlines() -> None:

@@ -23428,6 +23428,103 @@ def test_repair_scope_preserves_configured_excludes(world: World) -> None:
     assert Path("cache/item.bin") not in stage2.attempt_new_files(world.root, before, rules, ignored)
 
 
+# ---------------------------------------------------------------------------
+# Ruff's cache is ignored by the repository's own rule (spec ruff-cache-ignored,
+# bead coding-harness-dt11)
+# ---------------------------------------------------------------------------
+
+# A cache at the root and one in a subdirectory that no other rule ignores.
+RUFF_CACHE_PLACES = (".", "scripts")
+
+
+def ruff_cache_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, with_rule: bool = True) -> Path:
+    """A repository whose only ignore rules are this repository's root `.gitignore`.
+
+    `with_rule=False` plants the fault: the same bytes without the `.ruff_cache/` line.
+    """
+    source = REPO_ROOT / ".gitignore"
+    if not source.is_file():
+        pytest.skip("this tree has no root .gitignore")
+    rules = source.read_bytes()
+    if not with_rule:
+        assert b"\n.ruff_cache/\n" in rules, "the fault has no line to take out"
+        rules = rules.replace(b"\n.ruff_cache/\n", b"\n")
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    root = tmp_path / ("repo" if with_rule else "repo-without-rule")
+    (root / "scripts").mkdir(parents=True)
+    git(root, "init", "--quiet", "--initial-branch=main")
+    (root / ".git" / "info").mkdir(exist_ok=True)
+    (root / ".git" / "info" / "exclude").write_text("", encoding="utf-8")
+    (root / ".gitignore").write_bytes(rules)
+    (root / "scripts" / "code.py").write_text("VALUE = 1\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "--quiet", "-m", "base")
+    return root
+
+
+def run_ruff_for_its_cache(directory: Path) -> set[Path]:
+    """Let the real Ruff write `<directory>/.ruff_cache/`; return the cache's files."""
+    env = {name: value for name, value in os.environ.items() if name not in ("RUFF_CACHE_DIR", "RUFF_NO_CACHE")}
+    subprocess.run(
+        [sys.executable, "-m", "ruff", "check", "--isolated", "."],
+        cwd=directory,
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+    files = {path for path in (directory / ".ruff_cache").rglob("*") if path.is_file()}
+    assert directory / ".ruff_cache" / ".gitignore" in files and len(files) > 1, "ruff wrote no cache"
+    return files
+
+
+def untracked_cache_files(root: Path) -> list[str]:
+    listing = git(root, "ls-files", "--others", "--exclude-standard").splitlines()
+    return [name for name in listing if ".ruff_cache" in Path(name).parts]
+
+
+def test_ruff_cache_root_ignore_without_self_ignore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 1. Planted fault: the root rule is gone, so Git lists the cache's files."""
+    for with_rule in (True, False):
+        root = ruff_cache_repo(tmp_path, monkeypatch, with_rule=with_rule)
+        for place in RUFF_CACHE_PLACES:
+            run_ruff_for_its_cache(root / place)
+        if with_rule:
+            assert untracked_cache_files(root) == []
+        for place in RUFF_CACHE_PLACES:
+            (root / place / ".ruff_cache" / ".gitignore").unlink()
+        listed = untracked_cache_files(root)
+        if with_rule:
+            assert listed == []
+        else:
+            assert any(name.startswith(".ruff_cache/") for name in listed)
+            assert any(name.startswith("scripts/.ruff_cache/") for name in listed)
+
+
+def test_ruff_cache_excluded_from_attempt_new_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2. Planted fault: the root rule is gone, so the cache made after the baseline counts as new."""
+    for with_rule in (True, False):
+        root = ruff_cache_repo(tmp_path, monkeypatch, with_rule=with_rule)
+        before = stage2.file_inventory(root)
+        rules = stage2.ignore_rules_state(root, before)
+        ignored = stage2.ignored_snapshot(root)
+        cache: set[Path] = set()
+        for place in RUFF_CACHE_PLACES:
+            cache |= {path.relative_to(root) for path in run_ruff_for_its_cache(root / place)}
+        (root / "scripts" / "fresh.py").write_text("VALUE = 2\n", encoding="utf-8")
+        new = stage2.attempt_new_files(root, before, rules, ignored)
+        assert Path("scripts/fresh.py") in new, "the scope check no longer sees a new file at all"
+        if with_rule:
+            assert not cache & new
+        else:
+            assert cache <= new
+
+
 def test_draft_refuses_journal_before_restoring(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     draft_world(world)
     world.script(
