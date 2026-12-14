@@ -999,6 +999,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-13-swarm-test-speed/plan.md`](changes/archive/2026-12-13-swarm-test-speed/plan.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/archive/2026-12-13-swarm-test-speed/research.md`](changes/archive/2026-12-13-swarm-test-speed/research.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/archive/2026-12-13-swarm-test-speed/spec.md`](changes/archive/2026-12-13-swarm-test-speed/spec.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
+| [`changes/census-attribution-forms/research.md`](changes/census-attribution-forms/research.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
 | [`changes/census-producer-kind/decisions.md`](changes/census-producer-kind/decisions.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
 | [`changes/census-producer-kind/findings.md`](changes/census-producer-kind/findings.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
 | [`changes/census-producer-kind/plan.md`](changes/census-producer-kind/plan.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
