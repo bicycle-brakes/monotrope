@@ -538,7 +538,8 @@ def test_missing_workflow_start_fails_outside_kit_probe(tmp_path: Path, monkeypa
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     calls = []
-    monkeypatch.setattr(module.subprocess, "run", lambda *_args, **kwargs: calls.append(kwargs))
+    finished = subprocess.CompletedProcess([], 0, "", "")
+    monkeypatch.setattr(module.subprocess, "run", lambda *_args, **kwargs: calls.append(kwargs) or finished)
     monkeypatch.delenv("HARNESS_KIT_PROBE", raising=False)
     module._faelle(tree)
     assert calls[0]["env"].get("HARNESS_KIT_PROBE") == "1"

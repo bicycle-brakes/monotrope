@@ -240,6 +240,158 @@ def test_measurement_output_omits_failure_details(
     )
 
 
+def _reported(
+    target: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    report: bytes | None,
+    code: int = 1,
+    stdout: str = "",
+    stderr: str = "",
+) -> probe.Cases:
+    """What the probe reads when pytest ends with this code and output and leaves these report bytes, or none."""
+    target.mkdir(parents=True, exist_ok=True)
+
+    def run(command, *_args, **_kwargs):
+        if report is not None:
+            (target / "junit.xml").write_bytes(report)
+        return subprocess.CompletedProcess(command, code, stdout, stderr)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(probe.subprocess, "run", run)
+        return probe._faelle(target)
+
+
+def _report_finding(cases: probe.Cases, state: str) -> Finding:
+    """The one blocking finding about the report; the empty-case finding must not stand beside it."""
+    verdict = probe.pruefe(faelle=cases)
+    blocks = verdict.at(Level.BLOCK)
+    assert verdict.exit_code() != 0
+    assert not [f for f in blocks if "not a single test case" in f.message]
+    (finding,) = [f for f in blocks if "pytest report" in f.message]
+    assert finding.message == f"the probe's pytest report is {state}"
+    return finding
+
+
+def test_missing_report_blocks_with_diagnostic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Spec criterion 1. Planted fault: a missing report passes, reads as an empty case set or raises."""
+    finding = _report_finding(_reported(tmp_path, monkeypatch, None), "missing")
+    assert "report: junit.xml is missing" in finding.detail.splitlines()[-5:]
+
+
+@pytest.mark.parametrize(
+    ("report", "error_text"),
+    [(b"", "no element found"), (b"<testsuites><testsu", "unclosed token"), (b"<testsuites/>", "Permission denied")],
+    ids=["empty", "cut", "denied"],
+)
+def test_unreadable_report_blocks_with_diagnostic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report: bytes, error_text: str
+) -> None:
+    """Spec criterion 2. Planted fault: an unreadable report passes, hides the error text or raises."""
+    if error_text == "Permission denied":
+
+        def denied(source, *_args, **_kwargs):
+            raise PermissionError(13, "Permission denied", str(source))
+
+        monkeypatch.setattr(probe.ET, "parse", denied)
+    finding = _report_finding(_reported(tmp_path, monkeypatch, report), "unreadable")
+    ending = finding.detail.splitlines()[-5:]
+    assert "report: junit.xml is unreadable" in ending
+    assert [line for line in ending if line.startswith("read error: ") and error_text in line], ending
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [(3, "pytest exit code: 3"), (-9, "pytest exit code: -9 (signal 9)"), (-15, "pytest exit code: -15 (signal 15)")],
+    ids=["plain", "killed", "terminated"],
+)
+@pytest.mark.parametrize(("report", "state"), [(None, "missing"), (b"", "unreadable")], ids=["missing", "unreadable"])
+def test_report_failure_identifies_exit_and_signal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report: bytes | None, state: str, code: int, expected: str
+) -> None:
+    """Spec criterion 3. Planted fault: the code is left out or converted, or the signal is not named."""
+    noise = "line\n" * 20
+    cases = _reported(tmp_path, monkeypatch, report, code=code, stdout=noise, stderr=noise)
+    ending = _report_finding(cases, state).detail.splitlines()[-5:]
+    assert expected in ending, ending
+    assert f"report: junit.xml is {state}" in ending, ending
+
+
+def test_report_failure_bounds_both_output_tails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Spec criterion 4. Planted fault: a wrong or unmarked tail, a filtered one, or a decode that raises."""
+
+    def streams(detail: str) -> tuple[str, str]:
+        after = detail.split("pytest standard output:\n", 1)[1]
+        out, after = after.split("\npytest standard error:\n", 1)
+        return out, after.rsplit("\nreport: ", 1)[0]
+
+    long = "x" * 10 + "a" * 1500
+    exact = DECLARED + "b" * (1500 - len(DECLARED))
+    cut = "… 10 characters left out …\n" + "a" * 1500
+    for out, err, expected in [
+        (long, exact, (cut, exact)),
+        (exact, long, (exact, cut)),
+        ("", "", ("(empty)", "(empty)")),
+    ]:
+        cases = _reported(tmp_path, monkeypatch, None, stdout=out, stderr=err)
+        assert streams(_report_finding(cases, "missing").detail) == expected
+
+    real_run = subprocess.run
+
+    def undecodable(_command, *_args, **kwargs):
+        child = "import os; os.write(1, b'before\\xffafter'); os.write(2, b'left\\xferight')"
+        return real_run([sys.executable, "-c", child], **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(probe.subprocess, "run", undecodable)
+        cases = probe._faelle(tmp_path)
+    assert streams(_report_finding(cases, "missing").detail) == ("before�after", "left�right")
+
+
+@pytest.mark.parametrize(("report", "state"), [(None, "missing"), (b"<a", "unreadable")], ids=["missing", "unreadable"])
+def test_measurement_reports_unreadable_or_missing_report(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    report: bytes | None,
+    state: str,
+) -> None:
+    """Spec criterion 5. Planted fault: `--messen` exits zero, prints a list or says something else."""
+    cases = _reported(tmp_path, monkeypatch, report, stdout="out text", stderr="error text")
+    finding = _report_finding(cases, state)
+    monkeypatch.setattr(probe, "fahre", lambda: cases)
+    monkeypatch.setattr(sys, "argv", ["probe.py", "--messen"])
+    assert probe.main() != 0
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err == f"{finding.message}\n{finding.detail}\n"
+
+
+@pytest.mark.parametrize("report", [b"<testsuites/>", b"<other><child/></other>"], ids=["suites", "other-root"])
+def test_readable_empty_report_keeps_empty_case_finding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report: bytes
+) -> None:
+    """Spec criterion 6. Planted fault: a readable empty report is taken for a report failure."""
+    blocks = probe.pruefe(faelle=_reported(tmp_path, monkeypatch, report)).at(Level.BLOCK)
+    empty = [f for f in blocks if "not a single test case" in f.message]
+    assert [(f.message, f.detail) for f in empty] == [
+        ("the probe collected not a single test case; then it measures nothing (RB-G7)", "")
+    ]
+    assert not [f for f in blocks if "pytest report" in f.message]
+
+
+def test_readable_report_ignores_pytest_exit_for_verdict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Spec criterion 7. Planted fault: a non-zero exit code alone changes the verdict."""
+    report = (
+        b'<testsuites><testsuite><testcase classname="tests.x" name="test_green"/>'
+        b'<testcase classname="tests.x" name="test_red"><failure>broke</failure></testcase></testsuite></testsuites>'
+    )
+    clean, failed = (
+        probe.pruefe(faelle=_reported(tmp_path / str(code), monkeypatch, report, code=code)) for code in (0, 1)
+    )
+    assert clean.findings == failed.findings
+    assert not [f for f in failed.findings if "pytest report" in f.message]
+
+
 def test_probe_pytest_remains_serial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Spec criterion 2. Planted fault: the probe command contains an xdist worker option."""
     launched: list[list[str]] = []

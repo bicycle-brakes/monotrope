@@ -499,14 +499,22 @@ def schreibe_besitzer(ziel: Path) -> str:
 # A failure text longer than the two together keeps its start (file and line) and its end (the assertion).
 TEXT_HEAD = 500
 TEXT_TAIL = 1500
+# How much of each pytest output stream a report failure shows, counted from the end.
+STREAM_TAIL = 1500
+# What opening, reading or parsing the report raises; the last two come from the XML declaration's encoding.
+REPORT_ERRORS = (OSError, ET.ParseError, ValueError, LookupError)
 
 
 class Cases(dict[str, bool]):
-    """Pass and fail state per case; `details` holds the failure texts of the red ones, in report order."""
+    """Pass and fail state per case; `details` holds the failure texts of the red ones, in report order.
+
+    `report_failure` is the title and detail of the finding when pytest left no readable report.
+    """
 
     def __init__(self) -> None:
         super().__init__()
         self.details: dict[str, list[str]] = {}
+        self.report_failure: tuple[str, str] | None = None
 
 
 def _cut(text: str) -> str:
@@ -515,6 +523,29 @@ def _cut(text: str) -> str:
     if excess <= 0:
         return text
     return f"{text[:TEXT_HEAD]}\n… {excess} characters left out …\n{text[-TEXT_TAIL:]}"
+
+
+def _stream(label: str, text: str) -> str:
+    """One output stream under its label: whole, or its marked tail, or a note that it is empty."""
+    if not text:
+        return f"{label}:\n(empty)"
+    excess = len(text) - STREAM_TAIL
+    if excess > 0:
+        text = f"… {excess} characters left out …\n{text[-STREAM_TAIL:]}"
+    return f"{label}:\n{text}"
+
+
+def _report_failure(result: subprocess.CompletedProcess[str], error: Exception | None) -> tuple[str, str]:
+    """Title and detail for a report that is missing (`error` is None) or unreadable."""
+    state = "missing" if error is None else "unreadable"
+    signal = f" (signal {-result.returncode})" if result.returncode < 0 else ""
+    # The reason stands last: the runner keeps only the last lines of a red gate.
+    ending = [f"report: junit.xml is {state}"]
+    if error is not None:
+        ending.append("read error: " + " ".join(str(error).splitlines()))
+    ending.append(f"pytest exit code: {result.returncode}{signal}")
+    streams = [_stream("pytest standard output", result.stdout), _stream("pytest standard error", result.stderr)]
+    return f"the probe's pytest report is {state}", "\n".join(streams + ending)
 
 
 def _faelle(ziel: Path) -> Cases:
@@ -534,7 +565,7 @@ def _faelle(ziel: Path) -> Cases:
     if "/" in python and not Path(python).is_absolute():
         python = str(Path.cwd() / python)
     umgebung["PYTHON"] = python
-    subprocess.run(
+    result = subprocess.run(
         # `short`, not `no`: the report then names file and line of the failing statement.
         [
             sys.executable,
@@ -549,13 +580,17 @@ def _faelle(ziel: Path) -> Cases:
         ],
         cwd=ziel,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         env=umgebung,
     )
     aus = Cases()
-    if not bericht.is_file():
+    try:
+        wurzel = ET.parse(bericht).getroot()
+    except REPORT_ERRORS as error:
+        aus.report_failure = _report_failure(result, None if isinstance(error, FileNotFoundError) else error)
         return aus
-    for fall in ET.parse(bericht).getroot().iter("testcase"):
+    for fall in wurzel.iter("testcase"):
         name = f"{fall.get('classname', '')}::{fall.get('name', '')}"
         gescheitert = any(k.tag in ("failure", "error") for k in fall)
         uebersprungen = any(k.tag == "skipped" for k in fall)
@@ -634,6 +669,9 @@ def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
         )
 
     faelle = fahre() if faelle is None else faelle
+    if isinstance(faelle, Cases) and faelle.report_failure:
+        v.block(*faelle.report_failure)
+        return v
     if not faelle:
         v.block("the probe collected not a single test case; then it measures nothing (RB-G7)")
         return v
@@ -716,6 +754,9 @@ def main() -> int:
 
     if args.messen:
         faelle = fahre()
+        if faelle.report_failure:
+            print("\n".join(faelle.report_failure), file=sys.stderr)
+            return 2
         rot = sorted(n for n, ok in faelle.items() if not ok)
         print(f"# {len(rot)} red of {len(faelle)}; set the reasons by hand")
         print("REIST_NICHT: dict[str, str] = {")
