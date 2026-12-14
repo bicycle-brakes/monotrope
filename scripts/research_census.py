@@ -181,14 +181,6 @@ def metadata_problems(
     return problems
 
 
-def model_attribution(producer) -> bool:
-    """Whether a producer record names a model: a ``model`` key of any value, or ``kind: llm-session``."""
-    records = producer if isinstance(producer, list) else [producer]
-    return any(
-        isinstance(record, Mapping) and ("model" in record or record.get("kind") == "llm-session") for record in records
-    )
-
-
 def _key_identity(key: yaml.Node) -> object:
     return (key.tag, key.value) if isinstance(key, yaml.ScalarNode) else key
 
@@ -223,6 +215,8 @@ def _written_pairs(node: yaml.MappingNode) -> list[tuple[yaml.Node, yaml.Node]]:
 def written_attribution(raw_header: str) -> bool:
     """Whether any written ``produced_by`` field names a model, whatever the loaded header keeps.
 
+    The one owner of the rule: a record names a model by a ``model`` key of any value, or by
+    ``kind: llm-session``. What the loaded header shows was written, so it is covered too.
     Reads the node tree, so a hidden duplicate field and every tag count. ``raw_header`` must
     already have loaded as a mapping.
     """
@@ -302,12 +296,7 @@ def _file_findings(path: Path, relative: str, text_findings: list[str]) -> None:
     except ValueError as error:
         text_findings.append(f"{relative}: {error}")
         program, publication_day = None, None
-    if (
-        program
-        or model_attribution(header.get("produced_by"))
-        or written_attribution(frontmatter.group(1))
-        or header.get("provenance") == "ai-drafted-reviewed"
-    ):
+    if program or header.get("provenance") == "ai-drafted-reviewed" or written_attribution(frontmatter.group(1)):
         text_findings.extend(
             f"{relative}: {problem}"
             for problem in metadata_problems(header, frontmatter.group(1), program, publication_day)

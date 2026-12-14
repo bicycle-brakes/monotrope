@@ -28,7 +28,7 @@ Starts unless you say stop.
 
 ## Steps
 
-1. In `scripts/research_census.py`, inspect every written top-level `produced_by` value for a `model` key or `kind: llm-session` of a producer record (the mapping, or each list item), whatever tag holds it, ordered maps, pair lists and sets included, and no deeper; retain the existing loaded-header validation, findings, other triggers, unreadable-file handling and adoption policy. Handle aliases and recursive structures without hanging, and do not treat unrelated scalar text as a key.
+1. In `scripts/research_census.py`, inspect every written top-level `produced_by` value, one merged into the header included, for a `model` key or `kind: llm-session` of a producer record (the mapping, or each list item), whatever tag holds it, ordered maps, pair lists and sets included, and no deeper; retain the existing loaded-header validation, findings, other triggers, unreadable-file handling and adoption policy. Handle aliases and recursive structures without hanging, and do not treat unrelated scalar text as a key.
 2. In `tests/test_explore_provenance.py`, add file-level regressions with no other trigger for earlier and later duplicate fields, ordered maps and sets, both attribution forms and invalid metadata; cover non-attribution, existing triggers, publication evidence, notice and adoption. Assert specific findings and termination on recursive YAML.
 3. Run `python3 -m pytest tests/test_explore_provenance.py`, then full verification below. Do not edit the publication reader, adoption policy, historical research or notice wording.
 
