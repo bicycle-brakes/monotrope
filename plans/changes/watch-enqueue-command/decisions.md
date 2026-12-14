@@ -92,6 +92,61 @@ context: |
   Repository change: none before the spec is accepted.
   Architecture change: none.
 
+## Q-5 · How the watch session is started so that this one dialog can open
+
+asked: 2026-12-14
+status: open
+context: |
+  Topic: Q-1 needs a dialog in the watch session's window, and three layers of the night launcher deny every dialog: the hook (`HARNESS_UNATTENDED`), the overlay (every sourced ask becomes a deny) and `--permission-mode dontAsk` (`tools/claude-code/night.py`).
+  Intention: one dialog opens for one command; everything else in the watch session stays denied at once, so that no other prompt can hold it.
+  Today: both sessions use the same launcher; a prompt held the watch session for 7.4 hours on 2026-12-11.
+  Recommendation: A, a watch profile of the same launcher, in which exactly this command may ask and every other ask stays a deny; the night session's profile does not change. Alternative: B, the watch session starts as a normal attended session, which needs no new code but lets every unlisted command open a dialog. Whether A is possible in Claude Code is not measured; the measurement comes before the spec is accepted.
+  Repository change: none before the spec is accepted.
+  Architecture change: open, see Q-8.
+
+## Q-6 · What counts as a decision pull request for this command
+
+asked: 2026-12-14
+status: open
+context: |
+  Topic: Q-2 excludes decision pull requests and names the label `decision` and files under `docs/adr/`. The default mode of `scripts/enqueue_pr.py` (`_attended_conditions`) also refuses every path that `provenance.yaml` reserves for human decisions.
+  Intention: a dialog never admits a new rule.
+  Today: the maintainer mode skips this condition as a whole, so the command needs its own refusal.
+  Recommendation: A, the wider definition the code already has, so that one definition holds everywhere. Alternative: B, only the two cases named in the answer to Q-2; a pull request that changes another reserved file could then pass through the dialog.
+  Repository change: none before the spec is accepted.
+  Architecture change: none.
+
+## Q-7 · Whether code enforces "only directly after a message from the maintainer"
+
+asked: 2026-12-14
+status: open
+context: |
+  Topic: the sentence is part of the option the maintainer chose in Q-1.
+  Intention: no dialog opens while nobody is there to answer it.
+  Today: no code of the repository reads session messages, so nothing can check it.
+  Recommendation: A, it stays a rule for the watch session, named as a known limit; the protection itself is the dialog, which only the maintainer can confirm. Alternative: B, a check in code; it would have to read the session's transcript, which is a new and fragile dependency.
+  Repository change: none before the spec is accepted.
+  Architecture change: none.
+
+## Q-8 · Whether the change needs an architecture decision
+
+asked: 2026-12-14
+status: open
+context: |
+  Topic: Q-1 makes an exception to accepted criteria: every ask becomes a deny in an unattended run (agent-policy-list, criterion 8), no action opens an approval wait in the night profile (night-stall-guard, criterion 2), and `--maintainer` is not available to unattended agents (enqueue-pr, non-goals).
+  Intention: an exception to a protection is findable later, with its reason.
+  Today: the change has class feature; no architecture decision covers it.
+  Recommendation: A, a short architecture decision of its own in this change's pull request, which the maintainer merges as a decision anyway. Alternative: B, only the spec and the answers here name the exception.
+  Repository change: A adds one file under `docs/adr/`.
+  Architecture change: this question.
+
+## Settled by the orchestrator from the research of 2026-12-14
+
+- The bead at P1 displaces no other: 13 open beads without epics stand at P1 (2026-12-14, `tools/bd list`), the cap is 15.
+- "A question dialog is not technically blocked" in the start handover of 2026-12-13 means a question to the maintainer, not a permission dialog; it does not contradict Q-1.
+- The grant of 2026-12-10 for pure handover pull requests is not widened or revived here; this change covers what the maintainer confirms in the dialog.
+- The measurement for Q-1, Q-4 and Q-5 is one step: can a dialog open for one command only, does it carry text a command computed and the head commit, and can the maintainer confirm it from the device they write from. The last part needs the maintainer present.
+
 ## Priority of the bead
 
 P1. The maintainer answered "B" on 2026-12-14 at 21:08 UTC in the watch session's window, relayed by it. A was P2, the night session's proposal; B was P1, recommended by the watch session, which named itself a party because the command gives its role more rights. The answer covers the priority only, not the spec.
