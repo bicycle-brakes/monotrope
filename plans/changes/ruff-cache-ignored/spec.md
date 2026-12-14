@@ -58,3 +58,5 @@ The runner and leak-check implementation remain unchanged as recorded in `decisi
 None. The test setup stands above the acceptance criteria.
 
 [DETAIL] S1-1: criterion 3 covers a cache outside the folder of the change under check; the leak check reads that folder whole without asking git, so a cache inside it stays scanned, and changing that is a non-goal (no gate or runner step runs ruff there).
+
+[DETAIL] S2-1: the regression test skips, with that reason, in a tree that has no root `.gitignore` (the kit probe's copy); where the file stands, it fails when the line is removed. No kit manifest entry and no gate exception list changes.
