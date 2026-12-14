@@ -30,12 +30,12 @@ On 2026-12-14 the research found that the probe discards pytest's exit code and 
 
 1. When pytest leaves no `junit.xml`, the normal probe blocks with one finding identifying the report as missing; this finding replaces the empty-case finding.
    *Refuted by:* The probe passes, also or only reports the empty case set, or emits a traceback.
-2. When `junit.xml` exists but cannot be opened, read or parsed as XML (a zero-byte file, a cut file and a denied read among them), the normal probe blocks with one finding identifying the report as unreadable; this finding replaces the empty-case finding.
-   *Refuted by:* The probe passes, also or only reports the empty case set, or emits a traceback.
+2. When `junit.xml` exists but cannot be opened, read or parsed as XML (a zero-byte file, a cut file and a denied read among them), the normal probe blocks with one finding that identifies the report as unreadable and gives the text of the error the probe met while reading it; this finding replaces the empty-case finding.
+   *Refuted by:* The probe passes, also or only reports the empty case set, leaves out the error text, or emits a traceback.
 3. When a report is missing or unreadable, the finding states pytest's exit code as the child process returned it; for a negative code it also names the signal by its number (`-9` is signal 9).
    *Refuted by:* The code is omitted, converted or wrong, or a negative code is not identified as a signal.
-4. When a report is missing or unreadable, the finding shows pytest's standard output and standard error, each under its own label. A stream of up to 1,500 characters appears whole, a longer one as exactly its last 1,500 characters with a marker that text was left out, an empty one as a note that it is empty. Bytes that are not valid text are replaced and lose nothing else.
-   *Refuted by:* A label is missing, a tail is wrong or longer than the limit, a cut is unmarked, an empty stream goes unmentioned, or an undecodable byte raises.
+4. When a report is missing or unreadable, the finding shows pytest's standard output and standard error, each under its own label. A stream of up to 1,500 characters appears whole, a longer one as exactly its last 1,500 characters with a marker that text was left out, an empty one as a note that it is empty. Bytes that are not valid text are replaced and lose nothing else. The tails are shown unfiltered, also where pytest's own summary names a case declared in `REIST_NICHT`: the rule of `queue-test-red-in-probe`, criterion 4, that a declared case's failure detail is printed nowhere, holds for the details read from a readable report, and here there is none.
+   *Refuted by:* A label is missing, a tail is wrong or longer than the limit, a cut is unmarked, an empty stream goes unmentioned, a tail is filtered, or an undecodable byte raises.
 5. When `--messen` meets a missing or unreadable report, it prints the title and the detail text of the normal probe's finding on standard error, prints nothing on standard output and exits non-zero. Only the verdict's own layout around that text may differ.
    *Refuted by:* The title or detail text differs, anything appears on standard output, the exit is zero, or a traceback escapes.
 6. When `junit.xml` parses as XML and holds no test case, whatever its root element is, the probe retains its existing empty-case finding.
