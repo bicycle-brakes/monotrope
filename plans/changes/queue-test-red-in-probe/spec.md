@@ -72,3 +72,5 @@ None beyond the non-goals.
 [DETAIL] Report unavailable detail explicitly: an empty JUnit failure element otherwise looks like a lost diagnostic.
 
 [DETAIL] The probe's pytest call changes from `--tb=no` to `--tb=short`: measured on 2026-12-14, the report under `--tb=no` holds only the assertion text (`assert 2 == 1`) without file and line, and the queue test has several bare assertions that would look alike.
+
+[DETAIL] 2026-12-14, criterion 4: the rule holds for failure details read from a readable report. When pytest leaves no report or an unreadable one, the probe shows the unfiltered tails of pytest's output, which can name a declared case (`plans/changes/kit-probe-truncated-report/spec.md`, criterion 4).

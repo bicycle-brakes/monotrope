@@ -1,7 +1,7 @@
 ---
 title: "Plan — kit-probe-truncated-report"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-14
 last_reviewed: 2026-12-14
 updated: 2026-12-14
@@ -47,11 +47,11 @@ The runner owns full verification and the commit.
 
 ## Criterion ledger
 
-- 1: tests/test_kit_probe.py::test_missing_report_blocks_with_diagnostic — missing report passes, gives only the empty-case finding or raises.
-- 2: tests/test_kit_probe.py::test_unreadable_report_blocks_with_diagnostic — empty or malformed XML passes, gives only the empty-case finding or raises.
+- 1: tests/test_kit_probe.py::test_missing_report_blocks_with_diagnostic — missing report passes, gives the empty-case finding (alone or beside the new one) or emits a traceback.
+- 2: tests/test_kit_probe.py::test_unreadable_report_blocks_with_diagnostic — empty or malformed XML passes, gives the empty-case finding (alone or beside the new one), leaves out the error text or emits a traceback.
 - 3: tests/test_kit_probe.py::test_report_failure_identifies_exit_and_signal — the exit code or signal number is wrong or missing.
-- 4: tests/test_kit_probe.py::test_report_failure_bounds_both_output_tails — a tail is incorrect, unbounded or cut without a marker.
-- 5: tests/test_kit_probe.py::test_measurement_reports_unreadable_or_missing_report — measurement exits zero, prints a case list or loses the diagnostic.
+- 4: tests/test_kit_probe.py::test_report_failure_bounds_both_output_tails — a label is missing, a tail is wrong, unbounded, filtered or cut without a marker, an empty stream goes unmentioned, or an undecodable byte raises.
+- 5: tests/test_kit_probe.py::test_measurement_reports_unreadable_or_missing_report — measurement exits zero, prints anything on standard output, differs in title or detail text, or a traceback escapes.
 - 6: tests/test_kit_probe.py::test_readable_empty_report_keeps_empty_case_finding — a readable empty report is mistaken for a report failure or changes its finding.
 - 7: tests/test_kit_probe.py::test_readable_report_ignores_pytest_exit_for_verdict — a non-zero exit changes the verdict for identical cases.
 

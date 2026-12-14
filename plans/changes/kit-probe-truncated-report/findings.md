@@ -89,3 +89,29 @@ Spec review commit: 698635965e8fc92b9ae498b5c390006008d77ed6
 | S2-1 | MINOR | SPEC | spec | spec.md:33, 35, 37 (criteria 2, 3 and 4) | The spec does not fix the order inside the finding: whether the reason (missing or unreadable, error text, exit code, signal) stands before or after the two output tails of up to 1,500 characters each. The order matters to readers that keep only the last lines. `scripts/stage2.py:10131` keeps at most 60 lines per red gate, fewer once four or more gates are red (200 lines shared), and `_shrink` drops from the top. `Verdict.render` repeats the blocking title last only when the verdict also holds a non-blocking finding (`scripts/_verdict.py:178`). On this path the new finding is normally the only one, because the empty-case branch it replaces returns before the INFO line. If the tails stand last and have many short lines, or several gates are red, the stage-2 evidence shows raw pytest output without the title, exit code or error text, which is the explanation this change exists to give. The same probe's previous spec protected this reader explicitly (`plans/changes/queue-test-red-in-probe/spec.md:40`). Here the builder must choose the order, and no criterion goes red on either choice. | Opus | taken — answered by the orchestrator as [DETAIL] S2-1 in spec.md, Open decisions | — |
 
 Stage-2 call, 2026-12-14: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1713 files, 8187 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1713 files, 8188 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1713 files, 8189 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1713 files, 8189 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1713 files, 8189 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1713 files, 8190 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1713 files, 8191 commits, 12 rules.
