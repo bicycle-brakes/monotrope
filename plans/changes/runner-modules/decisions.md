@@ -1305,3 +1305,19 @@ context: |
   Architecture change: none.
 
 In the context of a rename that leaves imports unsorted, facing a spec reviewed eleven times, we decided to let the permitted command sort imports too and to repair without a twelfth round (maintainer, relayed by the watch session), so that a cut is not stopped by the order of its imports, accepting that this one sentence of criterion 14 was not reviewed again. It does not grant the re-check after the repair. — 2026-12-14
+
+## Q-66 · Cut order after the six named modules (row S-123)
+
+asked: 2026-12-14
+answer: '"A"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: S-123 of spec-review round 11: after `stage2_recovery` the order followed a derived level, but 15 modules lie on a cycle of the map and have no level.
+  Intention: one order of the later cuts that can be computed, so that a cut taken out of order is visible.
+  Today: the column in `design.md` is a measurement, not a rule, and is not kept in step with the map.
+  Recommendation: A, after the six named modules the next cut is the one that needs the fewest reassignments, ties by name. His answer was read at 17:39 UTC in the watch session's window and relayed by it; the night session did not hear it itself.
+  Repository change: criterion 8 of `spec.md` (already changed before the repair).
+  Architecture change: none.
+
+In the context of later modules that still read each other in circles, facing an order that rested on a level they do not have, we decided to cut next the module that needs the fewest reassignments, ties by name (maintainer, relayed by the watch session), so that the order can be computed from the map, accepting that it can shift when the map changes. It does not grant the re-check after the repair. — 2026-12-14
