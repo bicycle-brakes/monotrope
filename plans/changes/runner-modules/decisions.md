@@ -1219,3 +1219,18 @@ The list. The comparison script reports: (1) a changed definition, decorators, d
 Answered on 2026-12-14 at 13:35 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. At 13:10 UTC the maintainer had chosen, the same way, to settle the list first and then repair once. The watch session put the seven points in short form: for point 3 it named the parameter only, not the local variable and the nested functions, and for point 7 it left out the examples. The wording of those details is the night session's.
 
 In the context of two helper scripts whose proof carries the whole split, facing a new gap in every review, we decided to fix the list of forms and the principle first (maintainer, relayed by the watch session), so that one repair and one review have an end, accepting that a form outside the list that fails loudly is found by the full check and not by the scripts. — 2026-12-14
+
+## Q-61 · Further spec-review round 10
+
+asked: 2026-12-14
+answer: 'authorized — "A"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: nine spec-review rounds have run for runner-modules; the spec then changed by the answer to Q-60 (criteria 14 and 15). A further round runs only with the maintainer's grant.
+  Intention: review the two changed criteria before the two helper scripts are repaired.
+  Today: the question read "Gibst du die zehnte Spezifikationsrunde für runner-modules frei?" with A "Ja (empfohlen): Geändert sind nur zwei Kriterien." and B "Nein, ohne neue Runde reparieren. Sonst bleibt die Lane womöglich stehen."; his whole answer was the letter A, read at 14:56 UTC in the window of the watch session and relayed by it; the night session did not hear it itself. MAJOR rows of round 10 go to him.
+  Repository change: none; this entry only grants the round, not the re-check after the repair.
+  Architecture change: none.
+
+In the context of a spec changed after its last review, facing a repair that would be measured against unreviewed criteria, we decided to grant round 10 (maintainer, relayed by the watch session), so that the list of forms is reviewed before it is built, accepting one more round on a long spec. — 2026-12-14
