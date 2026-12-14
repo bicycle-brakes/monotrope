@@ -39,7 +39,7 @@ The Explore record names route `haiku`, endpoint `claude-code-plan` and model `c
 python3 scripts/jobs.py start -- make verify
 ```
 
-Delivery note (review row L1-1): the implementing attempt ran on a checkout whose `.git/info/exclude` already named `.ruff_cache/`, so its `make verify` says nothing about a checkout without that entry; the three criterion tests do not depend on it, because they empty the local and global excludes. On such a checkout an attempt that itself adds the rule can still be refused, as the spec's non-goals say: there the line has to stand before ruff first runs. Attempts from a tree that already carries the line are covered.
+Delivery note (review row L1-1): the implementing attempt ran on a checkout whose `.git/info/exclude` already named `.ruff_cache/`, so its `make verify` says nothing about a checkout without that entry; the three criterion tests do not depend on it, because they empty the local and global excludes. On such a checkout an attempt that itself adds the rule can still be refused, as the spec's non-goals say: there the line has to stand before the attempt takes its scope baseline; adding it later in the same attempt, even before ruff first runs, does not help, because the ignore rules are frozen at the baseline. Attempts from a tree that already carries the line are covered.
 
 ## Criterion ledger
 
