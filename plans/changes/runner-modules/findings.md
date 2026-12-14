@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-14
+updated: 2026-12-15
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -1511,3 +1511,22 @@ Stage-2 call, 2026-12-14: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-14: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1706 files, 8198 commits, 12 rules.
 
 Runner restoration, 2026-12-14: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-modules/design.md, plans/changes/runner-modules/plan.md, plans/changes/runner-modules/spec.md — unchanged
+
+Stage-2 call, 2026-12-15: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1 · leak check clean over 1706 files, 8204 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-15
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_runner_modules_contract.py::module_graph; scripts/split_compare.py::parameter_reads | The architecture check accepts a runner passed through an alias: the facade can assign `self_module = sys.modules[__name__]` and call `stage2_a.use(self_module)`, while the mapped module defines `use(context)` and returns or forwards `context`. The check recognizes neither the aliased argument nor the parameter as a runner, so the forbidden coupling passes. Mechanism: aliased-runner-passage; Choke point: module_graph (criterion 4) | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — fault: a workflow example omits the required reason after `--stage2-off` — catches without switch: yes, the same assertion checks the workflow text when that fault exists independently.
+
+Reviewed commit: af37d10b3113ee1f225acc4b90082ebb3fe58b10
+
+Phase 6 budget route: authorization maintainer-2026-12-14-2156-round-1-relayed · mechanism Q-67 round 1 of 3: one re-check after the repair of F-1 (moved-runner-parameter-blindness), advance grant of the maintainer read at 21:56 UTC, relayed by the watch session, which read the row and agreed at 22:35 UTC · repair revision af37d10b3113ee1f225acc4b90082ebb3fe58b10
+
+Phase 6 verdict: codex 01a276e8-9bc8-7ff1-9f52-20b252a1595a, 2026-12-15
+Reviewer session: codex 01a276e8-9bc8-7ff1-9f52-20b252a1595a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
