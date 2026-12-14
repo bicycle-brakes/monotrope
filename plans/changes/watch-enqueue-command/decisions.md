@@ -47,16 +47,34 @@ In the context of a command that skips protections, facing sessions that can onl
 ## Q-2 · Which pull requests the command covers
 
 asked: 2026-12-14
-status: open
+answer: '"B – Alle außer Entscheidungs-Pull-Requests (Label decision oder eine Datei unter docs/adr/): Die reihst du weiter nur selbst im Terminal ein."'
+answered_by: maintainer
+status: answered
 context: |
   Topic: `enqueue_pr.py --maintainer` skips the conditions change, trailer, phase-6, reviewed-commit, post-review and decision; checks, head and script stay.
   Intention: he releases knowingly, not only by number.
-  Today: five pull requests wait for this command (577, 578, 579, 580, 582), for different reasons; 582 for an old disagreement mark of the final review.
-  Recommendation: A, every pull request, and the dialog names the conditions that would have failed. Alternative: B, the same without decision pull requests (label `decision` or a path under `docs/adr/`), which stay with his own terminal.
+  Today: five pull requests wait for this command (577, 578, 579, 580, 582), for different reasons; 578 carries a decision, as the night session had told the watch session.
+  Recommendation: the night session proposed A, every pull request, the dialog naming the conditions that would have failed; the watch session recommended B to him.
   Repository change: none before the spec is accepted.
   Architecture change: none.
 
-## Still to ask, one at a time
+Answered on 2026-12-14 at 16:28 UTC in the watch session's window and relayed by it; the night session did not hear the answer itself. He copied the text of option B; "du" in it is he himself. The watch session told him that it is a party to this question and gave him its reasons: decision pull requests change the repository's rules, B would have been enough for most of today's five, it is not measured whether a dialog can show the extra text of A, and he can widen the scope later.
+
+In the context of a command that skips protections, facing pull requests that change the rules themselves, we decided to leave decision pull requests with his own terminal (maintainer, relayed by the watch session), so that a dialog never admits a new rule, accepting that those still wait for him. — 2026-12-14
+
+## Q-3 · Whether the dialog names the skipped conditions
+
+asked: 2026-12-14
+status: open
+context: |
+  Topic: the extra text was part of option A of Q-2; with B it is neither chosen nor refused.
+  Intention: he sees in the dialog why the normal mode would have refused, as with pull request 582 on 2026-12-14 (an old disagreement mark of the final review).
+  Today: the normal mode prints its reasons; the maintainer mode skips those conditions and does not name them.
+  Recommendation: A, the dialog names them; if a dialog cannot show the text, the watch session prints it directly before. Alternative: B, number and head only.
+  Repository change: none before the spec is accepted.
+  Architecture change: none.
+
+## Still to ask
 
 - The priority of the bead.
 
