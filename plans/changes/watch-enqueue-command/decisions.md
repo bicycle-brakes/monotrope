@@ -92,9 +92,9 @@ context: |
   Repository change: none before the spec is accepted.
   Architecture change: none.
 
-## Still to ask
+## Priority of the bead
 
-- The priority of the bead.
+P1. The maintainer answered "B" on 2026-12-14 at 21:08 UTC in the watch session's window, relayed by it. A was P2, the night session's proposal; B was P1, recommended by the watch session, which named itself a party because the command gives its role more rights. The answer covers the priority only, not the spec.
 
 ## Known limit
 
