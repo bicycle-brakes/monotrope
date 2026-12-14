@@ -496,10 +496,14 @@ finally:
 
 
 def copy_snapshot_tree(source: Path, destination: Path) -> None:
-    """The copy rule: all of `scripts/` without bytecode, and the pin `scripts/stage2.py` reads on import."""
+    """The copy rule: all of `scripts/` without bytecode, and the pin file `scripts/stage2.py` reads on import.
+
+    The runner owns the pin file's path; `test_snapshot_copy_loads_the_same_modules` goes red when the copy
+    lacks a file the runner needs on import."""
     shutil.copytree(source / "scripts", destination / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    (destination / "tools" / "pi").mkdir(parents=True)
-    shutil.copy2(source / "tools" / "pi" / "package.json", destination / "tools" / "pi" / "package.json")
+    pin = run_report.stage2.PI_MANIFEST.relative_to(REPO_ROOT)
+    (destination / pin).parent.mkdir(parents=True)
+    shutil.copy2(source / pin, destination / pin)
 
 
 def run_probe(tmp_path: Path, scripts: Path) -> tuple[subprocess.CompletedProcess[str], dict]:

@@ -28,6 +28,6 @@ reason: A bounded fix of one test. The bead names the fault and the wanted state
 
 [DETAIL] `scripts/machine_facts.py` does not change. What the test guards stays the same: a snapshot that writes bytecode beside its scripts still turns the test red, and the test shows this with a planted fault.
 
-[DETAIL] The copy holds what the command needs to run as it does today, including any file it reads relative to its own place. It is taken without existing bytecode, so the folder starts clean.
+[DETAIL] The copy holds what the command needs to run as it does today, that is the whole `scripts/` folder and the pin file `scripts/stage2.py` reads on import; the rule stands in the terms of `spec.md`, and criterion 3 goes red when the copy lacks a file needed on import. It is taken without existing bytecode, so the folder starts clean.
 
 [DETAIL] The cause is named as likely, not proven: the CI log shows foreign bytecode, not who wrote it.
