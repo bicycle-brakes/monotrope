@@ -596,7 +596,8 @@ def _evidence(names: list[str], details: dict[str, list[str]]) -> str:
     )
 
 
-def pruefe(faelle: dict[str, bool] | None = None) -> Verdict:
+def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
+    """The verdict over the cases. Only `Cases` carries failure texts; a plain map gets the no-detail note."""
     v = Verdict()
     verteilt = nach_rolle()
 
