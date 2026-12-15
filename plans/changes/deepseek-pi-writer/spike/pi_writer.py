@@ -115,6 +115,12 @@ def status(root: Path) -> str:
     return git(root, "status", "--porcelain=v1", "--untracked-files=all")
 
 
+def repo_status() -> str:
+    """This worktree's status without the spike's own folder and index, which the operator edits meanwhile."""
+    own = (f"plans/changes/{SPIKE.parent.name}/", "plans/INDEX.md")
+    return "\n".join(line for line in status(REPO).splitlines() if not any(mark in line for mark in own))
+
+
 def summarize(events: list[dict]) -> dict:
     """Turns, tool calls, blocked calls, usage and the stop reasons of Pi's JSON event stream."""
     usage = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "cost": 0.0}
@@ -122,12 +128,15 @@ def summarize(events: list[dict]) -> dict:
     blocked: list[str] = []
     errors: list[str] = []
     stops: list[str] = []
+    targets: list[str] = []
     turns = 0
     final = ""
     for event in events:
         kind = event.get("type")
         if kind == "turn_end":
             turns += 1
+        elif kind == "tool_execution_start" and event.get("toolName") in ("edit", "write"):
+            targets.append(f"{event.get('toolName')} {(event.get('args') or {}).get('path')}")
         elif kind == "tool_execution_end":
             name = str(event.get("toolName"))
             tools[name] = tools.get(name, 0) + 1
@@ -152,6 +161,7 @@ def summarize(events: list[dict]) -> dict:
         "turns": turns,
         "tool_calls": tools,
         "tool_errors": blocked,
+        "write_targets": targets,
         "provider_errors": errors,
         "stop_reasons": stops,
         "usage": usage,
@@ -171,7 +181,7 @@ def run(args: argparse.Namespace) -> int:
         git(tree, "reset", "--quiet", "--hard", args.base)
         git(tree, "clean", "-fdq")
     baseline = git(tree, "rev-parse", "HEAD").strip()
-    repo_before = status(REPO)
+    repo_before = repo_status()
     diagnostics = [Path(p).read_text(encoding="utf-8") for p in args.diagnostics or []]
 
     tree_ctx = stage2.Context(tree, args.change, tree / "plans" / "changes" / args.change, args.bead)
@@ -283,7 +293,7 @@ def run(args: argparse.Namespace) -> int:
     record.update(summarize(events))
     record["credential_removed_from"] = [p.as_posix() for p in stage2.remove_changed_credential(tree, key)]
     record["changed"] = status(tree).splitlines()
-    record["repo_status_unchanged"] = status(REPO) == repo_before
+    record["repo_status_unchanged"] = repo_status() == repo_before
     git(tree, "add", "-A")
     (out / f"attempt-{args.attempt}.diff").write_text(git(tree, "diff", "--cached", baseline), encoding="utf-8")
     record["diffstat"] = git(tree, "diff", "--cached", "--shortstat", baseline).strip()
@@ -324,6 +334,11 @@ def ruff(root: Path, files: list[str]) -> dict:
     present = [f for f in files if f.endswith(".py") and (root / f).is_file()]
     if not present:
         return {"files": [], "exit": 0}
+    # The runner's format step first (FORMAT_COMMIT_HEADING in scripts/stage2.py): safe fixes, then format.
+    fix = subprocess.run(
+        [str(PYTHON), "-m", "ruff", "check", "--fix", "--no-cache", *present], cwd=root, capture_output=True, text=True
+    )
+    subprocess.run([str(PYTHON), "-m", "ruff", "format", "--no-cache", *present], cwd=root, capture_output=True)
     done = subprocess.run(
         [str(PYTHON), "-m", "ruff", "check", "--no-cache", *present], cwd=root, capture_output=True, text=True
     )
@@ -336,6 +351,7 @@ def ruff(root: Path, files: list[str]) -> dict:
     return {
         "files": present,
         "exit": done.returncode or form.returncode,
+        "format_step": (fix.stdout or "")[-1000:],
         "check": (done.stdout or "")[-3000:],
         "format": (form.stdout or "")[-1000:],
     }
@@ -365,7 +381,12 @@ def evaluate(args: argparse.Namespace) -> int:
             (tree / name).write_bytes(saved[name])
         else:
             git(tree, "checkout", "--quiet", "--", name, check=False)
-    for label, commit in (("merged_tests_on_sonnet_attempt", args.sonnet), ("merged_tests_on_merge", args.merged)):
+    others = (
+        ("merged_tests_on_baseline", git(tree, "rev-parse", "HEAD").strip()),
+        ("merged_tests_on_sonnet_attempt", args.sonnet),
+        ("merged_tests_on_merge", args.merged),
+    )
+    for label, commit in others:
         other = out / f"check-{label}"
         if other.exists():
             shutil.rmtree(other)
@@ -397,7 +418,17 @@ def main(argv: list[str] | None = None) -> int:
     two.add_argument("--sonnet", required=True)
     two.add_argument("--hidden", action="append", required=True)
     two.add_argument("--pytest-arg", action="append")
+    three = sub.add_parser("summarize")
+    three.add_argument("events")
     args = parser.parse_args(argv)
+    if args.verb == "summarize":
+        lines = Path(args.events).read_text(encoding="utf-8").split("\n")
+        events = []
+        for line in lines:
+            with contextlib.suppress(ValueError):
+                events.append(json.loads(line))
+        print(json.dumps(summarize([e for e in events if isinstance(e, dict)]), indent=2))
+        return 0
     return run(args) if args.verb == "run" else evaluate(args)
 
 

@@ -1,0 +1,70 @@
+{
+  "case": "B-census-producer-kind",
+  "attempt": 2,
+  "baseline": "1dcab471ca676f52b6bc2e466afbd9e697763f50",
+  "model": "deepseek-v4.1-flash",
+  "catalog_definition": {
+    "id": "deepseek-v4.1-flash",
+    "api": "openai-completions",
+    "reasoning": true,
+    "contextWindow": 1000000,
+    "maxTokens": 384000,
+    "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cacheRead": 0.003,
+      "cacheWrite": 0
+    }
+  },
+  "started_utc": "2026-12-15T17:18:07+00:00",
+  "exit": 0,
+  "seconds": 215.8,
+  "ended_utc": "2026-12-15T17:21:43+00:00",
+  "turns": 13,
+  "tool_calls": {
+    "ls": 1,
+    "read": 10,
+    "grep": 5,
+    "find": 1,
+    "edit": 4
+  },
+  "tool_errors": [],
+  "write_targets": [
+    "edit scripts/research_census.py",
+    "edit tests/test_explore_provenance.py",
+    "edit plans/changes/census-producer-kind/plan.md",
+    "edit tests/test_explore_provenance.py"
+  ],
+  "provider_errors": [],
+  "stop_reasons": [
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "stop"
+  ],
+  "usage": {
+    "input": 61306,
+    "output": 16577,
+    "cacheRead": 488960,
+    "cacheWrite": 0,
+    "cost": 0.020608980000000002
+  },
+  "final_text": "Implemented the census producer-kind change.\n\n- `scripts/research_census.py`: `model_attribution` now recognises any frontmatter `produced_by` mapping containing a `model` key (any value, single or in a list) in addition to `kind: llm-session`.\n- `tests/test_explore_provenance.py`: added all seven ledger regression tests covering triggering, all metadata defects, non-trigger sources, retained existing triggers, opening notices, missing-publication exclusion, and adoption boundaries.\n- `plans/changes/census-producer-kind/plan.md`: cleared `not yet written` from the seven completed ledger entries.",
+  "credential_removed_from": [],
+  "changed": [
+    " M plans/changes/census-producer-kind/plan.md",
+    " M scripts/research_census.py",
+    " M tests/test_explore_provenance.py"
+  ],
+  "repo_status_unchanged": true,
+  "diffstat": "3 files changed, 246 insertions(+), 8 deletions(-)"
+}

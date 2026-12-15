@@ -1,0 +1,74 @@
+{
+  "case": "A",
+  "changed_files": [
+    "plans/changes/supersedes-guard/plan.md",
+    "scripts/plans_registry.py",
+    "tests/test_plans_registry_branches.py"
+  ],
+  "own_ruff": {
+    "files": [
+      "scripts/plans_registry.py",
+      "tests/test_plans_registry_branches.py"
+    ],
+    "exit": 0,
+    "format_step": "All checks passed!\n",
+    "check": "All checks passed!\n",
+    "format": "2 files already formatted\n"
+  },
+  "own_tests": {
+    "files": [
+      "tests/test_plans_registry_branches.py"
+    ],
+    "exit": 0,
+    "summary": "41 passed in 3.78s",
+    "failed": [],
+    "seconds": 3.9
+  },
+  "merged_tests_on_model_code": {
+    "files": [
+      "tests/test_plans_registry_branches.py"
+    ],
+    "exit": 0,
+    "summary": "41 passed in 3.95s",
+    "failed": [],
+    "seconds": 4.1
+  },
+  "merged_tests_on_baseline": {
+    "files": [
+      "tests/test_plans_registry_branches.py"
+    ],
+    "exit": 1,
+    "summary": "10 failed, 31 passed in 3.47s",
+    "failed": [
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[pointer0]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[pointer1]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[pointer2]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[pointer3]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[5]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[0]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[True]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[False]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing[]",
+      "FAILED tests/test_plans_registry_branches.py::test_supersedes_paths_resolve_from_repository_root"
+    ],
+    "seconds": 3.6
+  },
+  "merged_tests_on_sonnet_attempt": {
+    "files": [
+      "tests/test_plans_registry_branches.py"
+    ],
+    "exit": 0,
+    "summary": "41 passed in 3.32s",
+    "failed": [],
+    "seconds": 3.6
+  },
+  "merged_tests_on_merge": {
+    "files": [
+      "tests/test_plans_registry_branches.py"
+    ],
+    "exit": 0,
+    "summary": "41 passed in 3.35s",
+    "failed": [],
+    "seconds": 3.7
+  }
+}

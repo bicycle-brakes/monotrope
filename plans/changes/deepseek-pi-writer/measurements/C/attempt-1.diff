@@ -1,0 +1,186 @@
+diff --git a/plans/changes/phase6-guard-evidence/plan.md b/plans/changes/phase6-guard-evidence/plan.md
+index 020ccbfec..7a4ebe3c1 100644
+--- a/plans/changes/phase6-guard-evidence/plan.md
++++ b/plans/changes/phase6-guard-evidence/plan.md
+@@ -52,10 +52,10 @@ Start the full verification detached with `python3 scripts/jobs.py start -- make
+ 
+ ## Criterion ledger
+ 
+-- 1: not yet written tests/test_stage2.py::test_phase6_guard_evidence_accepts_sentence_punctuation — a specified punctuated verdict is rejected.
+-- 2: not yet written tests/test_stage2.py::test_phase6_guard_evidence_accepts_test_reference_forms — a wrapped or parametrized reference is rejected.
+-- 3: not yet written tests/test_stage2.py::test_phase6_guard_evidence_records_new_forms — a valid review is rejected or its evidence or verdict is lost.
+-- 4: not yet written tests/test_stage2.py::test_phase6_guard_evidence_rejects_invalid_forms — malformed evidence passes beside a valid verdict.
++- 1: tests/test_stage2.py::test_phase6_guard_evidence_accepts_sentence_punctuation — a specified punctuated verdict is rejected.
++- 2: tests/test_stage2.py::test_phase6_guard_evidence_accepts_test_reference_forms — a wrapped or parametrized reference is rejected.
++- 3: tests/test_stage2.py::test_phase6_guard_evidence_records_new_forms — a valid review is rejected or its evidence or verdict is lost.
++- 4: tests/test_stage2.py::test_phase6_guard_evidence_rejects_invalid_forms — malformed evidence passes beside a valid verdict.
+ - 5: tests/test_stage2.py::test_phase6_guard_evidence_survives_findings_and_no_finding_verdicts — evidence alone releases a verdict.
+ - 6: tests/test_stage2.py::test_phase6_guard_instructions_require_a_real_fault_and_block_empty_guards — previously accepted prose forms are rejected.
+ - 6: tests/test_stage2.py::test_phase6_guard_evidence_survives_findings_and_no_finding_verdicts — previously accepted bare yes is rejected.
+diff --git a/scripts/stage2.py b/scripts/stage2.py
+index 8d9412a8b..822bf43b7 100644
+--- a/scripts/stage2.py
++++ b/scripts/stage2.py
+@@ -383,9 +383,17 @@ SPEC_REVIEW_ANSWER_FORMAT = spec_review_answer_format(ANSWER_FORMAT)
+ # One evidence line's whole form. A line that merely begins `Guard evidence:` is not
+ # evidence; phase 6 explicitly refuses malformed evidence even beside findings.
+ GUARD_EVIDENCE_LINE = re.compile(
+-    r"^Guard evidence: (?P<test>tests/[^\s:]+\.py::test_\w+)"
+-    r" — fault: (?P<fault>\S.+?)"
+-    r" — catches without switch: (?P<catches>yes(?:[,;:]?\s+\S.*)?|no[,;:]?\s+\S.*)$"
++    r"^Guard evidence: "
++    r"(?P<test>"
++    r"`tests/[^\s:`]+\.py::test_\w+(?:\[[^\]]+\])?`"
++    r"|`tests/[^\s:`]+\.py`::test_\w+(?:\[[^\]]+\])?"
++    r"|tests/[^\s:`]+\.py::test_\w+(?:\[[^\]]+\])?"
++    r")"
++    r" — fault: (?P<fault>\S.*?)"
++    r" — catches without switch: (?P<catches>"
++    r"(?i:yes)(?:[.!]|[ \t]+\S[^\n]*|[,;:.!][ \t]+\S[^\n]*|[ \t]*[—–-][ \t]+\S[^\n]*)?"
++    r"|(?i:no)(?:[ \t]+|[,;:.!][ \t]+|[ \t]*[—–-][ \t]+)(?=[^\n]*\w)\S[^\n]*"
++    r")$"
+ )
+ MARK_FORMAT = "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`."
+ RAISING_FAULT_SENTENCE = (
+diff --git a/tests/test_stage2.py b/tests/test_stage2.py
+index d53f9fe24..15fe25d1e 100644
+--- a/tests/test_stage2.py
++++ b/tests/test_stage2.py
+@@ -23279,6 +23279,137 @@ def test_phase6_guard_instructions_require_a_real_fault_and_block_empty_guards()
+     assert stage2.split_guard_evidence(bare_no)[0] == [], "a bare no without its reason became evidence"
+ 
+ 
++def guard_evidence_line(test_ref: str, verdict: str, fault: str = "value 2 becomes 3") -> str:
++    return f"Guard evidence: {test_ref} — fault: {fault} — catches without switch: {verdict}"
++
++
++def test_phase6_guard_evidence_accepts_sentence_punctuation() -> None:
++    """Spec criteria 1 and 6. Planted fault: punctuation turns valid yes/no evidence into verdict text."""
++    accepted = [
++        "yes",
++        "Yes",
++        "yes.",
++        "yes!",
++        "Yes.",
++        "yes. the child assertion rejects it",
++        "yes! the child assertion rejects it",
++        "yes the child assertion rejects it",
++        "yes, the child assertion rejects it",
++        "yes; the child assertion rejects it",
++        "yes: the child assertion rejects it",
++        "yes — the child assertion rejects it",
++        "yes – the child assertion rejects it",
++        "yes - the child assertion rejects it",
++        "yes— the child assertion rejects it",
++        "no it only fails under the switch",
++        "no. it only fails under the switch",
++        "no! it only fails under the switch",
++        "No. it only fails under the switch",
++        "no, it only fails under the switch",
++        "no; it only fails under the switch",
++        "no: it only fails under the switch",
++        "no — it only fails under the switch",
++        "no – it only fails under the switch",
++        "no - it only fails under the switch",
++        "no— it only fails under the switch",
++        "No, it only fails under the switch",
++    ]
++    for verdict in accepted:
++        line = guard_evidence_line("tests/test_fix.py::test_fix", verdict)
++        assert stage2.split_guard_evidence(f"{rows(1)}\n{line}")[0] == [line], verdict
++        assert stage2.phase6_rows(f"{rows(1)}\n{line}") is not None, verdict
++        assert stage2.phase6_rows(f"No finding.\n{line}") is not None, verdict
++    single = guard_evidence_line("tests/test_fix.py::test_fix", "yes.", "x")
++    assert stage2.phase6_rows(f"{rows(1)}\n{single}") is not None, "a one-character fault was refused"
++
++
++def test_phase6_guard_evidence_accepts_test_reference_forms() -> None:
++    """Spec criterion 2. Planted fault: a paired backtick reference or parametrized suffix is refused."""
++    refs = [
++        "tests/test_fix.py::test_fix",
++        "tests/test_fix.py::test_fix[case-1]",
++        "tests/test_fix.py::test_fix[a b]",
++        "tests/test_fix.py::test_fix[1.5-x/y]",
++        "`tests/test_fix.py::test_fix`",
++        "`tests/test_fix.py::test_fix[case-1]`",
++        "`tests/test_fix.py`::test_fix",
++        "`tests/test_fix.py`::test_fix[case-1]",
++        "`tests/stage2/test_fix.py::test_fix[a b]`",
++    ]
++    for ref in refs:
++        for verdict in ("yes", "no — it only fails under the switch"):
++            line = guard_evidence_line(ref, verdict)
++            assert stage2.split_guard_evidence(f"{rows(1)}\n{line}")[0] == [line], ref
++            assert stage2.phase6_rows(f"{rows(1)}\n{line}") is not None, ref
++            assert stage2.phase6_rows(f"No finding.\n{line}") is not None, ref
++
++
++def test_phase6_guard_evidence_records_new_forms(world: World) -> None:
++    """Spec criterion 3. Planted fault: a valid review loses new-form evidence or its verdict."""
++    beside_finding = guard_evidence_line("`tests/test_fix.py::test_fix[case-1]`", "yes. the child assertion rejects it")
++    seed_2a_session(world)
++    world.script(codex=[codex_ok("T1", f"{rows(1)}\n{beside_finding}"), codex_ok("T1", "X1: agree")])
++    commit_review_findings(world)
++    assert world.run("review") == 0
++    text = world.text()
++    assert beside_finding in text, "the recorded answer lost its new-form evidence"
++    assert text.index(beside_finding) < text.index("Phase 6 verdict: codex T1")
++    assert "| X1 |" in text
++
++    world.findings.unlink()
++    (world.bin / "calls.jsonl").unlink()
++    beside_none = guard_evidence_line(
++        "`tests/test_fix.py`::test_fix[case-1]", "no — it only fails under the switch", "x"
++    )
++    seed_2a_session(world)
++    world.script(codex=[codex_ok("T2", f"No finding.\n{beside_none}")])
++    commit_review_findings(world)
++    assert world.run("review") == 0, "new-form evidence beside `No finding.` was refused"
++    text = world.text()
++    assert beside_none in text and "No finding." in text
++    assert "Phase 6 verdict: codex T2" in text
++
++
++def test_phase6_guard_evidence_rejects_invalid_forms() -> None:
++    """Spec criterion 4. Planted fault: malformed evidence passes beside a finding or `No finding.`."""
++    ref = "tests/test_fix.py::test_fix"
++    invalid = [
++        "Guard evidence: tests/test_fix.py::test_fix — fault:  — catches without switch: yes",
++        "Guard evidence: tests/test_fix.py::test_fix — fault:    — catches without switch: yes",
++        "Guard evidence: almost",
++        "Guard evidence: tests/test_fix.py::test_fix",
++        "Guard evidence: tests/test_fix.py::test_fix — FAULT: x — catches without switch: yes",
++        "Guard evidence: tests/test_fix.py::test_fix — fault: x — CATCHES WITHOUT SWITCH: yes",
++        guard_evidence_line(ref, "maybe", "x"),
++        guard_evidence_line(ref, "yes-ish", "x"),
++        guard_evidence_line(ref, "no-op", "x"),
++        guard_evidence_line(ref, "yes—text", "x"),
++        guard_evidence_line(ref, "yes?", "x"),
++        guard_evidence_line(ref, "yes…", "x"),
++        guard_evidence_line(ref, "no? it fails", "x"),
++        guard_evidence_line(ref, "no", "x"),
++        guard_evidence_line(ref, "no.", "x"),
++        guard_evidence_line(ref, "no!", "x"),
++        guard_evidence_line(ref, "no —", "x"),
++        guard_evidence_line(ref, "no -", "x"),
++        guard_evidence_line(ref, "no .", "x"),
++        guard_evidence_line(ref, "no, ...", "x"),
++        guard_evidence_line("`tests/test_fix.py::test_fix", "yes", "x"),
++        guard_evidence_line("tests/test_fix.py::test_fix`", "yes", "x"),
++        guard_evidence_line("`tests/test_fix.py::test_fix`[case]", "yes", "x"),
++        guard_evidence_line("tests/test_fix.py::test_fix[]", "yes", "x"),
++        guard_evidence_line("`tests/test_fix.py`::test_fix[]", "yes", "x"),
++    ]
++    for line in invalid:
++        assert stage2.GUARD_EVIDENCE_LINE.fullmatch(line) is None, line
++        assert stage2.phase6_rows(f"{rows(1)}\n{line}") is None, line
++        assert stage2.phase6_rows(f"No finding.\n{line}") is None, line
++    wrong_prefix = "guard evidence: tests/test_fix.py::test_fix — fault: x — catches without switch: yes"
++    assert stage2.GUARD_EVIDENCE_LINE.fullmatch(wrong_prefix) is None
++    assert stage2.phase6_rows(f"No finding.\n{wrong_prefix}") is None
++    assert stage2.phase6_rows(wrong_prefix) is None
++
++
+ def test_guard_doctrine_keeps_repeatable_repair_only_proofs() -> None:
+     """Criterion 12. Planted fault: the doctrine drops the guard form, its authorisation, or a proof leg."""
+     assert "`<ID>: fixed — guard test — tests/<path>::<function>`" in stage2.REPAIR_ANSWER

@@ -1,0 +1,165 @@
+diff --git a/plans/changes/supersedes-guard/plan.md b/plans/changes/supersedes-guard/plan.md
+index 76ca46158..12d570559 100644
+--- a/plans/changes/supersedes-guard/plan.md
++++ b/plans/changes/supersedes-guard/plan.md
+@@ -44,9 +44,9 @@ Inspect the detached verification job's exit with `python3 scripts/jobs.py list`
+ 
+ ## Criterion ledger
+ 
+-- 1: not yet written tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing — a truthy or falsy invalid value crashes or lacks its missing-target BLOCK.
+-- 2: not yet written tests/test_plans_registry_branches.py::test_supersedes_absent_and_null_are_silent — either value produces a missing-target BLOCK.
+-- 3: not yet written tests/test_plans_registry_branches.py::test_supersedes_paths_resolve_from_repository_root — an existing target outside plans is rejected or a missing target is accepted.
++- 1: tests/test_plans_registry_branches.py::test_supersedes_invalid_values_block_without_crashing — a truthy or falsy invalid value crashes or lacks its missing-target BLOCK.
++- 2: tests/test_plans_registry_branches.py::test_supersedes_absent_and_null_are_silent — either value produces a missing-target BLOCK.
++- 3: tests/test_plans_registry_branches.py::test_supersedes_paths_resolve_from_repository_root — an existing target outside plans is rejected or a missing target is accepted.
+ 
+ ## What stays untouched
+ 
+diff --git a/scripts/plans_registry.py b/scripts/plans_registry.py
+index 91ce2ba5b..1011e26d8 100644
+--- a/scripts/plans_registry.py
++++ b/scripts/plans_registry.py
+@@ -227,6 +227,11 @@ def _listed_successor(target: object, by_name: dict[str, Path]) -> bool:
+     return isinstance(target, str) and bool(target) and target in by_name
+ 
+ 
++def _path_string(value: object) -> bool:
++    """Whether a pointer is a path string: nonempty text without a NUL character."""
++    return isinstance(value, str) and bool(value) and "\0" not in value
++
++
+ def _settled_folder(folder: Path, by_name: dict[str, Path], bead_statuses: dict[str, str]) -> bool:
+     """Was this change folder replaced, with a successor chain ending at a live artefact?
+ 
+@@ -511,8 +516,15 @@ def check(branches: bool = False) -> Verdict:
+         # pointer in the repo deliberately points into docs/journal/, outside
+         # plans/.
+         supersedes = meta.get("supersedes")
+-        if supersedes and not (REPO / supersedes).exists():
+-            verdict.block(f"{rel}: supersedes points to '{supersedes}', which does not exist")
++        if supersedes is not None:
++            missing_target = not _path_string(supersedes)
++            if not missing_target:
++                try:
++                    missing_target = not (REPO / supersedes).exists()
++                except OSError:
++                    missing_target = True
++            if missing_target:
++                verdict.block(f"{rel}: supersedes points to '{supersedes}', which does not exist")
+ 
+         # State coupling artefact <-> bead (AK-5, spec.md D3): both directions
+         # are DRIFT, not BLOCK -- `bd close` typically runs AFTER the merge, so
+diff --git a/tests/test_plans_registry_branches.py b/tests/test_plans_registry_branches.py
+index a09e961dc..a9187fb34 100644
+--- a/tests/test_plans_registry_branches.py
++++ b/tests/test_plans_registry_branches.py
+@@ -354,14 +354,17 @@ CHANGES = "plans/changes"
+ ARCHIVE = "plans/changes/archive/2026-01-01-"
+ 
+ 
++NULL = object()
++
++
+ def record(
+     status: str | None = "draft",
+     bead: str = "demo-done",
+     successor: object = None,
+     implementation: str = "none",
+-    supersedes: str | None = None,
++    supersedes: object = None,
+ ) -> str:
+-    """An artefact whose lifecycle fields are chosen; None leaves a field out."""
++    """An artefact whose lifecycle fields are chosen; None leaves a field out, NULL writes null."""
+     fields = {
+         "status": status,
+         "implementation_status": implementation,
+@@ -371,7 +374,11 @@ def record(
+         "superseded_by": successor,
+         "supersedes": supersedes,
+     }
+-    lines = [f"{key}: {json.dumps(value)}" for key, value in fields.items() if value is not None]
++    lines = []
++    for key, value in fields.items():
++        if value is None:
++            continue
++        lines.append(f"{key}: null" if value is NULL else f"{key}: {json.dumps(value)}")
+     return "---\n" + "\n".join(lines) + "\n---\n\n# Body\n"
+ 
+ 
+@@ -547,6 +554,76 @@ def test_superseded_folder_preserves_other_findings(lab: Lab) -> None:
+     assert any(m.startswith(f"{CHANGES}/old/design.md") and "does not appear in the tracker" in m for m in drift)
+ 
+ 
++@pytest.mark.parametrize(
++    "supersedes",
++    [
++        [],
++        ["plans/changes/live/spec.md"],
++        {},
++        {"path": "plans/changes/live/spec.md"},
++        0,
++        7,
++        False,
++        True,
++        "",
++        "plans/other\0.md",
++    ],
++)
++def test_supersedes_invalid_values_block_without_crashing(lab: Lab, supersedes: object) -> None:
++    bad = f"{CHANGES}/bad/spec.md"
++    other = f"{CHANGES}/other/spec.md"
++    verdict = settle_run(
++        lab,
++        {
++            bad: record(bead="demo-done", supersedes=supersedes),
++            other: record(bead="demo-open", supersedes="docs/journal/other-missing.md"),
++        },
++    )
++    blocks = messages(verdict, Level.BLOCK)
++    assert f"{bad}: supersedes points to '{supersedes}', which does not exist" in blocks
++    assert f"{other}: supersedes points to 'docs/journal/other-missing.md', which does not exist" in blocks
++    assert bad in closed_lines(verdict)
++
++
++def test_supersedes_absent_and_null_are_silent(lab: Lab) -> None:
++    absent = f"{CHANGES}/absent/spec.md"
++    null = f"{CHANGES}/null/spec.md"
++    verdict = settle_run(
++        lab,
++        {
++            absent: record(bead="demo-open"),
++            null: record(bead="demo-open", supersedes=NULL),
++        },
++    )
++    assert "supersedes: null" in (lab.work / null).read_text(encoding="utf-8")
++    assert messages(verdict, Level.BLOCK) == []
++    assert not any("supersedes points to" in m for m in messages(verdict, Level.DRIFT))
++
++
++def test_supersedes_paths_resolve_from_repository_root(lab: Lab) -> None:
++    target = "docs/journal/old.md"
++    existing = f"{CHANGES}/existing/spec.md"
++    missing_path = f"{CHANGES}/missing/spec.md"
++    too_long = "x" * 300
++    long_path = f"{CHANGES}/long/spec.md"
++    survivor = f"{CHANGES}/survivor/spec.md"
++    verdict = settle_run(
++        lab,
++        {
++            target: record(status="accepted", bead="demo-open"),
++            existing: record(bead="demo-open", supersedes=target),
++            missing_path: record(bead="demo-open", supersedes="docs/journal/missing.md"),
++            long_path: record(bead="demo-open", supersedes=too_long),
++            survivor: record(bead="demo-open", supersedes="docs/journal/also-missing.md"),
++        },
++    )
++    blocks = messages(verdict, Level.BLOCK)
++    assert not any(m.startswith(f"{existing}: supersedes") for m in blocks)
++    assert f"{missing_path}: supersedes points to 'docs/journal/missing.md', which does not exist" in blocks
++    assert f"{long_path}: supersedes points to '{too_long}', which does not exist" in blocks
++    assert f"{survivor}: supersedes points to 'docs/journal/also-missing.md', which does not exist" in blocks
++
++
+ def test_search_skipped_when_nothing_unresolved(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+     lab.branch("lane", {"plans/changes/lane/spec.md": artefact("demo-lane")})
+     lab.fetch()

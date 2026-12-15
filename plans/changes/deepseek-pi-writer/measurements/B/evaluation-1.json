@@ -1,0 +1,106 @@
+{
+  "case": "B",
+  "changed_files": [
+    "plans/changes/census-producer-kind/plan.md",
+    "scripts/research_census.py",
+    "tests/test_explore_provenance.py"
+  ],
+  "own_ruff": {
+    "files": [
+      "scripts/research_census.py",
+      "tests/test_explore_provenance.py"
+    ],
+    "exit": 0,
+    "format_step": "All checks passed!\n",
+    "check": "All checks passed!\n",
+    "format": "2 files already formatted\n"
+  },
+  "own_tests": {
+    "files": [
+      "tests/test_explore_provenance.py"
+    ],
+    "exit": 1,
+    "summary": "1 failed, 125 passed in 4.26s",
+    "failed": [
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_reports_all_metadata_defects[date-date: expected calendar date]"
+    ],
+    "seconds": 4.4
+  },
+  "merged_tests_on_model_code": {
+    "files": [
+      "tests/test_explore_provenance.py"
+    ],
+    "exit": 0,
+    "summary": "236 passed in 4.25s",
+    "failed": [],
+    "seconds": 4.4
+  },
+  "merged_tests_on_baseline": {
+    "files": [
+      "tests/test_explore_provenance.py"
+    ],
+    "exit": 1,
+    "summary": "136 failed, 100 passed in 4.88s",
+    "failed": [
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-claude-x-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-claude-x-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0--single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0--list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-  -single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-  -list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-None-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-None-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-7-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-7-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-model5-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-model5-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-model6-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-kind0-model6-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-claude-x-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-claude-x-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human--single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human--list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-  -single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-  -list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-None-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-None-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-7-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-7-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-model5-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-model5-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-model6-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-human-model6-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-claude-x-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-claude-x-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7--single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7--list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-  -single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-  -list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-None-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-None-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-7-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-7-list]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-model5-single]",
+      "FAILED tests/test_explore_provenance.py::test_census_model_field_triggers_validation[human-written-7-model5-list]"
+    ],
+    "seconds": 5.0
+  },
+  "merged_tests_on_sonnet_attempt": {
+    "files": [
+      "tests/test_explore_provenance.py"
+    ],
+    "exit": 0,
+    "summary": "236 passed in 4.50s",
+    "failed": [],
+    "seconds": 4.6
+  },
+  "merged_tests_on_merge": {
+    "files": [
+      "tests/test_explore_provenance.py"
+    ],
+    "exit": 0,
+    "summary": "236 passed in 4.55s",
+    "failed": [],
+    "seconds": 4.7
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "case": "A-supersedes-guard",
+  "attempt": 1,
+  "baseline": "c62e83fc3545b14cdcbb6bb3bd22d127b0488089",
+  "model": "deepseek-v4.1-flash",
+  "catalog_definition": {
+    "id": "deepseek-v4.1-flash",
+    "api": "openai-completions",
+    "reasoning": true,
+    "contextWindow": 1000000,
+    "maxTokens": 384000,
+    "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cacheRead": 0.003,
+      "cacheWrite": 0
+    }
+  },
+  "started_utc": "2026-12-15T17:08:56+00:00",
+  "exit": 0,
+  "seconds": 114.5,
+  "ended_utc": "2026-12-15T17:10:50+00:00",
+  "turns": 11,
+  "tool_calls": {
+    "read": 6,
+    "grep": 3,
+    "edit": 4,
+    "find": 1
+  },
+  "tool_errors": [
+    "read: {\"content\": [{\"type\": \"text\", \"text\": \"Offset 640 is beyond end of file (639 lines total)\"}], \"details\": {}}"
+  ],
+  "provider_errors": [],
+  "stop_reasons": [
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "stop"
+  ],
+  "usage": {
+    "input": 47383,
+    "output": 8148,
+    "cacheRead": 377472,
+    "cacheWrite": 0,
+    "cost": 0.013128666000000002
+  },
+  "final_text": "Implemented the `supersedes-guard` change:\n\n- `scripts/plans_registry.py`: added `_path_string` and guarded `supersedes` so absent/null stay silent, invalid non-null values emit the existing missing-target BLOCK with the raw value, and valid path strings resolve from the repository root with `OSError` handled.\n- `tests/test_plans_registry_branches.py`: extended the fixture with an explicit `NULL` sentinel and added:\n  - `test_supersedes_invalid_values_block_without_crashing`\n  - `test_supersedes_absent_and_null_are_silent`\n  - `test_supersedes_paths_resolve_from_repository_root`\n- `plans/changes/supersedes-guard/plan.md`: removed `not yet written` from all three criterion-ledger entries.",
+  "credential_removed_from": [],
+  "changed": [
+    " M plans/changes/supersedes-guard/plan.md",
+    " M scripts/plans_registry.py",
+    " M tests/test_plans_registry_branches.py"
+  ],
+  "repo_status_unchanged": false,
+  "diffstat": "3 files changed, 97 insertions(+), 8 deletions(-)"
+}

@@ -1,0 +1,44 @@
+Attempt 1 · route deepseek-v4.1-flash (spike) · post-run check red: targeted pytest
+
+```text
+        ],
+    )
+    def test_census_model_field_reports_all_metadata_defects(tmp_path, fault, expected):
+        # AC2: once a model key triggers the checks, every applicable defect is reported.
+        import research_census as census
+    
+        folder = tmp_path / "demo"
+        folder.mkdir()
+        path = folder / "research.md"
+        header = (
+            "---\nprovenance: ai-drafted-reviewed\n"
+            "produced_by: {kind: llm-session, name: claude-code, version: '2026-11-05', model: gpt-6.1-sol}\n"
+            "review: {status: pending, approved_by: null, approved_at: null}\n"
+            "date: 2026-11-04\nlast_reviewed: 2026-11-04\nupdated: 2026-11-05\n---\n"
+        )
+        path.write_text(header + "# Research\n")
+        assert census.census_findings([path], tmp_path) == []
+        if fault == "kind":
+            header = header.replace("kind: llm-session", "kind: human")
+        elif fault == "provenance":
+            header = header.replace("ai-drafted-reviewed", "human-written")
+        elif fault == "review":
+            header = header.replace("status: pending", "status: approved")
+        elif fault == "model":
+            header = header.replace("model: gpt-6.1-sol", "model: ''")
+        elif fault == "date":
+            header = header.replace("date: 2026-11-04", "date: 2026-02-30")
+        elif fault == "date-order":
+            header = header.replace("last_reviewed: 2026-11-04", "last_reviewed: 2026-11-01")
+        elif fault == "publication-window":
+            header = header.replace("version: '2026-11-05'", "version: '2026-10-01'")
+        path.write_text(header + "# Research\n")
+        findings = census.census_findings([path], tmp_path)
+>       assert f"demo/research.md: {expected}" in findings
+E       AssertionError: assert 'demo/research.md: date: expected calendar date' in ['demo/research.md: unreadable header (malformed YAML)']
+
+tests/test_explore_provenance.py:669: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_explore_provenance.py::test_census_model_field_reports_all_metadata_defects[date-date: expected calendar date]
+1 failed, 125 passed in 4.26s
+```

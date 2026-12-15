@@ -43,9 +43,11 @@ Starts unless you say stop.
    on Sonnet's first attempt and on the merged branch head.
 2. Run cases A, B and C detached through `scripts/jobs.py`; a second attempt
    only when the first one's own checks are red.
-3. `plans/changes/deepseek-pi-writer/report.md` — the measurement report with
-   recommendation and the maintainer questions; the measured JSON records
-   next to it under `measurements/`.
+3. The measured records under `plans/changes/deepseek-pi-writer/measurements/`
+   (per case: `attempt-<n>.json`, `attempt-<n>.diff`, `evaluation-<n>.json`).
+   The measurement report with recommendation and maintainer questions goes
+   to the parent session as the sub-agent's report (the sub-agent harness
+   refuses a report file); the parent session decides where it is recorded.
 
 ## Criterion ledger
 
@@ -78,3 +80,8 @@ not owed by the spike and is left to CI.
 main checkout and every other worktree.
 
 ## Time used
+
+2026-12-15 17:08:56–17:10:50 UTC, 114.5 s — spike case A (supersedes-guard) · attempt 1 · model deepseek-v4.1-flash through Pi 1.9.0 on opencode-go · own checks green · measured by `spike/pi_writer.py`
+2026-12-15 17:12:16–17:15:34 UTC, 198.1 s — spike case B (census-producer-kind) · attempt 1 · model deepseek-v4.1-flash · own test red (one case) · measured by `spike/pi_writer.py`
+2026-12-15 17:16:38–17:22:11 UTC, 333.2 s — spike case C (phase6-guard-evidence) · attempt 1 · model deepseek-v4.1-flash · own checks green · measured by `spike/pi_writer.py`
+2026-12-15 17:18:07–17:21:43 UTC, 215.8 s — spike case B (census-producer-kind) · attempt 2 · model deepseek-v4.1-flash · own checks green · measured by `spike/pi_writer.py`

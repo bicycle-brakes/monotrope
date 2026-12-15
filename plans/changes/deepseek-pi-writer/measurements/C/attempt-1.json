@@ -1,0 +1,68 @@
+{
+  "case": "C-phase6-guard-evidence",
+  "attempt": 1,
+  "baseline": "98c55bd41cc9f7af5ab6a7ed318bc61e827b8633",
+  "model": "deepseek-v4.1-flash",
+  "catalog_definition": {
+    "id": "deepseek-v4.1-flash",
+    "api": "openai-completions",
+    "reasoning": true,
+    "contextWindow": 1000000,
+    "maxTokens": 384000,
+    "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cacheRead": 0.003,
+      "cacheWrite": 0
+    }
+  },
+  "started_utc": "2026-12-15T17:16:38+00:00",
+  "exit": 0,
+  "seconds": 333.2,
+  "ended_utc": "2026-12-15T17:22:11+00:00",
+  "turns": 13,
+  "tool_calls": {
+    "grep": 11,
+    "read": 7,
+    "find": 1,
+    "edit": 3
+  },
+  "tool_errors": [],
+  "write_targets": [
+    "edit scripts/stage2.py",
+    "edit tests/test_stage2.py",
+    "edit plans/changes/phase6-guard-evidence/plan.md"
+  ],
+  "provider_errors": [],
+  "stop_reasons": [
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "stop"
+  ],
+  "usage": {
+    "input": 71421,
+    "output": 27237,
+    "cacheRead": 556416,
+    "cacheWrite": 0,
+    "cost": 0.028724597999999997
+  },
+  "final_text": "Implemented the phase-4 change for `phase6-guard-evidence`:\n\n- Extended `GUARD_EVIDENCE_LINE` in `scripts/stage2.py` to accept:\n  - case-insensitive `yes`/`no` forms with allowed trailing/separator punctuation and mandatory whitespace for prose/reasons\n  - substantive `no` reasons requiring at least one `\\w`\n  - single-character non-whitespace faults\n  - backtick-wrapped full node IDs, backtick-wrapped file paths, and non-empty parametrized suffixes\n- Added the four ledger tests in `tests/test_stage2.py`:\n  - `test_phase6_guard_evidence_accepts_sentence_punctuation`\n  - `test_phase6_guard_evidence_accepts_test_reference_forms`\n  - `test_phase6_guard_evidence_records_new_forms`\n  - `test_phase6_guard_evidence_rejects_invalid_forms`\n- Updated the plan\u2019s criterion ledger markers from `not yet written` to written.\n\nProtected files and prompt constants remain untouched.",
+  "credential_removed_from": [],
+  "changed": [
+    " M plans/changes/phase6-guard-evidence/plan.md",
+    " M scripts/stage2.py",
+    " M tests/test_stage2.py"
+  ],
+  "repo_status_unchanged": true,
+  "diffstat": "3 files changed, 146 insertions(+), 7 deletions(-)"
+}

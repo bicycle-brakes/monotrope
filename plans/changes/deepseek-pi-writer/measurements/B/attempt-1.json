@@ -1,0 +1,68 @@
+{
+  "case": "B-census-producer-kind",
+  "attempt": 1,
+  "baseline": "1dcab471ca676f52b6bc2e466afbd9e697763f50",
+  "model": "deepseek-v4.1-flash",
+  "catalog_definition": {
+    "id": "deepseek-v4.1-flash",
+    "api": "openai-completions",
+    "reasoning": true,
+    "contextWindow": 1000000,
+    "maxTokens": 384000,
+    "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cacheRead": 0.003,
+      "cacheWrite": 0
+    }
+  },
+  "started_utc": "2026-12-15T17:12:16+00:00",
+  "exit": 0,
+  "seconds": 198.1,
+  "ended_utc": "2026-12-15T17:15:34+00:00",
+  "turns": 12,
+  "tool_calls": {
+    "read": 7,
+    "grep": 5,
+    "edit": 4,
+    "find": 1
+  },
+  "tool_errors": [],
+  "write_targets": [
+    "edit scripts/research_census.py",
+    "edit tests/test_explore_provenance.py",
+    "edit tests/test_explore_provenance.py",
+    "edit plans/changes/census-producer-kind/plan.md"
+  ],
+  "provider_errors": [],
+  "stop_reasons": [
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "toolUse",
+    "stop"
+  ],
+  "usage": {
+    "input": 56745,
+    "output": 14826,
+    "cacheRead": 421504,
+    "cacheWrite": 0,
+    "cost": 0.018671862
+  },
+  "final_text": "Implemented the change:\n\n- `scripts/research_census.py`: `model_attribution` now recognises a `model` key in any `produced_by` mapping (single or list, any value) alongside `kind: llm-session`. Existing publication/provenance triggers, guarded checks and adoption handling are unchanged.\n- `tests/test_explore_provenance.py`: added all seven ledger regression tests covering model-field triggering, all metadata defects, non-attributing sources, retained triggers, opening notices, missing-publication behaviour and adoption boundaries.\n- `plans/changes/census-producer-kind/plan.md`: cleared `not yet written` from all seven criterion ledger rows.\n\nHandback to runner for cheap checks and targeted verification.",
+  "credential_removed_from": [],
+  "changed": [
+    " M plans/changes/census-producer-kind/plan.md",
+    " M scripts/research_census.py",
+    " M tests/test_explore_provenance.py"
+  ],
+  "repo_status_unchanged": true,
+  "diffstat": "3 files changed, 222 insertions(+), 8 deletions(-)"
+}

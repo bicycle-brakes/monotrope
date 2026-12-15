@@ -1,0 +1,68 @@
+{
+  "case": "C",
+  "changed_files": [
+    "plans/changes/phase6-guard-evidence/plan.md",
+    "scripts/stage2.py",
+    "tests/test_stage2.py"
+  ],
+  "own_ruff": {
+    "files": [
+      "scripts/stage2.py",
+      "tests/test_stage2.py"
+    ],
+    "exit": 0,
+    "format_step": "All checks passed!\n",
+    "check": "All checks passed!\n",
+    "format": "2 files already formatted\n"
+  },
+  "own_tests": {
+    "files": [
+      "tests/test_stage2.py"
+    ],
+    "exit": 0,
+    "summary": "5 passed, 2440 deselected in 5.27s",
+    "failed": [],
+    "seconds": 5.4
+  },
+  "merged_tests_on_model_code": {
+    "files": [
+      "tests/test_stage2.py"
+    ],
+    "exit": 0,
+    "summary": "5 passed, 2440 deselected in 5.37s",
+    "failed": [],
+    "seconds": 5.5
+  },
+  "merged_tests_on_baseline": {
+    "files": [
+      "tests/test_stage2.py"
+    ],
+    "exit": 1,
+    "summary": "4 failed, 1 passed, 2440 deselected in 6.27s",
+    "failed": [
+      "FAILED tests/test_stage2.py::test_phase6_guard_evidence_accepts_sentence_punctuation",
+      "FAILED tests/test_stage2.py::test_phase6_guard_evidence_accepts_test_reference_forms",
+      "FAILED tests/test_stage2.py::test_phase6_guard_evidence_records_new_forms - A...",
+      "FAILED tests/test_stage2.py::test_phase6_guard_evidence_rejects_invalid_forms"
+    ],
+    "seconds": 6.4
+  },
+  "merged_tests_on_sonnet_attempt": {
+    "files": [
+      "tests/test_stage2.py"
+    ],
+    "exit": 0,
+    "summary": "5 passed, 2440 deselected in 5.80s",
+    "failed": [],
+    "seconds": 5.9
+  },
+  "merged_tests_on_merge": {
+    "files": [
+      "tests/test_stage2.py"
+    ],
+    "exit": 0,
+    "summary": "5 passed, 2440 deselected in 5.33s",
+    "failed": [],
+    "seconds": 5.5
+  }
+}

@@ -1,0 +1,260 @@
+diff --git a/plans/changes/census-producer-kind/plan.md b/plans/changes/census-producer-kind/plan.md
+index 5df839e47..73415cb18 100644
+--- a/plans/changes/census-producer-kind/plan.md
++++ b/plans/changes/census-producer-kind/plan.md
+@@ -42,13 +42,13 @@ python3 scripts/jobs.py start -- make verify
+ 
+ ## Criterion ledger
+ 
+-- 1: not yet written tests/test_explore_provenance.py::test_census_model_field_triggers_validation — a single or list mapping with a model key and defective kind or provenance escapes validation
+-- 2: not yet written tests/test_explore_provenance.py::test_census_model_field_reports_all_metadata_defects — an applicable kind, provenance, review, model or date finding is absent
+-- 3: not yet written tests/test_explore_provenance.py::test_census_nonattributing_sources_stay_exempt — a human producer, top-level model, name, version or body audit line triggers validation alone
+-- 4: not yet written tests/test_explore_provenance.py::test_census_existing_triggers_retained — publication evidence, llm-session kind or ai-drafted-reviewed provenance alone loses an existing finding
+-- 5: not yet written tests/test_explore_provenance.py::test_census_model_field_checks_opening_notice — a newly attributed file with a skeleton notice loses its notice finding
+-- 6: not yet written tests/test_explore_provenance.py::test_census_model_field_without_publication — a model key alone causes a missing publication program/date finding
+-- 7: not yet written tests/test_explore_provenance.py::test_census_model_field_obeys_adoption — stock findings are reported or modified, untracked, post-adoption or unreadable-history files are exempted
++- 1: tests/test_explore_provenance.py::test_census_model_field_triggers_validation — a single or list mapping with a model key and defective kind or provenance escapes validation
++- 2: tests/test_explore_provenance.py::test_census_model_field_reports_all_metadata_defects — an applicable kind, provenance, review, model or date finding is absent
++- 3: tests/test_explore_provenance.py::test_census_nonattributing_sources_stay_exempt — a human producer, top-level model, name, version or body audit line triggers validation alone
++- 4: tests/test_explore_provenance.py::test_census_existing_triggers_retained — publication evidence, llm-session kind or ai-drafted-reviewed provenance alone loses an existing finding
++- 5: tests/test_explore_provenance.py::test_census_model_field_checks_opening_notice — a newly attributed file with a skeleton notice loses its notice finding
++- 6: tests/test_explore_provenance.py::test_census_model_field_without_publication — a model key alone causes a missing publication program/date finding
++- 7: tests/test_explore_provenance.py::test_census_model_field_obeys_adoption — stock findings are reported or modified, untracked, post-adoption or unreadable-history files are exempted
+ 
+ ## Time used
+ 
+diff --git a/scripts/research_census.py b/scripts/research_census.py
+index ae0aab615..e9deb50b5 100644
+--- a/scripts/research_census.py
++++ b/scripts/research_census.py
+@@ -180,7 +180,10 @@ def metadata_problems(
+ 
+ def model_attribution(producer) -> bool:
+     records = producer if isinstance(producer, list) else [producer]
+-    return any(isinstance(record, Mapping) and record.get("kind") == "llm-session" for record in records)
++    return any(
++        isinstance(record, Mapping) and (record.get("kind") == "llm-session" or "model" in record)
++        for record in records
++    )
+ 
+ 
+ def last_change_day(root: Path, relative: str) -> date | None:
+diff --git a/tests/test_explore_provenance.py b/tests/test_explore_provenance.py
+index bdd58d65f..2c2c3226f 100644
+--- a/tests/test_explore_provenance.py
++++ b/tests/test_explore_provenance.py
+@@ -595,3 +595,214 @@ def test_census_reports_recursive_yaml_and_continues(tmp_path, apply_adoption):
+     assert "unreadable.md: unreadable file (not UTF-8)" in findings
+     assert "later.md: unreadable header (no frontmatter)" in findings
+     assert not any(line.startswith("good.md:") for line in findings)
++
++
++@pytest.mark.parametrize("shape", ["single", "list"])
++@pytest.mark.parametrize("model", ["gpt-6.1-sol", "", None, 42])
++def test_census_model_field_triggers_validation(tmp_path, shape, model):
++    # AC1: a model key in a single or list producer mapping triggers the metadata checks even when
++    # the kind and provenance are defective and no publication evidence exists (S-2).
++    import research_census as census
++
++    folder = tmp_path / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    record = {"kind": "human", "name": "codex", "version": "2026-11-05", "model": model}
++    producer = record if shape == "single" else [{"kind": "human", "name": "pi", "version": "2026-11-04"}, record]
++    header = (
++        "---\nprovenance: human-written\n"
++        f"produced_by: {yaml.safe_dump(producer, default_flow_style=True).strip()}\n"
++        "review: {status: pending, approved_by: null, approved_at: null}\n"
++        "date: 2026-11-04\nlast_reviewed: 2026-11-04\nupdated: 2026-11-05\n---\n"
++    )
++    path.write_text(header + "# Research\n")
++    findings = census.census_findings([path], tmp_path)
++    assert "demo/research.md: provenance: expected ai-drafted-reviewed" in findings
++    assert "demo/research.md: produced_by.kind: expected llm-session" in findings
++    if not isinstance(model, str) or not model.strip():
++        assert "demo/research.md: produced_by.model: expected known model identity" in findings
++
++
++@pytest.mark.parametrize(
++    ("fault", "expected"),
++    [
++        ("kind", "produced_by.kind: expected llm-session"),
++        ("provenance", "provenance: expected ai-drafted-reviewed"),
++        ("review", "review: expected pending without approval"),
++        ("model", "produced_by.model: expected known model identity"),
++        ("date", "date: expected calendar date"),
++        ("date-order", "dates: expected date <= last_reviewed <= updated"),
++        ("publication-window", "dates: publication outside date..updated"),
++    ],
++)
++def test_census_model_field_reports_all_metadata_defects(tmp_path, fault, expected):
++    # AC2: once a model key triggers the checks, every applicable defect is reported.
++    import research_census as census
++
++    folder = tmp_path / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    header = (
++        "---\nprovenance: ai-drafted-reviewed\n"
++        "produced_by: {kind: llm-session, name: claude-code, version: '2026-11-05', model: gpt-6.1-sol}\n"
++        "review: {status: pending, approved_by: null, approved_at: null}\n"
++        "date: 2026-11-04\nlast_reviewed: 2026-11-04\nupdated: 2026-11-05\n---\n"
++    )
++    path.write_text(header + "# Research\n")
++    assert census.census_findings([path], tmp_path) == []
++    if fault == "kind":
++        header = header.replace("kind: llm-session", "kind: human")
++    elif fault == "provenance":
++        header = header.replace("ai-drafted-reviewed", "human-written")
++    elif fault == "review":
++        header = header.replace("status: pending", "status: approved")
++    elif fault == "model":
++        header = header.replace("model: gpt-6.1-sol", "model: ''")
++    elif fault == "date":
++        header = header.replace("date: 2026-11-04", "date: 2026-02-30")
++    elif fault == "date-order":
++        header = header.replace("last_reviewed: 2026-11-04", "last_reviewed: 2026-11-01")
++    elif fault == "publication-window":
++        header = header.replace("version: '2026-11-05'", "version: '2026-10-01'")
++    path.write_text(header + "# Research\n")
++    findings = census.census_findings([path], tmp_path)
++    assert f"demo/research.md: {expected}" in findings
++
++
++@pytest.mark.parametrize(
++    "variant",
++    ["human-producer", "top-level-model", "model-in-name", "model-in-version", "body-audit-line"],
++)
++def test_census_nonattributing_sources_stay_exempt(tmp_path, variant):
++    # AC3: a human producer record, top-level model, model name in name/version, or a model in a
++    # body audit line is not model attribution and triggers no publication metadata finding.
++    import research_census as census
++
++    folder = tmp_path / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    header = "---\nprovenance: human-written\nproduced_by: {kind: human, name: claude-code, version: '2026-11-05'}\n---\n"
++    body = "# Research\n"
++    if variant == "top-level-model":
++        header = header.replace("provenance: human-written\n", "provenance: human-written\nmodel: claude-sonnet-5-5\n")
++    elif variant == "model-in-name":
++        header = header.replace("name: claude-code", "name: glm-5.3-flash")
++    elif variant == "model-in-version":
++        header = header.replace("version: '2026-11-05'", "version: 'GLM 5.3 Flash, 2026-11-05'")
++    elif variant == "body-audit-line":
++        body += "Stage-2 call, 2026-11-05: explore · model claude-sonnet-5-5 · endpoint opencode-go\n"
++    path.write_text(header + body)
++    assert census.census_findings([path], tmp_path) == []
++
++
++@pytest.mark.parametrize("trigger", ["publication", "llm-session-kind", "provenance"])
++def test_census_existing_triggers_retained(tmp_path, trigger):
++    # AC4: publication evidence, kind llm-session or ai-drafted-reviewed provenance keeps the
++    # existing checks and findings.
++    import research_census as census
++
++    folder = tmp_path / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    header = "---\nprovenance: human-written\nproduced_by: {kind: human, name: claude-code, version: '2026-11-05'}\n---\n"
++    body = "# Research\n"
++    if trigger == "publication":
++        body += (
++            "Stage-2 call, 2026-11-05: explore · endpoint glm-coding-plan\n"
++            "## Runner exploration — 2026-11-05\n\nAccepted research.\n"
++        )
++    elif trigger == "llm-session-kind":
++        header = header.replace("kind: human", "kind: llm-session")
++    else:
++        header = header.replace("human-written", "ai-drafted-reviewed")
++    path.write_text(header + body)
++    findings = census.census_findings([path], tmp_path)
++    assert "demo/research.md: review: expected pending without approval" in findings
++    valid = (
++        valid_research_header() + "# Research\nStage-2 call, 2026-11-05: explore · endpoint glm-coding-plan\n"
++        "## Runner exploration — 2026-11-05\n\nAccepted research.\n"
++    )
++    path.write_text(valid)
++    assert census.census_findings([path], tmp_path) == []
++
++
++@pytest.mark.parametrize("notice", stage2.skeleton_notices())
++def test_census_model_field_checks_opening_notice(tmp_path, notice):
++    # AC5 and S-2: the model key alone activates the existing opening-notice finding.
++    import research_census as census
++
++    folder = tmp_path / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    header = (
++        "---\nprovenance: human-written\n"
++        "produced_by: {kind: human, name: claude-code, version: '2026-11-05', model: gpt-6.1-sol}\n"
++        "review: {status: pending, approved_by: null, approved_at: null}\n"
++        "date: 2026-11-04\nlast_reviewed: 2026-11-04\nupdated: 2026-11-05\n---\n"
++    )
++    path.write_text(header + "# Research\n\n" + notice + "\n\n")
++    findings = census.census_findings([path], tmp_path)
++    assert "demo/research.md: opening skeleton notice over published research" in findings
++    assert "demo/research.md: provenance: expected ai-drafted-reviewed" in findings
++
++
++def test_census_model_field_without_publication(tmp_path):
++    # AC6 and S-3: a model key alone does not demand a publication program/date.
++    import research_census as census
++
++    folder = tmp_path / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    path.write_text(
++        "---\nprovenance: human-written\n"
++        "produced_by: {kind: human, name: claude-code, version: '2026-11-05', model: gpt-6.1-sol}\n"
++        "review: {status: pending, approved_by: null, approved_at: null}\n"
++        "date: 2026-11-04\nlast_reviewed: 2026-11-04\nupdated: 2026-11-05\n---\n"
++        "# Research\n"
++    )
++    findings = census.census_findings([path], tmp_path)
++    assert findings
++    assert not any("missing publication program/date" in line for line in findings)
++    valid = valid_research_header().replace("kind: llm-session", "kind: llm-session, model: gpt-6.1-sol")
++    path.write_text(valid + "# Research\n")
++    assert census.census_findings([path], tmp_path) == []
++
++
++@pytest.mark.parametrize(
++    "case", ["before", "modified", "untracked", "adoption-day", "later", "no-repo", "no-record"]
++)
++def test_census_model_field_obeys_adoption(tmp_path, case):
++    # AC7: model-triggered findings use the existing adoption rule, including the opening notice.
++    import research_census as census
++
++    root = tmp_path / "repo"
++    if case == "no-repo":
++        root.mkdir()
++        (root / "decisions").mkdir()
++        (root / "decisions" / "adoption.yaml").write_text(
++            "schema_version: 1\nadopted:\n  research-census: 2026-11-10\n"
++        )
++    else:
++        make_repo(root, record=case != "no-record")
++    folder = root / "demo"
++    folder.mkdir()
++    path = folder / "research.md"
++    notice = stage2.skeleton_notices()[0]
++    text = (
++        "---\nprovenance: human-written\n"
++        "produced_by: {kind: human, name: claude-code, version: '2026-11-05', model: gpt-6.1-sol}\n"
++        "---\n# Research\n\n" + notice + "\n\n"
++    )
++    path.write_text(text)
++    days = {"before": "2026-11-09", "modified": "2026-11-09", "adoption-day": "2026-11-10", "later": "2026-11-11"}
++    if case in days:
++        commit(root, path, days[case])
++    if case == "modified":
++        path.write_text(text + "More.\n")
++    raw = census.census_findings([path], root)
++    assert "demo/research.md: provenance: expected ai-drafted-reviewed" in raw
++    assert "demo/research.md: opening skeleton notice over published research" in raw
++    if case == "before":
++        assert census.census_findings([path], root, apply_adoption=True) == []
++    else:
++        assert census.census_findings([path], root, apply_adoption=True) == raw
