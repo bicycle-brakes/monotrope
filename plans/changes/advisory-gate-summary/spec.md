@@ -94,4 +94,12 @@ On 2026-12-15, research found that the local gate runner forwards gate output in
 
 [DETAIL] F4-8: under `--ci` no file is written.
 
+[DETAIL] S2-1: the count and the excerpt cover the gate's own output lines only, never a label line; a stream with no byte gets no label in the file; a standard-output part that ends without a line break gets one added before the standard-error label in the file only; the excerpt shows the line `  (standard error)` before the first standard-error line it shows, and that marker is not counted among the 20.
+
+[DETAIL] S2-2: only `\n` ends a line, plus a final unterminated line; in the printed excerpt every other character that `str.splitlines` breaks on is shown as its Python escape (`\r` as the two characters backslash and r), so no printed line can start with `── [`; the file keeps the bytes unchanged.
+
+[DETAIL] S2-3: the temporary file is opened before the gate starts; if that fails, the gate relays live to the console as today. If a write fails later, the rest of the output goes live to the console, the error line says the file holds only the first part, and the summary is not printed. If the final rename fails, the temporary file stays and the summary names its path. In every failure case the earlier run's file for that gate is removed, so the named path never shows an older run.
+
+[DETAIL] S2-4: the file name is the gate id lowercased, with every character outside `a-z`, `0-9`, `.`, `_` and `-` replaced by `_`, followed by `-` and the first eight hex digits of the SHA-256 of the exact id, so ids that differ only in case or in replaced characters get distinct files and no id leaves `verify-output/`.
+
 [DETAIL] F1-9: criterion 7 is also refuted when a gate is left out or runs in another order, or when the run's exit status differs from today's for the same gate results.

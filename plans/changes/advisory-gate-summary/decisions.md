@@ -34,4 +34,6 @@ reason: A bounded change of one gate runner's output; the bead coding-harness-rj
 
 [DETAIL] No printed summary line starts with `── [`: the frame lines and `VERIFY GREEN` keep their exact form, because `scripts/stage2.py` reads them.
 
+[DETAIL] Decided without the maintainer, waiting for his word before implement (agreed with the watch session on 2026-12-15 about 01:55 UTC): the answer to spec row F4-7 lets the summary hold also for the runner's in-process verification (`scripts/stage2.py` `_scheduled_verify`, lines 10343-10419), without changing that file. A red post-run check then quotes fewer advisory lines in its diagnostics (`verify_evidence`, lines 10284-10308), which touches the effect of part 2. The alternative is to summarize only the command-line run.
+
 [DETAIL] What blocks does not change: the exit code of the run and of every gate, and which gates run, stay as today.
