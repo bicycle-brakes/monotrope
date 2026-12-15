@@ -4,6 +4,7 @@
     python3 scripts/jobs.py start [--] COMMAND [ARGUMENT...]   # one window on the dedicated tmux server
     python3 scripts/jobs.py list [--all]                       # running, lost and recent (24 h) jobs
     python3 scripts/jobs.py stop JOB_ID                        # end the job's processes; the wrapper records `signal 15`
+    python3 scripts/jobs.py wait [JOB_ID] [--timeout SECONDS]  # block until the job (or the first active one) ends
 
 A job runs in its own window of the `tmux -L coding-harness` server (a server
 that is created detached when none exists) under a small wrapper of this file.
@@ -27,8 +28,15 @@ by a word that is not an option) is recorded as such; model starts stay routed
 through the runner. It writes no lane or busy marker, schedules nothing and
 restarts nothing.
 
-Exit status: 0 success; 1 a start that failed; 2 a refusal (usage, missing tmux,
-a stop on a job that is not running); 3 stop signalled but not yet recorded.
+`wait` only reads: it prints the ended job's id, state, recorded exit and the end of its log. Without an id it
+waits for the jobs active at the call and reports the first one to end.
+
+Exit status per verb:
+  start  0 started; 1 the start failed
+  list   0; 1 the records could not be handled
+  stop   0 stopped; 3 signalled but not yet recorded, or processes survived
+  wait   0 the reported job finished with exit 0; 1 it ended any other way; 3 the timeout expired first
+  all    2 a refusal (usage, missing tmux, a stop on a job that is not running, a wait with nothing to wait for)
 """
 
 from __future__ import annotations
@@ -64,6 +72,10 @@ FINISH_WAIT = 10.0  # seconds a stop waits for the wrapper's end record
 KEEP_SECONDS = 14 * 86400
 RECENT_SECONDS = 86400
 STALE_START_SECONDS = 3 * START_WAIT  # a record still `starting` after this is lost
+WAIT_POLL = 0.5  # seconds between two readings of a wait
+LOG_END_BYTES = 64 * 1024  # how much of a log's tail `wait` reads at most
+LOG_END_LINES = 20
+LOG_END_CHARS = 4000
 RECORD_ENV = "HARNESS_JOB_RECORD"
 TOKEN_ENV = job_containment.TOKEN_ENV
 _launch_deadline: float | None = None
@@ -783,10 +795,110 @@ def stop(job_id: str, out: Callable[[str], None] = print) -> int:
 
 
 # ---------------------------------------------------------------------------
+# wait (reads only: no prune, no lock, no record update)
+# ---------------------------------------------------------------------------
+
+
+def log_end(path: Path) -> list[str]:
+    """The last at most 20 lines of a log, together at most 4,000 characters; OSError when it cannot be read."""
+    with path.open("rb") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        handle.seek(max(0, size - LOG_END_BYTES))
+        data = handle.read(LOG_END_BYTES)
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    text = "\n".join(lines[-LOG_END_LINES:])[-LOG_END_CHARS:]
+    return text.split("\n") if text else []
+
+
+def _observe(job_id: str) -> tuple[dict, str]:
+    """(record, effective state) of one job; `lost` only when a second read after the process check agrees."""
+    path = state_dir() / f"{job_id}.json"
+    record = read_record(path)
+    state = effective_state(record)
+    if state == "lost":  # the wrapper may have recorded its end between the read and the process check
+        record = read_record(path)
+        state = effective_state(record)
+    return record, state
+
+
+def _pause(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _report(job_id: str, record: dict, state: str, out: Callable[[str], None]) -> int:
+    """Print the ended job's line and log end; return 0 only for a job that finished with exit `0`."""
+    detail = f"  exit {record['exit']}" if state == "finished" else ""
+    out(f"{job_id}  {state}{detail}")
+    try:
+        lines = log_end(Path(record["log"]))
+    except OSError as error:
+        lines = [f"(log not readable: {error.strerror or type(error).__name__})"]
+    for line in lines:
+        out(line)
+    return 0 if state == "finished" and record["exit"] == "0" else 1
+
+
+def wait(job_id: str | None, timeout: float | None, out: Callable[[str], None] = print) -> int:
+    """Block until the named job, or the first of the jobs active now, has ended (0/1), or the timeout expires (3)."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    if job_id is None:
+        awaited = [
+            other
+            for other, record in read_all()
+            if record is not None and effective_state(record) in ("starting", "running")
+        ]
+        if not awaited:
+            raise Refused("no job is active; nothing to wait for")
+    else:
+        if not ID_RE.fullmatch(job_id):
+            raise Refused(f"not a job id: {job_id[:40]!r}")
+        awaited = [job_id]
+    while True:
+        ended, active = [], []
+        for other in awaited:
+            try:
+                record, state = _observe(other)
+            except JobError as error:
+                raise Refused(f"no readable record for job {other}: {error}") from None
+            if state in ("starting", "running"):
+                active.append((other, state))
+            else:
+                end = record["ended_epoch"] if record["ended_epoch"] is not None else record["started_epoch"]
+                ended.append((end, other, record, state))
+        if ended:
+            _end, first, record, state = min(ended, key=lambda row: row[:2])
+            return _report(first, record, state, out)
+        remaining = WAIT_POLL if deadline is None else deadline - time.monotonic()
+        if remaining <= 0:
+            for other, state in active:
+                out(f"{other}  {state}  still active after {timeout:g} seconds")
+            return 3
+        _pause(min(WAIT_POLL, remaining))
+
+
+def _wait_arguments(rest: list[str]) -> tuple[str | None, float | None]:
+    """(job id, timeout) of `wait [JOB_ID] [--timeout SECONDS]`; Refused for anything else."""
+    words = list(rest)
+    timeout = None
+    if "--timeout" in words:
+        at = words.index("--timeout")
+        try:
+            timeout = float(words[at + 1])
+        except (IndexError, ValueError):
+            raise Refused("--timeout needs a positive number of seconds") from None
+        if not timeout > 0:  # also refuses nan
+            raise Refused("--timeout needs a positive number of seconds")
+        del words[at : at + 2]
+    if len(words) > 1 or (words and words[0].startswith("-")):
+        raise Refused(USAGE)
+    return (words[0] if words else None), timeout
+
+
+# ---------------------------------------------------------------------------
 # Entry
 # ---------------------------------------------------------------------------
 
-USAGE = "usage: jobs.py start [--] COMMAND [ARG...] | list [--all] | stop JOB_ID"
+USAGE = "usage: jobs.py start [--] COMMAND [ARG...] | list [--all] | stop JOB_ID | wait [JOB_ID] [--timeout SECONDS]"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -812,6 +924,8 @@ def main(argv: list[str] | None = None) -> int:
             if len(rest) != 1:
                 raise Refused(USAGE)
             return stop(rest[0])
+        if verb == "wait":
+            return wait(*_wait_arguments(rest))
         if verb == "_wrap" and len(rest) == 1:
             return wrap(Path(rest[0]))
         raise Refused(USAGE)

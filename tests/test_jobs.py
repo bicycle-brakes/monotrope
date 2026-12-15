@@ -980,6 +980,235 @@ def test_job_reports_disk_floor_wait(tmp_path, monkeypatch, capsys) -> None:
     assert record["exit"] == "3", record["exit"]
 
 
+# ---------------------------------------------------------------------------
+# wait (change night-status, criteria 1 to 9)
+# ---------------------------------------------------------------------------
+
+GATED = """
+import os, sys, time
+while not os.path.exists(sys.argv[1]):
+    time.sleep(0.05)
+print('the-last-line')
+sys.exit(3)
+"""
+
+
+def ended_job(exit_text: str = "0", *, ended_ago: float = 1.0, **changes) -> str:
+    """A finished record written by hand; returns its id."""
+    end = time.time() - ended_ago
+    return synthetic("finished", started_ago=ended_ago + 1, exit=exit_text, ended_at="x", ended_epoch=end, **changes)
+
+
+def finish_record(job_id: str, ended_epoch: float, exit_text: str = "0") -> None:
+    jobs.update_record(
+        record_path(job_id),
+        lambda rec: rec.update(state="finished", exit=exit_text, ended_at="x", ended_epoch=ended_epoch),
+    )
+
+
+def timed_wait(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str, float]:
+    began = time.monotonic()
+    code = jobs.main(["wait", *args])
+    elapsed = time.monotonic() - began
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err, elapsed
+
+
+@pytest.mark.usefixtures("detached")
+def test_wait_blocks_until_the_named_job_ends(tmp_path, monkeypatch, capsys) -> None:
+    """Fault: wait returns while the job runs, returns late, omits state, exit or log end, or calls a job
+    `lost` whose record shows it finished (criterion 1)."""
+    gate = tmp_path / "gate"
+    code, out = start_job(capsys, sys.executable, "-c", GATED, str(gate))
+    assert code == 0, out
+    job_id = started_id(out)
+    result: list[tuple[int, float]] = []
+    thread = threading.Thread(target=lambda: result.append((jobs.main(["wait", job_id]), time.time())), daemon=True)
+    thread.start()
+    thread.join(1.5)
+    assert thread.is_alive(), "wait returned while the job was active"
+    gate.touch()
+    thread.join(20)
+    assert not thread.is_alive(), "wait did not return after the job ended"
+    ((code, returned),) = result
+    assert code == 1
+    assert returned - jobs.read_record(record_path(job_id))["ended_epoch"] <= 5
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == f"{job_id}  finished  exit 3"
+    assert "the-last-line" in lines[1:]
+
+    signalled = ended_job("signal 15")
+    _code, out, _err, _elapsed = timed_wait(capsys, signalled)
+    assert out.splitlines()[0] == f"{signalled}  finished  exit signal 15"
+
+    racing = synthetic("running", wrapper_pid=2**22 + 17, wrapper_start=OLD_START)
+
+    def ends_during_the_check(_pid, _start) -> bool:
+        finish_record(racing, time.time())
+        return False
+
+    monkeypatch.setattr(jobs, "alive", ends_during_the_check)
+    code, out, _err, _elapsed = timed_wait(capsys, racing, "--timeout", "5")
+    assert code == 0
+    assert out.splitlines()[0] == f"{racing}  finished  exit 0"
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_on_an_ended_job_reports_at_once(capsys) -> None:
+    """Fault: wait blocks on a finished job, or prints another report or an unbounded log end (criterion 2)."""
+    job_id = ended_job("0")
+    log = Path(jobs.read_record(record_path(job_id))["log"])
+    log.write_text("".join(f"line-{n}\n" for n in range(50)), encoding="utf-8")
+    code, out, _err, elapsed = timed_wait(capsys, job_id, "--timeout", "10")
+    assert code == 0 and elapsed < 5
+    assert out.splitlines() == [f"{job_id}  finished  exit 0", *(f"line-{n}" for n in range(30, 50))]
+    log.write_text("a" * 5000 + "END\n", encoding="utf-8")
+    _code, out, _err, _elapsed = timed_wait(capsys, job_id)
+    tail = out.split("\n", 1)[1].rstrip("\n")
+    assert len(tail) == 4000 and tail.endswith("END")
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_without_id_reports_the_first_job_to_end(monkeypatch, capsys) -> None:
+    """Fault: wait returns on a job started after the call, waits for every job, or picks the later end among
+    jobs found ended in one reading (criterion 3)."""
+    for same_end in (False, True):
+        smaller = synthetic("running", started_ago=200)
+        larger = synthetic("running", started_ago=100)
+        bystander = synthetic("running", started_ago=50)
+        pauses: list[float] = []
+        end = time.time()
+
+        def pause(seconds, same_end=same_end, smaller=smaller, larger=larger, pauses=pauses, end=end) -> None:
+            pauses.append(seconds)
+            if len(pauses) == 1:
+                ended_job("7", ended_ago=0)  # started after the call, and already ended
+            elif len(pauses) == 2:
+                finish_record(smaller, end)
+                finish_record(larger, end if same_end else end - 10)
+            else:
+                pytest.fail("wait did not return although awaited jobs ended")
+
+        monkeypatch.setattr(jobs, "_pause", pause)
+        code, out, _err, _elapsed = timed_wait(capsys)
+        assert code == 0
+        assert len(pauses) == 2
+        assert out.splitlines()[0] == f"{smaller if same_end else larger}  finished  exit 0"
+        finish_record(bystander, end)
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_without_id_and_no_active_job_refuses(capsys) -> None:
+    """Fault: wait blocks, or exits other than 2, when nothing is active (criterion 4)."""
+    for prepare in (lambda: None, lambda: ended_job("0")):
+        prepare()
+        code, out, err, elapsed = timed_wait(capsys, "--timeout", "10")
+        assert code == 2 and elapsed < 5
+        assert len((out + err).splitlines()) == 1 and "no job is active" in err
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_refuses_an_unknown_or_unreadable_job(capsys) -> None:
+    """Fault: wait blocks, raises or exits other than 2 on a bad id or a bad timeout (criterion 5)."""
+    live = synthetic("running")
+    broken = jobs.new_job_id()
+    record_path(broken).write_text("{", encoding="utf-8")
+    cases = [
+        ["nonsense"],
+        ["20260101T000000Z-abcdef"],
+        [broken],
+        [live, "--timeout"],
+        [live, "--timeout", "0"],
+        [live, "--timeout", "-5"],
+        [live, "--timeout", "abc"],
+        [live, "--timeout", "nan"],
+        [live, live],
+    ]
+    for args in cases:
+        code, out, err, elapsed = timed_wait(capsys, *args)
+        assert code == 2 and elapsed < 5, args
+        assert out == "" and len(err.splitlines()) == 1 and "Traceback" not in err, args
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_exit_follows_the_reported_job(capsys) -> None:
+    """Fault: exit 0 for a job that did not finish with exit 0, or 1 for one that did (criterion 6)."""
+    cases = [
+        (ended_job("0"), 0),
+        (ended_job("1"), 1),
+        (ended_job("signal 15"), 1),
+        (synthetic("failed to start", ended_at="x", ended_epoch=time.time()), 1),
+        (synthetic("running", wrapper_pid=2**22 + 17, wrapper_start=OLD_START), 1),
+    ]
+    for job_id, expected in cases:
+        code, out, _err, _elapsed = timed_wait(capsys, job_id, "--timeout", "10")
+        assert code == expected, out
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_timeout_exits_3_while_the_job_runs(capsys) -> None:
+    """Fault: wait blocks past the timeout, returns before it, or names only one of the awaited jobs
+    (criterion 7)."""
+    first = synthetic("running", started_ago=20)
+    second = synthetic("running", started_ago=10)
+    for args, named in (([first], [first]), ([], [first, second])):
+        code, out, _err, elapsed = timed_wait(capsys, *args, "--timeout", "1")
+        assert code == 3
+        assert 1 <= elapsed <= 6
+        lines = out.splitlines()
+        assert [line.split()[0] for line in lines] == named
+        assert all("still active" in line for line in lines)
+
+
+@pytest.mark.usefixtures("state")
+def test_wait_reports_a_job_whose_log_is_missing(capsys) -> None:
+    """Fault: wait raises or exits 2 when the log is gone or holds bytes that are no UTF-8 (criterion 8)."""
+    missing = ended_job("0")
+    code, out, err, _elapsed = timed_wait(capsys, missing)
+    assert code == 0, err
+    lines = out.splitlines()
+    assert lines[0] == f"{missing}  finished  exit 0"
+    assert len(lines) == 2 and "log not readable" in lines[1]
+    binary = ended_job("1")
+    Path(jobs.read_record(record_path(binary))["log"]).write_bytes(b"before \xff after\n")
+    code, out, err, _elapsed = timed_wait(capsys, binary)
+    assert code == 1, err
+    assert out.splitlines()[1] == "before � after"
+
+
+def state_snapshot(root: Path, own: str = "") -> dict[str, tuple[int, int]]:
+    """Name, size and modification time of every file in the state directory, except the job `own`'s."""
+    return {
+        p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in root.iterdir() if not (own and p.name.startswith(own))
+    }
+
+
+@pytest.mark.usefixtures("detached")
+def test_wait_writes_nothing(state: Path, capsys) -> None:
+    """Fault: wait prunes an expired record, creates a lock file or changes a record (criterion 9)."""
+
+    def plant_expired() -> str:
+        job_id = ended_job("0", ended_ago=20 * DAY)
+        Path(jobs.read_record(record_path(job_id))["log"]).write_text("old\n", encoding="utf-8")
+        return job_id
+
+    plant_expired()
+    done = ended_job("0")
+    before = state_snapshot(state)
+    code, _out, _err, _elapsed = timed_wait(capsys, done)
+    assert code == 0
+    assert state_snapshot(state) == before
+
+    code, out = start_job(capsys, sys.executable, "-c", "import time; time.sleep(2)")
+    assert code == 0, out
+    live = started_id(out)
+    plant_expired()  # again: `start` itself prunes
+    before = state_snapshot(state, own=live)
+    code, _out, _err, _elapsed = timed_wait(capsys, live, "--timeout", "30")
+    assert code == 0
+    assert state_snapshot(state, own=live) == before
+
+
 def test_env_launched_runner_verb_is_classified() -> None:
     """Finding F-2 (Terms; criterion 4): a runner verb behind `env`, with or without its options and
     NAME=value words, behind a versioned interpreter or `uv run`, is a runner verb; `-c` and `-m` are not."""
