@@ -43,7 +43,8 @@ An `implement` run carries out the first slice whose marker is missing from `scr
 
 ## Rules for every slice
 
-- **Held paths are the orchestrator's.** Before a slice's `implement` run, the orchestrator commits that slice's held edits as input (as in the archived change one-model-registry); the attempt never edits `model-registry.yaml`, `model-endpoints.yaml`, `AGENTS.md`, `prompts/` or `.claude/`. The starting tree then has red parity and doctrine tests; the entry check runs document gates only, and the attempt turns them green.
+- **Held paths are the orchestrator's.** Before a slice's `implement` run, the orchestrator commits that slice's held edits as input (as in the archived change one-model-registry); the attempt never edits `model-registry.yaml`, `model-endpoints.yaml`, `AGENTS.md`, `README.md`, `prompts/`, `templates/` or `.claude/`. The starting tree then has red parity and doctrine tests; the entry check runs document gates only, and the attempt turns them green.
+- **Slices 2 to 4 start with a loop restart** (`decisions.md#Q-6`; `spec.md`, criterion 20 and S-11). After the slice before has merged, the orchestrator cuts the slice's branch from origin/main in a fresh worktree and, before its held edits, runs `python3 scripts/stage2.py release-loop routes-without-codex --restart --reason "decisions.md#Q-6: slice <n> (<verb>) starts its own loop run"`, then commits the restart line with the held edits. The restart refuses while a loop record stands in this worktree or an active one in another worktree; the slice before released its record in its phase 6. The slice then runs `review-loop` before `review`, so its phase 6 has a fresh run with a budget of its own.
 - **Tests first.** Write the slice's new tests (ledger below), then change the runner, then rewrite the shared helpers, then the remaining red tests.
 - **Rewrite in place.** Never rename or delete a test function: archived criterion ledgers name them (gate `criterion-ledger`). A test about a route that no longer exists keeps its name and gets a body about the route that replaced it. Only the three draft tests of `tests/test_stage2_zai_terms.py` may be deleted; no `plan.md` names them (checked 2026-12-15).
 - **Keep:** `run_codex`, `CODEX`, `CODEX_EFFORTS`, `GLM`, the Codex and GLM branches inside the verbs, `REPAIR_FORMAT`, `MUST_RUN_COMMANDS`, `CODEX_ASK_RULE`, the `session` verb, every `failure_patterns` list, `scripts/stage2_runs.py`, everything under `docs/adr/`.
@@ -65,7 +66,7 @@ Orchestrator, before the run (held):
 
 Attempt:
 
-1. `tests/test_stage2.py`: write the slice-1 tests of the ledger (criteria 1, 7–15, 17, 19).
+1. `tests/test_stage2.py`: write the slice-1 tests of the ledger (criteria 1, 7–15, 17, 19, 20).
 2. `scripts/stage2.py`:
    - Add `OPUS_REVIEW = ("claude-code-plan", "claude-opus-5-5", "high")` beside `OPUS`.
    - Give `run_work_model` a keyword `allow_empty: bool = False`; with it, an empty answer is returned instead of failing ("the answer is empty").
@@ -77,12 +78,13 @@ Attempt:
    - Loop marks: one fresh call; prompt `MARK_FORMAT`, "the verdict below stands and is not changed", the reviewer's recorded verdict answer (no runner notices or lines), the scope instruction with the same diff, the released rows, `READ_REQUEST`. The loop record stays outside the worktree until the verdict is written, as today.
    - Blocks: heading `## Phase 6 — Opus 5.5, <date>`; `answer_block(rows, answer, "Opus")`; then `Phase 6 verdict: opus <call id>, <date>` and after it, on every block, `Reviewer session: opus <call id> — a fresh session reviewed: <reason>` (`spec.md`, S-5); rejected block `## Rejected phase-6 answer — Opus 5.5, <date>` with `(call id: <id>)`.
    - Usage line of `review`, the module docstring and the `review` docstring name Opus 5.5.
+   - Re-check boundary (criterion 20, `decisions.md#Q-6`): a helper `since_last_restart(text)` returns `text` from the start of the last `RESTART_LINE` match (`_last_restart`), or the whole `text` without one. `review` computes `recheck` on it and passes it to `review_scope`, so the `## Phase 6` test there, `_preceding_phase6_block` and `_disputed_loop_rows` read only that part. `phase6_budget`, `release`, `restart_loop`, both stores beside the record, and `returning_mechanism_notices` (it reports a mechanism seen anywhere in the change, by design) stay unchanged and read the whole file.
 3. Rewrite the review helpers (`full_flow`, `_mark_request`, `run_language_review`, `scope_review`, `refused_verification`) to script `claude` answers, then the remaining red review tests. `test_scoped_recheck_repair_inputs` now asserts the uncut repair diff is in the prompt, with its commit id and without an `Author:` or `Date:` line; the "first review resumes the recorded 2a session" test asserts a fresh call.
 4. `tests/test_model_registry_admission.py`: in `parity_problems`, a review route's effort is the constant's own third field; the review needle of `test_route_parity_detects_removed_active_route` becomes `begin_call(ctx, "review", OPUS_REVIEW, prompt, reason=scope_note)`.
 5. `tests/test_model_endpoints.py`: `_remark_problems` follows the new `openai-codex` remark.
 6. `docs/WORKFLOW.md`: every sentence that states Codex as phase 6's current model (§3 table and narrative, the §4 tables "Which change gets what" included, the review bullet, the call settings, the Reads paragraph). Night-run rule 1 becomes the rule of criterion 19: a spent Claude budget in draft, implement, repair or phase 6 parks the lane with the reason, and the lane goes on when the window renews, with no substitute model and no question (`decisions.md#Q-5`); the spec review keeps its Pi fallback under "When Opus fails" (`spec.md`, OP-6). `docs/how-it-works.md`: the "Final review (6)" row of "Who does what" names Opus 5.5. Move the doctrine needles in `tests/test_stage2.py` that read these places and the held files.
 
-Phase 6 of slice 1: the orchestrator starts the read-only Opus `reviewer` agent in a fresh context on the slice's diff and records its block by hand, naming the route (`decisions.md#Q-4`).
+Phase 6 of slice 1: the orchestrator starts the read-only Opus `reviewer` agent in a fresh context on the slice's diff and records its block by hand, naming the route (`decisions.md#Q-4`). The block takes the strict form of `spec.md` S-12, with a `Phase 6 verdict:` line the runner recognises; then the plain `release-loop routes-without-codex` releases slice 1's loop record, which it refuses without that line.
 
 ## Slice 2 — draft on Sonnet 5.5
 
@@ -164,5 +166,8 @@ python3 scripts/jobs.py start -- make verify
 - 17: not a test — each slice's phase 6 reads its verb's routing files for undated current-model sentences the doctrine tests do not pin
 - 18: not a test — each pull request's file list holds no path under `docs/adr/`; its phase 6 and the orchestrator read it before the merge
 - 19: not yet written tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget — rule 1 names a substitute model or Codex at capacity, or reaches the spec review's Pi fallback
+- 20: not yet written tests/test_stage2.py::test_phase6_after_a_loop_restart_is_a_first_review — the first review after a restart line books a re-check, carries a scope note or the re-check reason, or narrows to the block before the restart
+- 20: not yet written tests/test_stage2.py::test_phase6_recheck_after_a_restart_reads_only_its_own_blocks — a re-check of the fresh run takes a block before the restart as its preceding block, is refused for the earlier run's spent budget, or treats a quoted restart line as the boundary
+- 20: tests/test_stage2.py::test_scoped_recheck_repair_inputs — without a restart line the scoped re-check reads its preceding block as before
 
 ## Time used
