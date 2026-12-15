@@ -1078,7 +1078,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/machine-facts-private-scripts/plan.md`](changes/machine-facts-private-scripts/plan.md) | draft | done | 2026-12-14 | coding-harness-wblp |
 | [`changes/machine-facts-private-scripts/research.md`](changes/machine-facts-private-scripts/research.md) | draft | none | 2026-12-14 | coding-harness-wblp |
 | [`changes/machine-facts-private-scripts/spec.md`](changes/machine-facts-private-scripts/spec.md) | draft | done | 2026-12-14 | coding-harness-wblp |
+| [`changes/night-status/decisions.md`](changes/night-status/decisions.md) | draft | none | 2026-12-15 | coding-harness-a6ns.16 |
+| [`changes/night-status/plan.md`](changes/night-status/plan.md) | draft | none | 2026-12-15 | coding-harness-a6ns.16 |
 | [`changes/night-status/research.md`](changes/night-status/research.md) | draft | none | 2026-12-15 | coding-harness-a6ns.16 |
+| [`changes/night-status/spec.md`](changes/night-status/spec.md) | draft | none | 2026-12-15 | coding-harness-a6ns.16 |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
