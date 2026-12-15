@@ -121,3 +121,126 @@ Spec review commit: 3777ba6cce2432ad2077aec62db0c283dd08fb76
 | O4-2 | MAJOR | SPEC | base | spec.md criterion 9 and S-1; scripts/stage2.py `review_scope` ("One part stays whole-change: the guard-test instruction below covers every guard test of the change"), `PHASE6_GUARD_INSTRUCTION`, `PHASE6_GUARD_EVIDENCE` | A scoped re-check keeps the whole-change guard-test duty. The call must read every guard test the change adds or changes "from the test's source and the implementation diff" and write one `Guard evidence:` line for each. Criterion 9 gives the call only two inputs for this: the repair commits' diffs and the bare names of the files the whole change touches. The Opus call cannot run git, whereas Codex ran `git diff` itself. Input: a change whose first commits add two guard tests to tests/test_stage2.py, which already mentions `STAGE2_PLANT_FAULT` 49 times, followed by a MINOR-only repair in another file. The reviewer sees `tests/test_stage2.py` in the list but cannot tell which of its guard tests the change added or changed, and it has no implementation diff for them. It either writes evidence for every guard test in the file or misses the two new ones. Nothing checks the evidence lines against the change, so the gap goes unnoticed. The spec does not decide what the scoped prompt carries for this duty: the whole-change hunks of the test files, the whole diff, or a guard duty narrowed to the repair. | Opus | taken — Reading b, decided from the code: plan.md slice 1 gives a scoped re-check the filtered whole-change diff under its own heading for the guard-test duty, which stays whole-change (review_scope); criterion 9 does not exclude it; ledger entry of criterion 9 extended. MAJOR, so no [DETAIL] in spec.md | — |
 | O4-3 | [AMBIGUITY] | SPEC | base | spec.md criterion 11 and S-7; scripts/stage2.py `run_work_model` ("the answer is empty"), the loop-marks call in `review`, `parse_marks`, `fill_marks` | Criterion 11 gives two outcomes: if the marks call fails, every released row keeps `—`; a row the marks answer does not mark gets `no answer`, "as today". It does not say where an empty marks answer belongs. Today `run_codex` hands an empty answer back, and `fill_marks` writes `no answer` into every row. `run_work_model` treats an empty answer as a failed call unless the caller passes the keyword of S-7, and S-7 names that keyword only for the review's rejected-answer record. Reading A: the marks call passes the keyword too, so every row reads `no answer`, as today. Reading B: the marks call keeps the default, the empty answer counts as a failed call, and every row keeps `—`. Input: one released loop row and an empty marks answer. A test of criterion 11 expects `no answer` under A and `—` under B. | Opus | answered — [DETAIL] O4-3 in spec.md: Reading A, an empty marks answer leaves `no answer` in every released row, as today; plan.md slice 1 and ledger | — |
 | O4-4 | [AMBIGUITY] | SPEC | base | spec.md S-11 and Definition of Done "Special runs"; scripts/stage2.py `record_key` (a digest of `root.resolve()`), `remove_loop_record` (keeps `phase6.json` and `mechanism-links.json`), `mechanism_link_refusal`; AGENTS.md:153-155 and docs/WORKFLOW.md:1953 (`<main checkout>/.claude/worktrees/<change>`) | S-11 keeps slice 1's `mechanism-links.json` away from slices 2 to 4 by running each of them in "a fresh worktree". The record directory is keyed only by the change name and a digest of the worktree's resolved path. By the repository's convention a change's worktree sits at `.claude/worktrees/<change>` and is removed after the merge, and the `session` verb accepts no other root. Reading A: a fresh worktree is a new checkout at the conventional path `.claude/worktrees/routes-without-codex`, made after slice 1's checkout there is removed. Its record key is then slice 1's, so slice 1's `mechanism-links.json` and `phase6.json` stand in the slice's record directory. A repeated phase-6 row id such as `P6-1` can then meet slice 1's link in `mechanism_link_refusal`, which is exactly the hazard S-11 names. Reading B: each slice's worktree sits at a path no earlier slice used, so its key is new and no store carries over. The spec does not say which reading holds, and only B gives the isolation S-11 relies on. | Opus | answered — [DETAIL] O4-4 in spec.md: Reading B, slice n runs in .claude/worktrees/routes-without-codex-slice-n, a path no earlier slice used, so its record key is new; plan.md rules | — |
+
+Stage-2 call, 2026-12-15: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1731 files, 8277 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +159 -119
+> - `tests/test_model_endpoints.py` +5 -7
+> - `tests/test_model_registry_admission.py` +2 -2
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> failed: malformed finding output: expected six-cell findings or exactly 'No finding.'
+> ______________________ test_scoped_recheck_repair_inputs _______________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7410/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_scoped_recheck_repair_inputs(world: World) -> None:
+>         """Criterion 13. Planted fault: the range or a file is missing, a rejected, moved or older row is given, or a
+>         diff is written into the prompt."""
+>         older = scope_block([scope_row("F-0", finding="DROP-OLDER Mechanism: older")], "1" * 40)
+>         base = scope_world(
+>             world,
+>             [
+>                 scope_row("F-1", finding="KEEP-FIXED Mechanism: one"),
+>                 scope_row("F-2", status="taken — test_a", finding="KEEP-TAKEN Mechanism: two"),
+>                 scope_row("F-3", status="rejected — not a defect", finding="DROP-REJECTED Mechanism: three"),
+>                 scope_row("F-4", status="rejected — moved to bead demo-a1", finding="DROP-MOVED Mechanism: four"),
+>             ],
+>             before=(older,),
+>         )
+>         head = scope_commit(world, "src/second.py", "SECOND = 1\n")
+> >       prompt, _line = scope_review(world)
+>
+> tests/test_stage2.py:40075: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7410/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> answers = (), seen = 0
+> @py_assert1 = <bound method World.run of World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mi...--|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')>
+>
+>     def scope_review(world: World, *answers: str) -> tuple[str, str]:
+>         """Run `review`; returns the verdict call's prompt and its call line."""
+>         seen = len(world.calls("codex"))
+>         world.script(codex=[codex_ok("T9", answer) for answer in answers or ("No finding.",)])
+>         commit_review_findings(world)
+> >       assert world.run("review") == 0
+> E       AssertionError: assert 1 == 0
+> E        +  where 1 = run('review')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7410/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:39832: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on b0ada8814b97 before the reviewer starts
+> review: scoped re-check of 86d85cd230e4e4a00eb1aa5cbcd9dae82c0cbb97..b0ada8814b97585fea8a328a11afb8e1db820812; files: `plans/changes/demo/findings.md`, `src/app.py`, `src/second.py`
+> INFO  (1):
+>   - leak check clean: 35 files, 6 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] free disk 174.6 GiB at or above the 0.0 GiB floor; starting
+> failed: malformed finding output: expected six-cell findings or exactly 'No finding.'
+> __________________ test_no_loop_row_reaches_the_verdict_call ___________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7410/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_no_loop_row_reaches_the_verdict_call(world: World) -> None:
+>         world.write_record([("L1-1", "taken — test_a", "no")], finding="LOOPMARK-7")
+>         world.script(marker="LOOPMARK-7", codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+>         commit_review_findings(world)
+> >       assert world.run("review") == 0
+> E       AssertionError: assert 1 == 0
+> E        +  where 1 = run('review')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7410/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:11819: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on 980d15a58b22 before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] free disk 174.6 GiB at or above the 0.0 GiB floor; starting
+> failed: malformed finding output: expected six-cell findings or exactly 'No finding.'
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_phase6_keeps_rejected_answer_evidence - Ass...
+> FAILED tests/test_stage2.py::test_scoped_recheck_repair_inputs - AssertionErr...
+> FAILED tests/test_stage2.py::test_no_loop_row_reaches_the_verdict_call - Asse...
+> 3 failed, 13 passed in 11.86s
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_stage2.py::test_current_run_readers_stop_at_the_last_restart` (not yet written)
+> `tests/test_stage2.py::test_draft_runs_sonnet_twice_and_stops` (not yet written)
+> `tests/test_stage2.py::test_history_readers_keep_rows_before_a_restart` (not yet written)
+> `tests/test_stage2.py::test_implement_runs_sonnet_twice_and_stops` (not yet written)
+> `tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget` (not yet written)
+> `tests/test_stage2.py::test_old_codex_phase6_records_still_read` (not yet written)
+> `tests/test_stage2.py::test_phase6_after_a_loop_restart_is_a_first_review` (not yet written)
+> `tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex` (not yet written)
+> `tests/test_stage2.py::test_phase6_failed_marks_call_keeps_verdict_and_release` (not yet written)
+> `tests/test_stage2.py::test_phase6_first_answer_without_mechanism_is_refused_under_its_call_id` (not yet written)
+> `tests/test_stage2.py::test_phase6_language_retry_is_one_fresh_call_with_the_first_answer` (not yet written)
+> `tests/test_stage2.py::test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff` (not yet written)
+> `tests/test_stage2.py::test_phase6_recheck_after_a_restart_reads_only_its_own_blocks` (not yet written)
+> `tests/test_stage2.py::test_phase6_refused_language_retry_writes_nothing` (not yet written)
+> `tests/test_stage2.py::test_phase6_replacement_repairs_a_first_answer_without_mechanism` (not yet written)
+> `tests/test_stage2.py::test_phase6_replacement_without_mechanism_keeps_the_first_verdict` (not yet written)
+> `tests/test_stage2.py::test_phase6_scoped_recheck_prompt_carries_the_repair_patches` (not yet written)
+> `tests/test_stage2.py::test_phase6_verdict_block_names_opus_and_its_call_id` (not yet written)
+> `tests/test_stage2.py::test_phase6_verdict_steps_record_each_failure` (not yet written)
+> `tests/test_stage2.py::test_phase6_whole_review_prompt_carries_the_uncut_diff` (not yet written)
+> `tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops` (not yet written)
+> `tests/test_stage2.py::test_routing_places_name_the_draft_route` (not yet written)
+> `tests/test_stage2.py::test_routing_places_name_the_implement_route` (not yet written)
+> `tests/test_stage2.py::test_routing_places_name_the_phase6_route` (not yet written)
+> `tests/test_stage2.py::test_routing_places_name_the_repair_route` (not yet written)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T220115896697Z-8ff50a4f.md
+> ```
+
+Stage-2 call, 2026-12-15: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1731 files, 8279 commits, 12 rules.
