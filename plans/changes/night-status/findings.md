@@ -379,3 +379,7 @@ Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-
 Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1731 files, 8285 commits, 12 rules.
 
 Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1731 files, 8286 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1731 files, 8286 commits, 12 rules.
