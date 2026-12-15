@@ -30,7 +30,7 @@ context: |
   Repository change: the change is `bounded`. Phase 1 runs through the single Haiku 5.5 explorer, and the interview owes one counted record instead of five.
   Architecture change: none by this answer. The change edits no file under `docs/adr/`; the wording of ADR 0007, ADR 0016 and ADR 0017 is amended by a decision pull request of its own (bead coding-harness-363r.8), because an ADR edit owes five interview records whatever the class (`scripts/check_interview_minimums.py`).
 
-In the context of an ended Codex subscription that leaves `draft` and `review` without a route that can run, facing a research swarm whose answer was largely known, we decided to run the change as `bounded` and to move the ADR wording into a decision pull request of its own, to achieve a working runner quickly, accepting that the three ADRs name Codex until that pull request merges.
+In the context of an ended Codex subscription that leaves `draft` and `review` without a route that can run, facing a research swarm whose answer was largely known, we decided to run the change as `bounded` and to move the ADR wording into a decision pull request of its own, to achieve a working runner quickly, accepting that the three ADRs name Codex until that pull request merges. — 2026-12-15
 
 ## Q-2 · Where each step goes
 
@@ -46,7 +46,7 @@ context: |
   Architecture change: the phase routing of ADR 0007, ADR 0016 and ADR 0017 no longer matches the runner until bead coding-harness-363r.8 amends them.
   Out of scope: the Ember seat of the review loop (bead coding-harness-gvgw) and the spike on a writing Pi route for deepseek-v4.1-flash, which a later switch needs ("Umschalten erst, wenn das Claude-Kontingent in einem Nachtlauf wirklich ausgeht", maintainer, 2026-12-15).
 
-In the context of two ended subscriptions, facing a runner whose routes are written in code, we decided that Sonnet 5.5 drafts and repairs and Opus 5.5 reviews phase 6, to achieve a workflow that runs on the Claude subscription and OpenCode Go alone, accepting that implementer, drafter and phase-6 reviewer now come from one vendor while the review loop (phase 4b) on OpenCode Go stays the foreign view.
+In the context of two ended subscriptions, facing a runner whose routes are written in code, we decided that Sonnet 5.5 drafts and repairs and Opus 5.5 reviews phase 6, to achieve a workflow that runs on the Claude subscription and OpenCode Go alone, accepting that implementer, drafter and phase-6 reviewer now come from one vendor while the review loop (phase 4b) on OpenCode Go stays the foreign view. — 2026-12-15
 
 ## Q-3 · Four slices, four pull requests
 
@@ -62,7 +62,7 @@ context: |
   Architecture change: none.
   Options shown: four pull requests; two (phase 6, then the three Sonnet slices together); one.
 
-In the context of a change too large for one implement attempt, facing four merges instead of one, we decided for one pull request per slice, to achieve a working phase-6 verb after the first merge and pull requests within the 800-line rule, accepting that the maintainer enqueues four times.
+In the context of a change too large for one implement attempt, facing four merges instead of one, we decided for one pull request per slice, to achieve a working phase-6 verb after the first merge and pull requests within the 800-line rule, accepting that the maintainer enqueues four times. — 2026-12-15
 
 ## Q-4 · Phase 6 of the first slice
 
@@ -78,7 +78,7 @@ context: |
   Architecture change: none.
   Options shown: the reviewer agent; the rebuilt verb reviews itself; both.
 
-In the context of a verb that cannot judge its own rebuild, facing one pull request without a runner-made verdict, we decided that the Opus `reviewer` agent reviews slice 1, to achieve a verdict that does not depend on the code under review, accepting hand work for that one pull request.
+In the context of a verb that cannot judge its own rebuild, facing one pull request without a runner-made verdict, we decided that the Opus `reviewer` agent reviews slice 1, to achieve a verdict that does not depend on the code under review, accepting hand work for that one pull request. — 2026-12-15
 
 ## Q-5 · A spent Claude budget parks the lane
 
@@ -94,7 +94,7 @@ context: |
   Architecture change: one vendor carries every writing step until the spike on the writing Pi route lands, which the maintainer starts in parallel in a session of its own (same day).
   Options shown: wait and go on; stop and report; build the Pi route first.
 
-In the context of every writing step on one subscription, facing a budget that can run out during a night run, we decided that the lane waits and goes on, to achieve a night that loses at most one window and keeps its quality, accepting that nothing replaces Claude until the Pi route exists.
+In the context of every writing step on one subscription, facing a budget that can run out during a night run, we decided that the lane waits and goes on, to achieve a night that loses at most one window and keeps its quality, accepting that nothing replaces Claude until the Pi route exists. — 2026-12-15
 
 ## Q-6 · The loop restarts before each further slice
 
@@ -110,4 +110,4 @@ context: |
   Architecture change: a loop restart becomes the boundary of the phase-6 history, for every change: after a restart the next phase 6 is a whole-change first review and books no re-check.
   Options shown: restart per slice with phase 6 counting from the restart; one change folder per slice; only slices 1 and 2 in this change.
 
-In the context of four slices in one change folder, facing a runner that would take a later slice's first review for a re-check of the slice before, we decided to restart the loop before each further slice and to let phase 6 count from the restart, to achieve a full first review and an own re-check per slice without three more change folders, accepting a runner rule that from now on holds for every change.
+In the context of four slices in one change folder, facing a runner that would take a later slice's first review for a re-check of the slice before, we decided to restart the loop before each further slice and to let phase 6 count from the restart, to achieve a full first review and an own re-check per slice without three more change folders, accepting a runner rule that from now on holds for every change. — 2026-12-15
