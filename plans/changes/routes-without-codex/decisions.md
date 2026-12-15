@@ -95,3 +95,19 @@ context: |
   Options shown: wait and go on; stop and report; build the Pi route first.
 
 In the context of every writing step on one subscription, facing a budget that can run out during a night run, we decided that the lane waits and goes on, to achieve a night that loses at most one window and keeps its quality, accepting that nothing replaces Claude until the Pi route exists.
+
+## Q-6 · The loop restarts before each further slice
+
+asked: 2026-12-15
+answer: "Neustart je Teil (Empfohlen)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how phase 6 starts for slices 2 to 4, which all write into the same `findings.md` (spec-review row OP-1, MAJOR).
+  Intention: after Q-3 (four pull requests) each slice shall get a full first review and a re-check of its own.
+  Today (read by the drafter on a15f16529, 2026-12-15, not run): `review` treats any line starting `## Phase 6` as making the run a re-check, so slice 2's first runner review would be a re-check of slice 1 and would spend the one ordinary re-check (`phase6_rechecks: 1`); `review-loop` continues a completed run across a release, so slices 2 to 4 would get no review loop of their own.
+  Repository change: before slices 2, 3 and 4 the orchestrator runs `release-loop --restart`; this answer is the maintainer's request that command requires. Slice 1 also changes one runner rule: `review` and `_preceding_phase6_block` count phase-6 blocks only after the last `Loop restarted:` line. One criterion more in the spec.
+  Architecture change: a loop restart becomes the boundary of the phase-6 history, for every change: after a restart the next phase 6 is a whole-change first review and books no re-check.
+  Options shown: restart per slice with phase 6 counting from the restart; one change folder per slice; only slices 1 and 2 in this change.
+
+In the context of four slices in one change folder, facing a runner that would take a later slice's first review for a re-check of the slice before, we decided to restart the loop before each further slice and to let phase 6 count from the restart, to achieve a full first review and an own re-check per slice without three more change folders, accepting a runner rule that from now on holds for every change.
