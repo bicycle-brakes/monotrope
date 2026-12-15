@@ -7,8 +7,8 @@ address the `model-endpoints.yaml` record admits (`stage2_go`), until a round
 is clean - a
 discovered free-model swarm first, the declared Flash swarm next, then one
 declared paid model per round (ADR 0021); Codex drafts the spec, the design
-and the plan (2, 2b and 3; GLM 5.3 after two failed Codex attempts) and
-reviews the change (6); Opus 5.5 reviews the spec (2a); Sonnet 5.5 implements
+and the plan (2, 2b and 3; GLM 5.3 after two failed Codex attempts);
+Opus 5.5 reviews the spec (2a) and the change (6); Sonnet 5.5 implements
 (phase 4, a fresh writable Codex session after a failed post-run check) and
 Haiku 5.5 explores (phase 1) a `bounded` change or a `spike` without a Z.ai
 credential (bead coding-harness-364q),
@@ -35,7 +35,7 @@ between the rule and the call.
     python3 scripts/stage2.py release-loop <change> --restart --reason <text>   # maintainer only: a fresh run
     # ... --restart --supersedes <key> --reason <text>: archive another worktree's active record
     # (repeat --supersedes for every active key a refusal names) and restart fresh here.
-    python3 scripts/stage2.py review       <change>   # Codex, phase 6; a re-check is a fresh read-only session
+    python3 scripts/stage2.py review       <change>   # Opus 5.5, phase 6; every call is fresh and read-only
     python3 scripts/stage2.py probe        <change>   # one call per free and paid member; each call is recorded in the change's findings
     python3 scripts/stage2.py session      <change>   # interactive Codex/Pi, a Terminal window
 
@@ -117,7 +117,7 @@ with `--restricted` and no `--add-dir`; `claude --help` says `--restricted`
 That is the CLI's documented behaviour, not measured here. Codex's draft, implement and
 repair attempts have command tools in the configured `workspace-write`
 sandbox; a repair may run tests and `make verify` but must not commit or run
-git commands that change the repository. Codex's review, draft, implement and repair
+git commands that change the repository. Codex's draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them
 to the worktree and the repository's git directory. **The paid review
 loop's Pi calls are not among them, and they are not confined:** a round's
@@ -135,7 +135,7 @@ servers, skills, context files, prompt templates or themes; no approval; a
 fresh agent directory and home per call) are configured on every call and
 were measured once by hand on the pinned version; the suite starts no real
 Pi, and the version pin (`require_pi`) is what ties the measurement to the
-call. The Codex review calls run in the CLI's read-only sandbox; a draft's
+call. The phase-6 review calls are Claude Code calls with Read, Grep and Glob only; a draft's
 Codex call runs in `workspace-write`, and the runner puts back what lands
 outside the change folder. The swarm's free researcher contexts are a
 different route: fresh scratch working directory, home and agent directory,
@@ -250,6 +250,8 @@ SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
 # `run_codex` takes the effort from the caller's verb instead.
 CODEX_EFFORTS = {"draft": "high", "repair": "medium", "review": "high", "implement": "medium"}
 CODEX = ("openai-codex", "gpt-6.1-terra", None)
+# The phase-6 reviewer: Opus 5.5 at effort high, read-only through the Claude route (routes-without-codex).
+OPUS_REVIEW = ("claude-code-plan", "claude-opus-5-5", "high")
 # Opus 5.5, the spec review (2a) since ADR 0016: the strongest review on the repository's highest-demand effort.
 OPUS = ("claude-code-plan", "claude-opus-5-5", "xhigh")
 # The change classes (check_interview_minimums.py's vocabulary). Explore routes on
@@ -614,7 +616,6 @@ VERDICT_LINE = re.compile(
 VERDICT_START = re.compile(r"^phase 6 verdict\b[^\n]*$", re.M | re.I)
 # The runner's own line in each new phase-6 block: the full id of the commit that block reviewed.
 REVIEWED_COMMIT_KEY = "Reviewed commit: "
-SESSION_LINE = re.compile(r"^Reviewer session: codex (\S+)", re.M)
 ROUNDS_LINE = re.compile(r"^Rounds run: (\d+)\s*$", re.M)
 CUT_ROUNDS_LINE = re.compile(r"^Cut rounds: (\d+(?:, \d+)*)\s*$", re.M)
 ROUND_HEADING = re.compile(r"^## Round \d+ — \S+,", re.M)
@@ -5966,32 +5967,12 @@ def spec_review_inventory(root: Path) -> int:
     return 0
 
 
-def recorded_2a_session(text: str) -> str | None:
-    """The session id of the last `## Phase 2a` block, when that block is a Codex one with its line.
-
-    Only then does phase 6 resume (spec, criteria 30 and 31): the last block is the
-    change's latest spec review, so a block headed `Opus 5.5`, and a Codex block
-    without its `Reviewer session: codex` line, leave no session to resume.
-    """
-    start = None
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if line.startswith("## Phase 2a"):
-            start = index
-    if start is None:
-        return None
-    block = []
-    for line in lines[start + 1 :]:
-        if line.startswith("## "):
-            break
-        block.append(line)
-    if "Opus 5.5" in lines[start]:
-        return None
-    found = SESSION_LINE.search("\n".join(block))
-    return found.group(1) if found else None
+def phase6_call_id() -> str:
+    """A random id for one verdict or language-retry call; it names the call, never a resumable session."""
+    return secrets.token_hex(6)
 
 
-def rejected_review_block(answer: str, thread: str) -> str:
+def rejected_review_block(answer: str, call_id: str) -> str:
     """The evidence of a phase-6 answer that is neither six-cell findings nor exactly `No finding.`.
 
     The block stands beside the authoritative phase-6 records, never inside them: its heading does
@@ -6003,9 +5984,9 @@ def rejected_review_block(answer: str, thread: str) -> str:
     kept = quote_reviewer(answer) if answer.strip() else "The answer was empty or whitespace only."
     return "\n\n".join(
         [
-            f"## Rejected phase-6 answer — Codex, {today()}",
+            f"## Rejected phase-6 answer — Opus 5.5, {today()}",
             "The review call's answer was neither six-cell findings nor exactly `No finding.`; no verdict "
-            f"was recorded and nothing was released (Codex thread: {thread}). The answer, as it came:",
+            f"was recorded and nothing was released (call id: {call_id}). The answer, as it came:",
             kept,
         ]
     )
@@ -6062,26 +6043,27 @@ def one_line(error: object) -> str:
 
 
 def language_replacement(
-    ctx: Context, answer: str, rows: list[list[str]], thread: str, notices: list[str]
+    ctx: Context, answer: str, rows: list[list[str]], call_id: str, notices: list[str]
 ) -> tuple[str, list[list[str]], str, str | None]:
-    """The one replacement of a verdict detected as German: (answer, rows, thread, the first thread it replaced).
+    """The one replacement of a verdict detected as German: (answer, rows, call id, the replaced call's id).
 
     The first answer is saved as protected local evidence before any replacement call; a save failure asks
-    for none and keeps the first verdict with a notice. The replacement resumes the verdict thread through
-    its own leak check and audit line (`review (language retry)`); a leak-check block (`Refused`) is not
-    caught here, so the review stops with no fallback verdict and no release. A valid replacement is recorded
-    unchanged, its findings never compared with the first answer's; a malformed or failed one leaves the
-    first verdict and thread standing, with a notice. The last item is the first thread only when the
-    returned verdict thread differs from it.
+    for none and keeps the first verdict with a notice. The replacement is one fresh read-only call that
+    carries the first answer and the answer format, through its own leak check and audit line
+    (`review (language retry)`); a leak-check block (`Refused`) is not caught here, so the review stops
+    with no fallback verdict and no release. A valid replacement is recorded unchanged, its findings never
+    compared with the first answer's; a malformed (also one breaking the mechanism contract) or failed one
+    leaves the first verdict and call id standing, with a notice. The last item is the first call id only
+    when the replacement stands.
     """
     try:
-        # The token pairs the verdict thread with the UTC stamp of the one clock boundary (`clock_now`;
+        # The token pairs the verdict call's id with the UTC stamp of the one clock boundary (`clock_now`;
         # a direct clock read here fails the runtime clock guard), so the exclusively created evidence
         # file never collides with an earlier save for this change.
         saved = save_answer_evidence(
             ctx.root,
             ctx.change,
-            f"phase6-language-{thread}-{clock_now().utc.strftime('%Y-%m-%dT%H-%M-%SZ')}",
+            f"phase6-language-{call_id}-{clock_now().utc.strftime('%Y-%m-%dT%H-%M-%SZ')}",
             1,
             answer,
             None,
@@ -6091,37 +6073,39 @@ def language_replacement(
             "Language notice: the first verdict was detected as non-English, but its answer could not be saved as "
             f"protected evidence ({one_line(neutralize_findings_paths(str(error), ctx.root))}), so no replacement was asked for and the first verdict stands."
         )
-        return answer, rows, thread, None
+        return answer, rows, call_id, None
     minutes = call_limit(ctx.root, "review")
-    begin_call(ctx, "review (language retry)", CODEX, LANGUAGE_REMINDER)
+    retry_prompt = "\n\n".join(
+        [LANGUAGE_REMINDER, f"The previous verdict:\n\n{answer}", PHASE6_MECHANISM_ANSWER_FORMAT, READ_REQUEST]
+    )
+    retry_id = phase6_call_id()
+    begin_call(ctx, "review (language retry)", OPUS_REVIEW, retry_prompt)
     try:
-        with covered_call(ctx.root, ctx.findings, "review (language retry)", CODEX[0], "review", minutes):
-            reply, reply_thread = run_codex(ctx, LANGUAGE_REMINDER, resume=thread, verb="review")
+        with covered_call(ctx.root, ctx.findings, "review (language retry)", OPUS_REVIEW[0], "review", minutes):
+            reply = run_work_model(ctx, retry_prompt, OPUS_REVIEW, writable=False, verb="review", allow_empty=True)
     except CallFailed as error:
         notices.append(
-            "Language notice: the first verdict was detected as non-English; the replacement call failed "
+            f"Language notice: the first verdict was detected as non-English; the replacement call {retry_id} failed "
             f"({one_line(neutralize_findings_paths(str(error), ctx.root))}), so the first verdict stands. The first answer is kept as protected local "
             f"evidence at `{saved}`."
         )
-        return answer, rows, thread, None
+        return answer, rows, call_id, None
     replacement = phase6_rows(reply)
-    if replacement is None:
-        notice = (
+    if replacement is None or any(mechanism_problem(row) for row in replacement):
+        notices.append(
             "Language notice: the first verdict was detected as non-English; the replacement was malformed "
-            "(neither six-cell findings nor exactly `No finding.`), so the first verdict stands. The first "
-            f"answer is kept as protected local evidence at `{saved}`."
+            "(neither six-cell findings with a `Mechanism:` suffix nor exactly `No finding.`), so the first verdict "
+            f"stands. The first answer is kept as protected local evidence at `{saved}`. The malformed replacement "
+            f"came from call {retry_id}; the first verdict's call {call_id} is used."
         )
-        if reply_thread != thread:
-            notice += f" The malformed replacement came on thread {reply_thread}; thread {thread} is used."
-        notices.append(notice)
-        return answer, rows, thread, None
+        return answer, rows, call_id, None
     notices.append(
         "Language notice: the first verdict was detected as German and is replaced by this one; the first "
         f"answer is kept as protected local evidence at `{saved}` (not quoted here)."
     )
     if german_verdict(replacement):
         notices.append("Language notice: this replacement was kept although it was detected as non-English.")
-    return reply, replacement, reply_thread, thread if reply_thread != thread else None
+    return reply, replacement, retry_id, call_id
 
 
 def review_audit_only(before: bytes, after: bytes) -> bool:
@@ -6433,6 +6417,7 @@ class ReviewScope:
 
     instruction: str = WHOLE_CHANGE_SCOPE
     note: str | None = None  # None on a first review, which has no scope to explain
+    span: str | None = None  # the repair's commit range of a scoped re-check; None reads the whole change
 
 
 class WholeChange(Exception):
@@ -6563,6 +6548,8 @@ def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
         return ReviewScope(note=f"whole change, the re-check could not be narrowed: {why}")
     span = f"{reviewed}..{head}"
     listed = ", ".join(f"`{one_line(path)}`" for path in files) or "none"
+    # A research evidence sidecar never enters the prompt, by its diff or by its name.
+    shown = ", ".join(f"`{one_line(path)}`" for path in files if not research_records.is_evidence_path(path)) or "none"
     addressed = []
     for cells in rows:
         status = findings_reader.normalized_status(findings_reader.status_cell(cells) or "")
@@ -6571,29 +6558,56 @@ def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
     table = "\n".join(addressed) or "none"
     instruction = "\n\n".join(
         [
-            "Scope of this re-check: the repair only, not the whole change. This replaces the whole diff "
-            "named as input above.",
-            f"Commit range: `{span}`. Read the non-merge commits on its first-parent chain "
-            f"(`git log -p --first-parent --no-merges {span}`) and the tree as it stands.",
-            f"Files the repair changed: {listed}",
+            "Scope of this re-check: the repair only, not the whole change. The repair commits' diffs given under "
+            "`## The diff` replace the whole diff named as input above as the input of the verdict.",
+            f"Commit range: `{span}`. The non-merge commits on its first-parent chain are given under "
+            "`## The diff`, each as its commit id and its diff; read them and the tree as it stands.",
+            f"Files the repair changed: {shown}",
             "The preceding round's rows that this repair addressed. For each, judge whether its class is "
             f"closed: every place that shares its mechanism, not only the place named.\n{table}",
-            "One part stays whole-change: the guard-test instruction below covers every guard test of the change.",
+            "One part stays whole-change: the guard-test instruction below covers every guard test of the change, "
+            "and reads the whole-change diff given for it under `## The diff`.",
         ]
     )
-    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}")
+    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}", span)
+
+
+def phase6_diff(root: Path, scope: ReviewScope) -> str:
+    """The diff a phase-6 call carries in its prompt, uncut and without research evidence sidecars.
+
+    A whole-change review reads the diff against the merge base. A scoped re-check reads each repair
+    commit as its id and diff alone (no author, date or message), then the names of the files the whole
+    change touches and the whole-change diff the guard-test duty reads.
+    """
+    whole = drop_evidence_files(change_diff(root))
+    if scope.span is None:
+        return whole
+    parts = []
+    commits = _git_output(root, "rev-list", "--first-parent", "--no-merges", "--reverse", scope.span).split()
+    options = ("-p", "-r", "--no-commit-id", "--no-color", "--no-ext-diff", "--no-textconv")
+    for commit in commits:
+        diff = drop_evidence_files(_git_output(root, "diff-tree", *options, commit))
+        parts.append(f"Commit {commit}\n\n{diff}")
+    paths: set[str] = set()
+    for section in re.split(r"(?m)^diff --git ", whole)[1:]:
+        paths.update(_diff_header_paths(section.split("\n", 1)[0]))
+    listing = "\n".join(f"- `{one_line(path)}`" for path in sorted(paths))
+    parts.append(f"Files the whole change touches:\n{listing}")
+    parts.append(f"Whole-change diff, for the guard-test duty only:\n\n{whole}")
+    return "\n\n".join(parts)
 
 
 def review(root: Path, change: str, *, night: bool = False, authorization: str | None = None) -> None:
     """Phase 6: a fresh full check first, then the verdict, then release and mark the loop rows.
 
     The full `make verify` of the current head must pass before the reviewer is called
-    (`require_fresh_full_verification`). A re-check after an earlier `## Phase 6` block in
-    `findings.md` starts a fresh read-only Codex session. The first phase-6 review resumes a recorded
-    Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
-    verdict detected as German gets one replacement on its thread (`language_replacement`).
-    What the call reads, the whole change or the repair only, is `review_scope`'s answer; its call
-    line records it for every re-check.
+    (`require_fresh_full_verification`). The first phase-6 review and a re-check after an earlier
+    `## Phase 6` block are each one fresh read-only Opus 5.5 call with Read, Grep and Glob through the
+    Claude route: no phase-6 call resumes a session. The loop marks are one more
+    fresh call that carries the recorded verdict. A valid verdict detected as German gets one fresh
+    replacement call (`language_replacement`). What the call reads, the whole change or the repair
+    only, is `review_scope`'s answer; the prompt carries the diff (`phase6_diff`) and the call line
+    records the scope for every re-check.
 
     A focused run bounds its re-checks: the configured ordinary budget, the
     run's single night exception (`--night`, one evidenced repaired mechanism),
@@ -6602,7 +6616,9 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
     when no verdict follows, and named in the verdict block, so neither a crash
     after the verdict nor a lost store grants one more re-check (criterion 15).
     """
-    ctx = preflight(root, change, CODEX)
+    ctx = preflight(root, change, OPUS_REVIEW)
+    # A missing Claude profile refuses before the full verification and before any call line.
+    caller_claude_profile()
     record = read_record(change, root)
     if record is not None:
         refusal = undecided_refusal(record_rows(record), "decide them first")
@@ -6612,12 +6628,7 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
     refusal = origin_refusal(record, text) or final_repair_refusal(record, text)
     if refusal:
         raise Refused(refusal)
-    recorded = recorded_2a_session(text)
     recheck = any(line.startswith("## Phase 6") for line in text.splitlines())
-    if recheck:
-        # An earlier phase-6 block makes this a fresh read-only session: no 2a thread, no earlier
-        # verdict thread, never the repair's (ADR 0017). The first review keeps ADR 0016's rule.
-        recorded = None
     policy = None
     try:
         policy = stage2_review_policy.load_policy(root)
@@ -6656,11 +6667,14 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
             "no reviewer was called. Run review again."
         )
     scope = review_scope(root, change, text, reviewed)
+    diff = phase6_diff(root, scope)
     prompt = phase_prompt(
         root,
         "06-review.md",
         change,
-        "\n\n".join(["Write only your verdict now.", scope.instruction, PHASE6_GUARD_INSTRUCTION]),
+        "\n\n".join(
+            ["Write only your verdict now.", scope.instruction, PHASE6_GUARD_INSTRUCTION, f"## The diff\n\n{diff}"]
+        ),
         answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
     # The re-check is booked before the call and its verdict: a crash after the
@@ -6682,9 +6696,7 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
         # The first review spends nothing and writes the store, so the release
         # that follows cannot reset it.
         save_phase6_budget(root, change, run, phase6, record, text)
-    thread = _review_verdict(
-        root, ctx, change, prompt, recorded, recheck, reviewed, route_line, text, record, scope.note
-    )
+    verdict = _review_verdict(root, ctx, change, prompt, recheck, reviewed, route_line, text, record, scope.note)
 
     released = release(root, change)
     if not released:
@@ -6693,12 +6705,20 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
         f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]} | Status: {r[7]} | Broke a test: {r[8]}" for r in released
     )
     marks_prompt = "\n\n".join(
-        [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
+        [
+            MARK_FORMAT,
+            "The verdict below stands and is not changed.",
+            f"The verdict:\n\n{verdict}",
+            scope.instruction,
+            f"## The diff\n\n{diff}",
+            f"The loop rows:\n{listing}",
+            READ_REQUEST,
+        ]
     )
     minutes = call_limit(root, "review")
-    begin_call(ctx, "review (loop marks)", CODEX, marks_prompt)
-    with covered_call(ctx.root, ctx.findings, "review (loop marks)", CODEX[0], "review", minutes):
-        answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
+    begin_call(ctx, "review (loop marks)", OPUS_REVIEW, marks_prompt)
+    with covered_call(ctx.root, ctx.findings, "review (loop marks)", OPUS_REVIEW[0], "review", minutes):
+        answer = run_work_model(ctx, marks_prompt, OPUS_REVIEW, writable=False, verb="review", allow_empty=True)
     marks = parse_marks(answer)
     fill_marks(ctx.findings, [r[0] for r in released], marks)
     print(f"review: {len(marks)} of {len(released)} loop rows marked")
@@ -6709,7 +6729,6 @@ def _review_verdict(
     ctx: Context,
     change: str,
     prompt: str,
-    recorded: str | None,
     recheck: bool,
     reviewed: str,
     route_line: str | None,
@@ -6717,16 +6736,17 @@ def _review_verdict(
     record: str | None,
     scope_note: str | None = None,
 ) -> str:
-    """The phase-6 call and its verdict block; returns the verdict's thread. Raises when no verdict was written.
+    """The phase-6 call and its verdict block; returns the recorded answer. Raises when no verdict was written.
 
     `scope_note` is `review_scope`'s note: printed and written into the call line of a re-check.
     """
     if scope_note:
         print(f"review: {scope_note}")
     minutes = call_limit(root, "review")
-    begin_call(ctx, "review", CODEX, prompt, reason=scope_note)
-    with covered_call(ctx.root, ctx.findings, "review", CODEX[0], "review", minutes):
-        answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
+    call_id = phase6_call_id()
+    begin_call(ctx, "review", OPUS_REVIEW, prompt, reason=scope_note)
+    with covered_call(ctx.root, ctx.findings, "review", OPUS_REVIEW[0], "review", minutes):
+        answer = run_work_model(ctx, prompt, OPUS_REVIEW, writable=False, verb="review", allow_empty=True)
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
     # them and never instead of them (spec, criterion 9); `answer_block` below keeps the full
@@ -6735,20 +6755,19 @@ def _review_verdict(
     # for the next attempt.
     rows = phase6_rows(answer)
     if rows is None:
-        append(ctx.findings, rejected_review_block(answer, thread))
+        append(ctx.findings, rejected_review_block(answer, call_id))
         raise CallFailed("malformed finding output: expected six-cell findings or exactly 'No finding.'")
-    # A valid verdict detected as German gets one replacement on its own thread before anything is
+    # A valid verdict detected as German gets one fresh replacement call before anything is
     # recorded or released (bead coding-harness-tscc).
-    first_thread = thread
     notices: list[str] = []
-    replaced_thread: str | None = None
+    replaced_id: str | None = None
     if german_verdict(rows):
-        answer, rows, thread, replaced_thread = language_replacement(ctx, answer, rows, thread, notices)
+        answer, rows, call_id, replaced_id = language_replacement(ctx, answer, rows, call_id, notices)
     # The replacement is held to the same contract as the first answer; a malformed verdict is
     # refused without a retry (spec, criterion 9), its text kept as rejected evidence.
     problem = next((found for row in rows if (found := mechanism_problem(row))), None)
     if problem is not None:
-        append(ctx.findings, rejected_review_block(answer, thread))
+        append(ctx.findings, rejected_review_block(answer, call_id))
         raise CallFailed(f"malformed finding output: {problem}")
     returning = returning_mechanism_notices(rows, text, record)
     notices.extend(returning)
@@ -6765,33 +6784,26 @@ def _review_verdict(
     notice_roots = findings_root_markers(root) if notices else []
     block = "\n\n".join(
         [
-            f"## Phase 6 — Codex, {today()}",
+            f"## Phase 6 — Opus 5.5, {today()}",
             # The reviewer's own verdict stays verbatim (findings-no-abs-paths, criterion 11); the
             # runner's notices carry saved-evidence locators and go out in the neutral forms.
-            answer_block(rows, answer, "Codex"),
+            answer_block(rows, answer, "Opus"),
             *(neutralize_findings_paths(notice, root, notice_roots) for notice in notices),
             # The commit this verdict reviewed, the head the fresh full check measured; the
             # admission command (`scripts/enqueue_pr.py`) reads it back (enqueue-pr, criterion 13).
             f"{REVIEWED_COMMIT_KEY}{reviewed}",
             # The budget route this re-check spent stands in findings.md as well (criterion 15).
             *([route_line] if route_line else []),
-            f"Phase 6 verdict: codex {thread}, {today()}",
+            f"Phase 6 verdict: opus {call_id}, {today()}",
         ]
     )
-    reasons = []
-    if recorded is None:
-        reasons.append(
-            "an earlier ## Phase 6 block makes this a re-check" if recheck else "no phase-2a session was recorded"
-        )
-    elif first_thread != recorded:
-        reasons.append(f"the resume of {recorded} started a new thread")
-    if replaced_thread is not None:
-        reasons.append(f"the language retry of {replaced_thread} started a new thread")
-    if reasons:
-        block += f"\nReviewer session: codex {thread} — a fresh session reviewed: {'; '.join(reasons)}"
+    reasons = ["an earlier ## Phase 6 block makes this a re-check" if recheck else "no phase-6 call resumes a session"]
+    if replaced_id is not None:
+        reasons.append(f"the language retry replaced call {replaced_id}")
+    block += f"\nReviewer session: opus {call_id} — a fresh session reviewed: {'; '.join(reasons)}"
     append(ctx.findings, block)
-    print(f"review: verdict appended to {ctx.findings.relative_to(root)}; session codex {thread}")
-    return thread
+    print(f"review: verdict appended to {ctx.findings.relative_to(root)}; call opus {call_id}")
+    return answer.strip()
 
 
 def parse_marks(answer: str) -> dict[str, str]:
@@ -9465,11 +9477,13 @@ def run_work_model(
     key: str | None = None,
     timeout: float | None = None,
     limit: str | None = None,
+    allow_empty: bool = False,
 ) -> str:
     """One non-interactive Claude Code work call with file tools only.
 
     An explicit `timeout` (the spec review's own limit) is used as given. Otherwise the covered
     required verb selects its effective minutes, and a timeout raises `CallTimedOut` naming both.
+    With `allow_empty` an empty answer is returned instead of failing (phase 6 keeps it as evidence).
     """
     active = None
     if timeout is None:
@@ -9524,7 +9538,7 @@ def run_work_model(
         error.partial_answer = scrub(done.stdout or "", key)
         raise error
     answer = scrub(done.stdout or "", key)
-    if not answer.strip():
+    if not answer.strip() and not allow_empty:
         raise fail("claude", done, "the answer is empty", key)
     return answer
 
@@ -17083,7 +17097,7 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     The attempts are Codex, one fresh Codex repair attempt with the first one's diagnostics, and one
     Sonnet 5.5 stage-1 fallback after two failed post-run checks; a failed call or a leak-check BLOCK
     stops without a fallback (ADR 0017). The orchestrator decides taken or rejected and re-checks with
-    the loop's next round and `review`, a fresh read-only Codex session; the verb writes no
+    the loop's next round and `review`, a fresh read-only Opus 5.5 call; the verb writes no
     `Broke a test` and starts no review. Every selected row's `Origin` is checked before any call
     or write, an older block's selected row included (bead coding-harness-3h96). A taken Status that
     already names a fix in the old hand-written form (`; fixed by`, `; fixed:`, `; repaired by`)

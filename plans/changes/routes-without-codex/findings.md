@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-15
 created: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -244,3 +244,103 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route sonnet · endpoint cla
 > ```
 
 Stage-2 call, 2026-12-15: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1731 files, 8279 commits, 12 rules.
+
+Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8280 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +48 -43
+> - `docs/how-it-works.md` +1 -1
+> - `plans/changes/routes-without-codex/plan.md` +7 -7
+> - `scripts/stage2.py` +127 -113
+> - `tests/test_model_endpoints.py` +3 -6
+> - `tests/test_model_registry_admission.py` +2 -2
+> - `tests/test_stage2.py` +471 -362
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7432/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x106a5a1e0>
+> capsys = <_pytest.capture.CaptureFixture object at 0x106a12c30>
+> case = 'language-retry'
+>
+>     @pytest.mark.parametrize(
+>         "case", ["implement", "implement-off", "repair", "draft", "explore", "review", "language-retry", "loop-marks"]
+>     )
+>     def test_work_call_timeout_restores_and_retries(
+>         world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
+>     ) -> None:
+>         """Criterion 9. Planted fault: edits stay, draft skips a route, implement continues, or a retry loses the verdict."""
+>         head = git(world.root, "rev-parse", "HEAD")
+>         if case in ("implement", "implement-off", "repair"):
+>             verb = "repair" if case == "repair" else "implement"
+>             covered_world(world, verb)
+>             head = git(world.root, "rev-parse", "HEAD")
+>             spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_stray_edits(world))
+>             options = ("--stage2-off", "maintainer decided") if case == "implement-off" else ()
+>             assert world.run(verb, "demo", *options) == 1
+>             error = capsys.readouterr().err
+>             # Restart advice only where today's failed-call path gives it: a normal route.
+>             assert (stage2.RESTART_IMPLEMENT_ADVICE in error) == (case == "implement")
+>             assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+>             assert not (world.root / "src" / "stray.py").exists()
+>             assert git(world.root, "rev-parse", "HEAD") == head
+>             assert len(spy.of(COVERED_PROGRAM[verb])) == 1, "another route started"
+>         elif case == "draft":
+>             covered_world(world, "draft")
+>             head = git(world.root, "rev-parse", "HEAD")
+>             spy = LaunchSpy(monkeypatch, stop=lambda n: n == 1, before=plant_stray_edits(world))
+>             assert world.run("draft") == 0
+>             assert len(spy.of("codex")) == 2, "the next route was skipped"
+>             assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+>             assert not (world.root / "src" / "stray.py").exists()
+>             assert git(world.root, "rev-list", "--count", f"{head}..HEAD") == "1"
+>         elif case == "explore":
+>             covered_world(world, "explore")
+>             LaunchSpy(monkeypatch, stop=lambda _n: True)
+>             assert world.run("explore") == 1
+>             assert "## Runner exploration" not in world.research.read_text(encoding="utf-8")
+>         elif case == "review":
+>             covered_world(world, "review")
+>             LaunchSpy(monkeypatch, stop=lambda _n: True)
+>             assert world.run("review") == 1
+>             text = world.text()
+>             assert "## Phase 6" not in text and "Phase 6 verdict:" not in text
+>         elif case == "language-retry":
+>             spy = LaunchSpy(monkeypatch, stop=lambda n: n == 2)
+>             steps = [opus(GERMAN_ANSWER), opus("L1-1: agree")]
+>             assert run_language_review(world, steps, record=True) == 0
+>             text = world.text()
+>             block = verdict_block(text)
+>             assert GERMAN_FINDING[0][:30] in block, "the first verdict was lost"
+>             notice = next(line for line in block.splitlines() if line.startswith("Language notice:"))
+> >           assert "replacement call failed" in notice and "the review call limit of 30 minutes" in notice
+> E           AssertionError: assert ('replacement call failed' in 'Language notice: the first verdict was detected as non-English; the replacement call 3b1d8f3211e5 failed (claude was ...ted local evidence at `<git-dir>/stage2/attempts/demo/attempt-1-phase6-language-fbcb7f4e1799-2026-12-15T22-34-03Z.md`.')
+>
+> tests/test_stage2.py:43570: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on 7caf651c0a0a before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> review: verdict appended to plans/changes/demo/findings.md; call opus fbcb7f4e1799
+> release-loop: 1 loop rows appended to plans/changes/demo/findings.md
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> review: 1 of 1 loop rows marked
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] free disk 174.5 GiB at or above the 0.0 GiB floor; starting
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_codex_repair_doctrine_and_endpoint_remarks_agree
+> FAILED tests/test_stage2.py::test_work_call_timeout_restores_and_retries[language-retry]
+> 2 failed, 202 passed in 40.30s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T222000741348Z-7c56e9b8.md
+> ```

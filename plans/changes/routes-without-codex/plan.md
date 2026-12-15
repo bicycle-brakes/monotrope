@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -152,7 +152,7 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call starts `codex`
+- 1: tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call starts `codex`
 - 1: not a test — deferred to slice 2; it restores: "not yet written tests/test_stage2.py::test_draft_runs_sonnet_twice_and_stops — a draft attempt starts `codex` or a GLM model"
 - 1: not a test — deferred to slice 3; it restores: "not yet written tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops — a repair attempt starts `codex`"
 - 1: not a test — deferred to slice 4; it restores: "not yet written tests/test_stage2.py::test_implement_runs_sonnet_twice_and_stops — the implement retry starts `codex`"
@@ -163,9 +163,9 @@ python3 scripts/jobs.py start -- make verify
 - 5: tests/test_stage2.py::test_implement_stop_has_distinct_exit_code — a stop ends with another exit code
 - 6: tests/test_stage2.py::test_stage2_off_implements_with_one_sonnet_attempt_and_records_reason — a second attempt, or another model or effort, under `--stage2-off`
 - 6: tests/test_stage2.py::test_stage2_off_repairs_with_one_sonnet_attempt_and_records_the_reason — a second attempt, or another model or effort, under `--stage2-off`
-- 7: not yet written tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — another model, effort or limit, a writing or command tool, or Read, Grep or Glob missing
-- 8: not yet written tests/test_stage2.py::test_phase6_whole_review_prompt_carries_the_uncut_diff — a hunk missing or cut
-- 9: not yet written tests/test_stage2.py::test_phase6_scoped_recheck_prompt_carries_the_repair_patches — a repair diff or a change file missing, a sidecar kept, the range, the changed-file list or an addressed row missing, a commit's author, e-mail, date line or message in the prompt, an instruction to run a command left, or the whole-change diff for the guard-test duty missing
+- 7: tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — another model, effort or limit, a writing or command tool, or Read, Grep or Glob missing
+- 8: tests/test_stage2.py::test_phase6_whole_review_prompt_carries_the_uncut_diff — a hunk missing or cut
+- 9: tests/test_stage2.py::test_phase6_scoped_recheck_prompt_carries_the_repair_patches — a repair diff or a change file missing, a sidecar kept, the range, the changed-file list or an addressed row missing, a commit's author, e-mail, date line or message in the prompt, an instruction to run a command left, or the whole-change diff for the guard-test duty missing
 - 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_language_retry_is_one_fresh_call_with_the_first_answer — no first answer in the retry prompt, or a retry after a failed save"
 - 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_replacement_without_mechanism_keeps_the_first_verdict — a replacement without a valid `Mechanism:` suffix removes a first verdict that keeps the contract, or the notice is missing"
 - 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_replacement_repairs_a_first_answer_without_mechanism — a replacement that passes step 4 after a German first answer without valid suffixes is not recorded, or the review refuses"
@@ -174,16 +174,16 @@ python3 scripts/jobs.py start -- make verify
 - 11: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff — the verdict block changes, a second marks call, or a prompt without the scope instruction, the mark format or a released row, or with the runner's lines"
 - 11: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_failed_marks_call_keeps_verdict_and_release — after a refused or failed marks call the verdict or release is undone, or a row is marked otherwise than `—`; an unmarked row, or every row after an empty marks answer, gets no `no answer`"
 - 11: tests/test_stage2.py::test_no_loop_row_reaches_the_verdict_call — a loop row stands in the worktree during the verdict call
-- 12: not yet written tests/test_stage2.py::test_phase6_verdict_block_names_opus_and_its_call_id — another heading, Reviewer cell or no-finding sentence, a session line missing or before the verdict line, a reason other than the one for the case, or another call's id
+- 12: tests/test_stage2.py::test_phase6_verdict_block_names_opus_and_its_call_id — another heading, Reviewer cell or no-finding sentence, a session line missing or before the verdict line, a reason other than the one for the case, or another call's id
 - 13: tests/test_stage2.py::test_phase6_keeps_rejected_answer_evidence — an empty answer leaves no rejected-answer block
 - 13: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_first_answer_without_mechanism_is_refused_under_its_call_id — a first answer without a valid suffix is recorded as a verdict after a failed or malformed replacement, or its rejected block names another call"
 - 14: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_old_codex_phase6_records_still_read — an old block followed by a new one loses its verdict or attribution"
-- 15: not yet written tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call gets Edit or Write
+- 15: tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call gets Edit or Write
 - 15: not a test — deferred to slice 3; it restores: "not yet written tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops — a repair call resumes a session"
 - 16: tests/test_model_registry_admission.py::test_registry_values_match_active_runner_with_declared_exceptions — a registry step and the runner differ
 - 16: tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route
 - 16: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route
-- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_phase6_route — a pinned sentence names Codex for phase 6
+- 17: tests/test_stage2.py::test_routing_places_name_the_phase6_route — a pinned sentence names Codex for phase 6
 - 17: not a test — deferred to slice 2; it restores: "not yet written tests/test_stage2.py::test_routing_places_name_the_draft_route — a pinned sentence names Codex or GLM for the draft"
 - 17: not a test — deferred to slice 3; it restores: "not yet written tests/test_stage2.py::test_routing_places_name_the_repair_route — a pinned sentence names Codex for the repair"
 - 17: not a test — deferred to slice 4; it restores: "not yet written tests/test_stage2.py::test_routing_places_name_the_implement_route — a pinned sentence names Codex for the implement retry"
@@ -197,4 +197,11 @@ python3 scripts/jobs.py start -- make verify
 - 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_current_run_readers_stop_at_the_last_restart — `origin_refusal`, `unresolved_phase6_ids` or the guard of `record_phase6_exception` takes a block before the last restart line"
 - 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_history_readers_keep_rows_before_a_restart — repair selection drops a taken row before the restart line, or the returning-mechanism notice loses a mechanism seen before it"
 
+## Runner route — 2026-12-15
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
+
+2026-12-15 22:20:37–22:34:05 UTC, 808 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-15 22:36:36–23:00:40 UTC, 1444 s — implement · attempt 2 · route orchestrator · model claude-opus-5-5 · accepted · measured by the runner

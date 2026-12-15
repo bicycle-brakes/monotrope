@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-14
+updated: 2026-12-16
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -179,7 +179,7 @@ a small change.
 and another does not *is* the information; netting it into one verdict throws it
 away.
 
-**The evidence rule.** A finding of Codex or of a rung of the review loop is
+**The evidence rule.** A finding of the phase-6 reviewer or of a rung of the review loop is
 taken only when a test
 demonstrates it or the spec supports it; otherwise it is rejected with its
 reason and stays in `findings.md` as a disagreement. This holds in every repair
@@ -746,7 +746,7 @@ tracker or network call.
 | 3 Plan | **Opus 5.5** | effort `xhigh`; an error here is the most expensive in the whole run; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check, unless the attempt stopped with a complete stop report (exit 4, §4) |
 | 5 Verify | — | deterministic |
-| 6 Review | **Opus 5.5** | finds what Sonnet misses, and reads the code a change calls instead of trusting its docstring; a `bounded`, `feature` or `architectural` change goes to Codex (§4) |
+| 6 Review | **Opus 5.5** | finds what Sonnet misses, and reads the code a change calls instead of trusting its docstring; for a `bounded`, `feature` or `architectural` change the runner starts it (§4) |
 | 7 Commit | **Haiku 5.5** | cheap and sufficient |
 
 **No Fable** (maintainer, 2026-10-06): no phase runs on Fable 5.1; Opus 5.5
@@ -769,13 +769,13 @@ phase run as its own session:
 from its definition's frontmatter (`effort: xhigh`), not from the call that
 starts it, and a new definition is read only when a session starts.
 
-**Spec review on Opus 5.5 for every change since ADR 0016; review on Opus 5.5,
-except the `bounded`, `feature` and `architectural` changes that §4 routes to
-Codex** (maintainer, 2026-09-30 and 2026-10-06, for the whole repository; ADR
-0016 moved the spec review off Codex on 2026-10-12). From 2026-09-29 both ran on Fable 5.1,
-and before that on Opus 5. An interim routing put both on Opus 5.5 from
-2026-09-30 until stage 2 was live; the merge of ADR 0007 ends it for the
-changes §4 routes to Codex. The cost is known: where the runner drafts (§4),
+**Spec review and review on Opus 5.5 for every change** (maintainer,
+2026-09-30 and 2026-10-06, for the whole repository; ADR 0016 moved the spec
+review off Codex on 2026-10-12, and phase 6 left Codex on 2026-12-15). From
+2026-09-29 both ran on Fable 5.1, and before that on Opus 5. An interim routing
+put both on Opus 5.5 from 2026-09-30 until stage 2 was live; the merge of ADR
+0007 ended it for `bounded`, `feature` and `architectural` changes, whose phase 6
+Codex gave until 2026-12-15. Where the runner drafts (§4),
 the spec's author is Codex or GLM 5.3 and the review reads another vendor's
 error profile; where a person writes the spec by hand — a spike, or Stage 2
 off — the author is Opus 5.5 itself, so what stays independent is the fresh
@@ -793,11 +793,10 @@ changed that way is reviewed again until a current review settles the rows or
 three rounds have run (a further one only by a maintainer record; §4, "The spec review before the plan card"); the revised
 spec is the one yardstick for plan, code and review (`prompts/02-spec.md`,
 "After the spec review"). **One reviewer for both:** since ADR 0016 this holds
-for a `spike` only — a routed change's phase 6 is a fresh Codex session that
-first checks that each 2a row arrived in the revised `spec.md`. A change
-reviewed before ADR 0016 keeps its recorded Codex 2a session (`Reviewer
-session: codex <id>` in `findings.md`), and the runner resumes it while that
-block is the change's last one (§4). It measures the code against the revised
+for a `spike` only — a routed change's phase 6 is a fresh Opus 5.5 call that
+first checks that each 2a row arrived in the revised `spec.md`. A recorded
+Codex 2a session (`Reviewer session: codex <id>` in `findings.md`) is no longer
+resumed since 2026-12-15 (§4). It measures the code against the revised
 spec and first checks that its 2a rows arrived there. It still never saw the
 author's reasoning, and passing the spec in 2a is no argument in phase 6.
 
@@ -1050,8 +1049,9 @@ for another repository is `templates/agents-mergeable-prs.md`.
 Since ADR 0007 (2026-09-30) a reviewer from another vendor reads a change
 before it merges — for **framework content only**: this repository's own tree,
 the class `framework` of `model-endpoints.yaml`. Codex (OpenAI; `gpt-6.1-terra` since 2026-11-15, `gpt-6.1-sol` before)
-drafts the spec, the design and the plan (2, 2b and 3, the `draft` verb) and
-reviews the code (6). **Since ADR 0016 (2026-10-12)** the spec review (2a) runs
+drafts the spec, the design and the plan (2, 2b and 3, the `draft` verb). Until
+2026-12-15 Codex also reviewed the code (6); since then phase 6 runs on
+Opus 5.5 through the `review` verb. **Since ADR 0016 (2026-10-12)** the spec review (2a) runs
 on Opus 5.5 through the `spec-review` verb — a fresh context, and a model other
 than the Codex or GLM 5.3 that drafted the artefacts it reads: no model reviews
 its own draft.
@@ -1118,8 +1118,8 @@ models on the declared endpoints run is the declaration's job, in
 | Change | Spec review (2a) | Review loop (4b) | Review (6) |
 |---|---|---|---|
 | a one-sentence change, a `spike` | no stage 2 | no stage 2 | no stage 2 |
-| `bounded` | Opus 5.5, required before the plan card | the ladder | Codex, a fresh session |
-| `feature`, `architectural` | Opus 5.5, required before the plan card | the ladder | Codex, a fresh session |
+| `bounded` | Opus 5.5, required before the plan card | the ladder | Opus 5.5, a fresh call |
+| `feature`, `architectural` | Opus 5.5, required before the plan card | the ladder | Opus 5.5, a fresh call |
 
 This table routes the reviews. A `spike` or a one-sentence change gets no stage-2
 review and is reviewed by Opus 5.5 where §3 asks for a review. The draft and
@@ -1164,7 +1164,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max` (Pi clamps it to `high` for a model that takes no `max`); fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff (in both, without the research evidence sidecars); bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap: every model the `free_stage` rule selects, then up to three cheapest reachable admitted paid members of the `flash` subgroup (the `flash_swarm` list is legacy configuration no code reads), then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last). |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
-| 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
+| 6 Review | **Opus 5.5** | effort `high`, through Claude Code and `review`, read-only tools; every call fresh, the diff carried in the prompt |
 
 The effort text in ADR 0016 and ADR 0017 awaits its separately agreed
 amendments; the table above carries the live setting.
@@ -1556,11 +1556,12 @@ into a shell. Thirteen verbs exist:
   mark stays the repair's, so a row marked `taken` is decided but keeps its
   round not clean until the mark is written; ADR 0023's explicit guard
   exception is untouched.
-- `review` — Codex, phase 6. A re-check after an earlier `## Phase 6` block
-  in `findings.md` starts a fresh read-only Codex session. The first phase-6
-  review resumes a recorded Codex phase-2a session with `codex exec resume`;
-  otherwise it starts fresh. It then releases the loop rows and has Codex
-  mark each one. Whether a re-check reads the whole change or the repair only
+- `review` — Opus 5.5, phase 6, a headless call with read-only tools whose
+  prompt carries the diff. A re-check after an earlier `## Phase 6` block
+  in `findings.md` is a fresh read-only Opus 5.5 call. The first phase-6
+  review is fresh too: no phase-6 call resumes a session. It then releases the
+  loop rows and has one more fresh call mark each one. Until 2026-12-15 Codex
+  gave this review. Whether a re-check reads the whole change or the repair only
   is stated under "What a phase-6 re-check reads".
 - `probe` — one call per discovered free model and per eligible rung of the
   ladder through Pi, the pinned version checked once first, the declaration
@@ -1624,9 +1625,9 @@ What every call then carries: one audit line (in `research.md` for Explore,
 otherwise `findings.md`), an empty standard input and an environment built
 from an allow-list, not the caller's; the one deliberate pass-through is the
 caller's selected Claude profile (`CLAUDE_CONFIG_DIR`) for subscription Claude
-calls, described below. The runner starts Codex with the
-read-only sandbox for a review call, its session kept and its hooks and
-memories switched off. A draft's Codex call runs in the `workspace-write`
+calls, described below. The runner starts Codex with its hooks and
+memories switched off. A phase-6 call is a read-only Claude Code call that keeps
+no session. A draft's Codex call runs in the `workspace-write`
 sandbox; the runner puts back its writes outside the change folder before it
 verifies ("The draft" below). A repair's first two attempts run as Codex calls
 in the `workspace-write` sandbox. What a repair's Codex call writes is checked
@@ -1652,7 +1653,7 @@ admitted full `make verify` on fallback); a failed post-check gets one fresh
 Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model
 process stops instead of silently changing route, and a review-loop call (through Pi) that has
 not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped.
-Covered Codex and work-model calls have separate per-call limits configured in
+Covered Codex and work-model calls, phase 6's Opus 5.5 calls included, have separate per-call limits configured in
 `call_limits` in `model-endpoints.yaml`: explore, draft and review default to 30 minutes;
 implement and repair default to 60 minutes. Spec review keeps its separate limit.
 When a covered call times out, the phase artefact records `Stage-2 timeout, <date>:`
@@ -1722,13 +1723,13 @@ path or a script file passes it, as it does for the merge rules in §2.
 
 **Reads: confined for the Claude Code calls, asked for Codex and for the
 loop.** Every Claude Code call (explore, the draft's GLM attempt, implement,
-`spec-review` and the Sonnet 5.5 attempts) starts in the worktree
+`spec-review`, `review` and the Sonnet 5.5 attempts) starts in the worktree
 with `--restricted` and no `--add-dir`.
 `claude --help` says `--restricted` "confines the file tools to the working
 directories", so the credential file `~/.config/cc-routing/secrets.env`, which
 lies outside the worktree, is outside what those calls' file tools reach.
 **That is the program's documented behaviour, not measured here:** no test has
-run it against a path outside the worktree. Codex's review, draft, implement and repair
+run it against a path outside the worktree. Codex's draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them.
 ADR 0017 retains ADR 0016's residual risks for ignored files, external paths
 and the git directory. **The review loop's Pi calls are not Claude Code calls,
@@ -2281,8 +2282,8 @@ only accepted findings begin `fix-r` trip the **repair brake**: the next
 round is refused and the maintainer decides what continues.
 
 The phase-6 reviewer writes its verdict first: the table, and under it the line
-`Phase 6 verdict: <reviewer> <session>, <date>` (the runner writes it for the
-resumed reviewer; an Opus reviewer writes its own). Only then does
+`Phase 6 verdict: <reviewer> <session>, <date>` (the runner writes it for its
+own call; an Opus reviewer by hand writes its own). Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
 `disagree — <reason>`. The mark judges the row's recorded disposition, its
@@ -2309,15 +2310,16 @@ between word characters, an underscore or a `:line` suffix. It is an
 approximation, not a language classifier, and it can miss short or mixed German
 prose. When a valid first verdict is detected as German, the runner saves that
 answer as protected local evidence below the worktree's git directory (it is not
-quoted in `findings.md` and goes with the worktree), then asks once, on the
-verdict's thread, for the same findings again in English in the same table form.
+quoted in `findings.md` and goes with the worktree), then asks once, in a fresh
+call that carries the first answer, for the same findings again in English in
+the same table form.
 The retry passes its own leak check and is audited as `review (language retry)`.
 A valid replacement is recorded unchanged, without comparing its findings to the
 first answer's, and the verdict block names the evidence file; a replacement
 still detected as German is kept with a notice. When the replacement is
 malformed or its call fails, or the evidence cannot be saved, the first verdict
-stands with a notice naming the failure and the loop marks resume the thread of
-the recorded verdict. A leak-check BLOCK on the retry is the exception: the
+stands with a notice naming the failure. The loop marks are one more fresh call
+that carries the recorded verdict. A leak-check BLOCK on the retry is the exception: the
 review stops with no fallback verdict and no release. This retry is not the
 review loop's malformed-output retry above, and a malformed first verdict still
 gets the rejected-evidence record and no retry.
@@ -2547,10 +2549,11 @@ returned, and an evidence or protection failure stops the run before any
 checkpoint. A fixed row counts as a taken one for the next
 round and for the run count; **`Broke a test` stays the orchestrator's mark**,
 written from the run's evidence before the next round or the release. The
-rungs keep their read-only tools. **The exception (ADR 0017):** Codex, which
-reviews phase 6, also repairs; its own session never does both — a phase-6
-re-check (a `review` run after an earlier `## Phase 6` block) starts a fresh
-read-only Codex session, resuming neither the repair nor an earlier thread.
+rungs keep their read-only tools. **The exception (ADR 0017):** a reviewer's own
+session never repairs; a phase-6 re-check (a `review` run after an earlier
+`## Phase 6` block) is a fresh read-only Opus 5.5 call, resuming neither the
+repair nor an earlier call. Until 2026-12-15 Codex both reviewed phase 6 and
+repaired, in separate sessions.
 The sandbox is the CLI's configured `workspace-write`; the tests show the
 configured call, not the CLI's confinement.
 
@@ -2641,9 +2644,11 @@ not, and the session rules stay as they are.
 preceding block's `Reviewed commit:`. A merge that `scripts/enqueue_pr.py`
 accepts as a clean merge of main is left out, measured against
 `refs/remotes/origin/main` as it stands, without a fetch. The reviewer gets the
-commit range, the list of changed files and the preceding block's `fixed` or
-`taken` rows, and judges whether each row's class is closed; no diff is written
-into the prompt. The guard-test instruction stays whole-change.
+commit range, each of its commits as its id and its diff, the list of changed
+files, the files the whole change touches and the preceding block's `fixed` or
+`taken` rows, and judges whether each row's class is closed. The guard-test
+instruction stays whole-change and reads the whole change's diff, which the
+prompt carries as well. The first review's prompt carries the whole diff.
 
 **The whole change is read** when the preceding block has no row, a row that is
 not exactly `MINOR`, or an ambiguity row (also by its Finding cell); when a row
