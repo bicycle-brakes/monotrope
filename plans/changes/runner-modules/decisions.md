@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-14
+updated: 2026-12-15
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -1337,3 +1337,18 @@ context: |
   Architecture change: none.
 
 In the context of re-checks that keep bringing small rows overnight, facing a lane that would stand still until the morning, we decided to allow up to three further rounds of repair plus one re-check (maintainer, relayed by the watch session), so that small rows close without a question, accepting that the sessions judge what is small. The watch session reads the rows against the code before each round, and without its answer no round starts. A row that touches a decision of the maintainer, the module map, a criterion or ADR 0031, or that either session does not call small, stops the whole round. It does not cover enqueueing pull request 555. — 2026-12-14
+
+## Q-68 · Further spec-review round 12
+
+asked: 2026-12-15
+answer: 'authorized — "A" (2026-12-15 06:30 UTC) to a closed list of runner forms plus a lock at the source, and "1A" (13:41 UTC) to the wording of criterion 4 shown verbatim'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the re-check under Q-67 round 1 found F-1 (MAJOR): the facade can bind `sys.modules[__name__]` to a name such as `self_module` and pass that, and the architecture test sees neither the argument nor the parameter as the runner. Each re-check had found another route.
+  Intention: settle in criterion 4 which forms of passing the runner the architecture test must recognize, as criteria 14 and 15 settle theirs, so that a further route becomes a bead and not a finding.
+  Today: at 06:27 UTC the watch session asked "Wo endet die Pflicht des Architekturtests?" with A "Geschlossene Liste plus eine Sperre an der Quelle (empfohlen von der Nacht-Session und von der Wach-Session)", B "Nur diesen Fall beheben und weiter nachprüfen", C "Als bekannte Grenze annehmen, ohne Code"; his answer "A" was read at 06:30 UTC. At about 13:35 UTC the watch session showed him the night session's English sentence for criterion 4 verbatim, with A "ja, so einsetzen" and B "nein, ich will etwas ändern"; his answer "1A" was read at 13:41 UTC. Both relayed by the watch session; the night session did not hear them itself. Reading of the first "A" as the sequence wording change, one spec round, one repair, one re-check: the watch session's.
+  Repository change: criterion 4 of `spec.md` (one sentence added to its "Refuted by").
+  Architecture change: none.
+
+In the context of re-checks that kept finding new routes for the runner object, facing a duty of the architecture test without an end, we decided to recognize the runner in a closed list of forms and to forbid binding `sys.modules[__name__]` to a name (maintainer, relayed by the watch session), so that a further route becomes a bead and not a finding, accepting that a route outside the list is not caught by this change. It grants spec-review round 12, one repair and one re-check, in that order; it does not cover enqueueing pull request 555. — 2026-12-15
