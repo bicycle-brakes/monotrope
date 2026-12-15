@@ -1044,9 +1044,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/job-record-in-tests/spec.md`](changes/job-record-in-tests/spec.md) | draft | done | 2026-12-13 | coding-harness-1cza |
 | [`changes/kit-probe-truncated-report/decisions.md`](changes/kit-probe-truncated-report/decisions.md) | draft | none | 2026-12-14 | coding-harness-lny3 |
 | [`changes/kit-probe-truncated-report/findings.md`](changes/kit-probe-truncated-report/findings.md) | draft | none | 2026-12-14 | coding-harness-lny3 |
-| [`changes/kit-probe-truncated-report/plan.md`](changes/kit-probe-truncated-report/plan.md) | draft | done | 2026-12-14 | coding-harness-lny3 |
+| [`changes/kit-probe-truncated-report/plan.md`](changes/kit-probe-truncated-report/plan.md) | draft | partial | 2026-12-14 | coding-harness-lny3 |
 | [`changes/kit-probe-truncated-report/research.md`](changes/kit-probe-truncated-report/research.md) | draft | none | 2026-12-14 | coding-harness-lny3 |
-| [`changes/kit-probe-truncated-report/spec.md`](changes/kit-probe-truncated-report/spec.md) | draft | done | 2026-12-14 | coding-harness-lny3 |
+| [`changes/kit-probe-truncated-report/spec.md`](changes/kit-probe-truncated-report/spec.md) | draft | partial | 2026-12-14 | coding-harness-lny3 |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/machine-facts-private-scripts/decisions.md`](changes/machine-facts-private-scripts/decisions.md) | draft | none | 2026-12-14 | coding-harness-wblp |
 | [`changes/machine-facts-private-scripts/findings.md`](changes/machine-facts-private-scripts/findings.md) | draft | none | 2026-12-14 | coding-harness-wblp |

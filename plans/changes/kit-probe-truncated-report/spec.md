@@ -1,10 +1,10 @@
 ---
 title: "Spec — kit-probe-truncated-report"
 status: draft
-implementation_status: done
+implementation_status: partial
 date: 2026-12-14
 last_reviewed: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 supersedes: null
 superseded_by: null
 bead: coding-harness-lny3
