@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-11-08
 last_reviewed: 2026-11-08
-updated: 2026-11-13
+updated: 2026-12-13
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-11-08"}
@@ -129,3 +129,48 @@ for the verify admission or the whole suite, and a draft no longer waits for
 the admission at all; a targeted miss surfaces at the full check before
 phase 6; counting it automatically is deferred to the later change named in
 point 6. The amendment adds no new ADR and supersedes none.
+
+## Runner-module amendment — a change to an already-moved runner module takes the targeted check, 2026-12-12 (proposed)
+
+**Proposed, not in force.** It takes effect only when the maintainer merges the
+decision pull request that carries it, together with the selection rule in code,
+its test and the matching sentence in `docs/WORKFLOW.md`, none of which is
+written yet. No point of the text is open (`plans/changes/runner-modules/decisions.md#Q-55`).
+
+The maintainer decided in the interview of 2026-12-11 that the rule "no full
+run when only a new module with its own test file changed" comes before
+stage 1 of the runner split, as its own decision pull request
+(`plans/changes/runner-modules/decisions.md#Q-39`, answer "Früher, als eigener
+Entscheidungs-PR"; ADR 0031). Today every edit to `scripts/stage2.py` falls
+back to the full `make verify` (implement amendment, point 1), and a module
+cut out of that file would inherit the fallback through the facade's import
+of it. This amendment extends point 1 of the implement amendment.
+
+1. A change that touches a runner module of the module map (ADR 0031) and
+   that module's own test file `tests/test_<module stem>.py` takes the
+   targeted check. The reverse import walk from such a module stops at
+   `scripts/stage2.py`: the facade's linked tests are not collected and its
+   importers are not walked.
+2. That targeted check runs the module's own test file and every test, in any
+   test file that imports `stage2`, that names a definition of the module or
+   of a module of the map that imports it on the way to the facade. A test
+   names it itself or through a helper or fixture it uses, followed all the
+   way down, the methods of the object a fixture returns included; a string
+   equal to the name counts, a mention inside a longer text does not.
+3. The full `make verify` runs instead when that selection holds more than
+   half of the test functions of `tests/test_stage2.py`, and for a change to
+   `scripts/stage2.py`, to `tests/test_stage2.py`, to the module map, to the
+   shared exception module or to an effect module. A module is an effect
+   module when it itself performs a file, process or git effect. A stage-1 cut
+   always changes `scripts/stage2.py` and therefore always takes the full check.
+4. Decision 3 stands unchanged: a fresh green full `make verify` of the head
+   under review precedes phase 6, and CI keeps running the complete suite.
+5. The existing siblings `scripts/stage2_free.py` and `scripts/stage2_go.py`
+   keep their current selection.
+
+Cost consequence: a later edit to a moved module at the edge of the map no
+longer pays for the whole suite. For the low modules (errors, git, clock and
+their like) the selection will often cross the half and take the full check
+anyway; the maintainer accepted this on 2026-12-12 ("In Ordnung so",
+relayed by the watch session). A miss of the selection surfaces at the full
+check before phase 6, as for every targeted check.
