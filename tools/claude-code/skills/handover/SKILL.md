@@ -76,6 +76,14 @@ der nächsten Session, und der Start-Hook liest den Abschnitt „Next step“.
    Request, Worktrees, uncommittete Dateien, andere Sessions und wem was gehört
 8. `## Validation`: was lief, mit Datum und Commit, und was nicht lief
 
+Hatte eine Änderung dieser Session einen Recherche-Lauf mit Einstufung
+(`handoff_rule` im Manifest), steht unter `## Needed from the maintainer`
+zusätzlich die Durchsichtsliste: jeder Punkt, den der Bericht als
+„recommended“ führt und der keine Antwort hat, mit Kennung (`<run>/H-<n>`),
+Frage in einem Satz und Empfehlung, aus `research.md` übernommen. Die Liste ist
+zur Durchsicht und sperrt nichts; hebt der Maintainer einen Punkt an
+(`research_raise`), braucht er eine Antwort.
+
 ### 3a. Frontmatter (harness)
 
 Die Feldliste steht in `scripts/handover_schema.py` des Repositorys, falls

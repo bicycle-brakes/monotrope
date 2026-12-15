@@ -101,7 +101,16 @@ For a `feature` or `architectural` change the runner has appended a
 items `<run>/H-<n>` (decisions, class disagreements, judge disagreements and
 neighbour items). Read that inventory and the questions marked `[DECISION]` in
 the reports first; derive your questions from them. The minimums above are a
-floor, no ceiling: every item the inventory holds still needs an answer.
+floor, no ceiling.
+
+Which items need an answer depends on the run. In a run that records
+`handoff_rule` in its manifest, every **blocking** item needs one, and class,
+neighbour, judge-disagreement and cross-run items always block. A
+**recommended** item needs none: it stands with its recommendation in
+`research.md`, is reviewed through the handover and is not asked. It needs an
+answer only when the maintainer raises it (`research_raise` in a
+maintainer-answered record; that record may also link it). In a run without the
+marker, every item the inventory holds still needs an answer.
 
 A question that answers an inventory item is linked in its interview record:
 

@@ -470,6 +470,12 @@ if stdout.startswith("AUTO") and kind == "judge":
         "neighbour_comparison": "no neighbour given or found",
         "disagreements": [],
     }
+    asked = {}
+    for r in packet["reports"]:
+        for q in r.get("questions", []):
+            if q["classification"] == "[DECISION]":
+                asked.setdefault(" ".join(q["question"].casefold().split()), []).append(q["id"])
+    body["decision_items"] = [{"questions": ids, "rating": "blocking"} for ids in asked.values()]
     if variant.startswith("drop-"):
         body.pop(variant[5:])
     if variant == "dissent":
@@ -2286,6 +2292,41 @@ def test_a_complete_run_clears_the_store_and_a_second_lock_refuses(sworld: Swarm
         assert sworld.calls() == []
     finally:
         holder.release_lock()
+
+
+def test_a_new_run_is_rated_and_an_old_stored_run_keeps_the_old_contract(sworld: SwarmWorld) -> None:
+    # research-blocking-items criteria 10, 11. Planted fault: a judge answer without decision items completes a
+    # rated run, or resuming a run stored before the rule rates it.
+    sworld.complete(judge=[{"stdout": "AUTO:drop-decision_items"}])
+    assert sworld.run() == 1
+    first = manifest_of(sworld)
+    assert first["handoff_rule"] == "blocking-v1" and first["status"].startswith("incomplete")
+    assert "decision_items" in sworld.calls("judge")[0]["system_prompt"]
+    # The stored run as the runner wrote it before the rule: no marker in its binding.
+    record = store_dir(sworld) / first["run_id"] / "run.json"
+    stored = json.loads(record.read_text(encoding="utf-8"))
+    del stored["sha256"], stored["binding"]["handoff_rule"]
+    record.write_text(json.dumps(stage2_research_store._seal(stored)), encoding="utf-8")
+    (sworld.bin / "calls.jsonl").unlink()
+    sworld.complete()
+    assert sworld.run() == 0
+    assert "handoff_rule" not in manifest_of(sworld)
+    assert "decision_items" not in sworld.calls("judge")[0]["system_prompt"]
+
+
+def test_a_stored_run_with_an_unknown_handoff_rule_is_refused_before_any_call(sworld: SwarmWorld) -> None:
+    # Review row L2-2. Planted fault: a resume spends its calls on a marker the gate cannot read.
+    sworld.complete(judge=[{"stdout": "AUTO:drop-decision_items"}])
+    assert sworld.run() == 1
+    record = store_dir(sworld) / manifest_of(sworld)["run_id"] / "run.json"
+    stored = json.loads(record.read_text(encoding="utf-8"))
+    del stored["sha256"]
+    stored["binding"]["handoff_rule"] = "blocking-v0"
+    record.write_text(json.dumps(stage2_research_store._seal(stored)), encoding="utf-8")
+    (sworld.bin / "calls.jsonl").unlink()
+    sworld.complete()
+    assert sworld.run() != 0
+    assert not (sworld.bin / "calls.jsonl").exists()
 
 
 def test_a_resumed_run_is_a_new_run_within_its_slot_budget(sworld: SwarmWorld) -> None:

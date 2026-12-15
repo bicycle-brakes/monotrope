@@ -48,8 +48,12 @@ its handoff, and the gate `research-handoff`
   (`<run>/<n>/<seat>/C<k>`) and/or answered records of this change
   (`decisions.md#Q-<n>`). A basis that names a claim no run holds, or a
   question nobody answered, fails the gate.
-- Every research item (`<run>/H-<n>`) needs a maintainer-answered record before
-  the spec is final; you do not close one yourself (`prompts/01a-interview.md`).
+- **Items.** Every blocking or raised research item (`<run>/H-<n>`), and every
+  item of a run without the `handoff_rule` marker, needs a maintainer-answered
+  record before the spec is final; you do not close one yourself
+  (`prompts/01a-interview.md`). An unanswered **recommended** item does not
+  block: follow its recommendation, or record the departure and its reason in
+  the spec's Open decisions.
 
 ## Classify before you ask
 

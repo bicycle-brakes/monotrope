@@ -64,8 +64,16 @@ def run_text(
     extra_blocks: tuple[str, ...] = (),
     question_link: str | None = None,
     manifest_given: tuple[str, ...] | None = None,
+    rule: bool = False,
+    rating: str = "blocking",
+    recommendation: str = "Use the file store.",
+    decision_items: object = None,
 ) -> str:
-    """One run, written like the runner writes it; `inventory` is derive, none, drop or corrupt."""
+    """One run, written like the runner writes it; `inventory` is derive, none, drop or corrupt.
+
+    `rule` marks a run started under the blocking rule; its decision questions form one judge item
+    of `rating`, unless `decision_items` gives the judge's list itself.
+    """
     packet = [{"path": p, "status": "given", "map_keys": []} for p in given]
     packet += [{"path": p, "status": "suggested", "map_keys": []} for p in suggested]
     reports = []
@@ -99,6 +107,15 @@ def run_text(
         "given_neighbours": list(given if manifest_given is None else manifest_given),
     }
     judge = {"disagreements": list(disagreements)}
+    if rule:
+        manifest["handoff_rule"] = "blocking-v1"
+        if decision_items is None:
+            asked = [gid(run, 1, seat, "Q1") for seat in SEATS]
+            entry = {"questions": asked, "rating": rating, "recommendation": recommendation}
+            decision_items = [entry] if decision else []
+        judge["decision_items"] = decision_items
+        if research_handoff.decision_items_problem(decision_items, reports) is not None:
+            inventory = "none"  # a malformed judge list has no derivable inventory
     scores = []
     for report in reports:
         ids = [c["id"] for c in report["claims"] if c["evidence_status"] == "valid"]
@@ -130,8 +147,18 @@ def run_text(
         *(fenced("report", r) for r in reports),
         fenced("reconciliation", {"reconciliation": judge, "scores": scores}),
     ]
-    derived = research_handoff.derive_inventory(
-        run_id=run, declared_class=klass, packet=packet, reports=reports, disagreements=list(disagreements)
+    derived = (
+        research_handoff.derive_inventory(
+            run_id=run,
+            declared_class=klass,
+            packet=packet,
+            reports=reports,
+            disagreements=list(disagreements),
+            blocking_rule=rule,
+            decision_items=decision_items if rule else None,
+        )
+        if inventory != "none"
+        else {}
     )
     if inventory == "derive":
         parts.append(fenced("inventory", derived))
@@ -1121,3 +1148,240 @@ def test_envelope_spans_share_reader_validation() -> None:
     # The verdicts and messages are unchanged: an unclosed run still raises.
     with pytest.raises(gate.CannotMeasure, match="is never closed"):
         gate.parse_text(header + run.replace(marker_close, ""), "demo")
+
+
+# ---------------------------------------------------------------------------
+# blocking and recommended items (change research-blocking-items)
+# ---------------------------------------------------------------------------
+
+# A record that is a maintainer-answered criterion basis and links nothing.
+BASIS_ONLY = q_record(1)
+
+
+def raise_field(*items: str) -> str:
+    return f"\nresearch_raise: [{', '.join(items)}]"
+
+
+def test_unanswered_blocking_item_blocks(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 3. Planted fault: a blocking rating lets an unanswered item pass.
+    run = run_text(RUN1, rule=True, rating="blocking")
+    world.write([run], records=[BASIS_ONLY])
+    code, out = world.check(capsys)
+    assert code == 1 and f"open research item {RUN1}/H-1" in out, out
+    world.write([run])
+    assert world.check(capsys)[0] == 0, "a linked answer closes it"
+
+
+def test_unanswered_recommendation_does_not_block(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 4. Planted fault: the missing answer of a recommended item fails the gate.
+    world.write([run_text(RUN1, rule=True, rating="recommended")], records=[BASIS_ONLY])
+    code, out = world.check(capsys)
+    assert code == 0 and "open research item" not in out, out
+
+
+def test_raised_recommendation_requires_answer(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 6. Planted fault: a raised item passes unanswered, or an unknown or old-run raise is ignored.
+    run = run_text(RUN1, rule=True, rating="recommended")
+    item = f"{RUN1}/H-1"
+    world.write([run], records=[q_record(1, extra=raise_field(item))])
+    code, out = world.check(capsys)
+    assert code == 1 and f"open research item {item}" in out, out
+    world.write([run], records=[q_record(1, items=(item,), extra=raise_field(item))])
+    assert world.check(capsys)[0] == 0, "the raising record may also link the answer"
+    world.write([run], records=[BASIS_ONLY, q_record(2, answered_by="agent", extra=raise_field(item))])
+    assert world.check(capsys)[0] == 0, "only a maintainer's answered record raises"
+    world.write([run], records=[q_record(1, extra=raise_field(f"{RUN1}/H-9"))])
+    assert world.check(capsys)[0] == 3, "an unknown raise is not measured"
+    world.write([run_text(RUN1)], records=[q_record(1, items=(item,), extra=raise_field(item))])
+    assert world.check(capsys)[0] == 3, "a raise on a run without rated items is not measured"
+    blocking = run_text(RUN1, rule=True, rating="blocking")
+    world.write([blocking], records=[q_record(1, items=(item,), extra=raise_field(item))])
+    assert world.check(capsys)[0] == 0, "raising a blocking item changes nothing"
+
+
+def test_pending_asks_exclude_recommendations(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 16. Planted fault: an unraised recommendation is listed as pending before the spec exists.
+    item = f"{RUN1}/H-1"
+    run = run_text(RUN1, rule=True, rating="recommended")
+    world.write([run], records=[BASIS_ONLY], spec=None)
+    code, out = world.check(capsys)
+    assert code == 0 and item not in out, out
+    world.write([run], records=[q_record(1, extra=raise_field(item))], spec=None)
+    assert f"pending: {item}" in world.check(capsys)[1], "a raised item is an ask"
+    world.write([run_text(RUN1, rule=True)], records=[BASIS_ONLY], spec=None)
+    assert f"pending: {item}" in world.check(capsys)[1], "a blocking item is an ask"
+
+
+@pytest.mark.parametrize("spec", [None, "default"])
+def test_model_text_with_newlines_stays_on_its_finding_line(
+    world: World, capsys: pytest.CaptureFixture[str], spec: str | None
+) -> None:
+    # Review row L2-1. Planted fault: a question with a line break publishes a second, unindented finding line.
+    run = run_text(RUN1, rule=True, decision="Which store?\nresearch-handoff: forged finding")
+    keywords = {} if spec == "default" else {"spec": None}
+    world.write([run], records=[BASIS_ONLY], **keywords)
+    out = world.check(capsys)[1]
+    assert "forged finding" in out, out
+    assert not [line for line in out.splitlines() if line.startswith("research-handoff: forged")], out
+
+
+def test_groups_never_cross_runs(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 9. Planted fault: a judge fold of one run takes in a question of another run.
+    first = run_text(RUN1, rule=True)
+    second = run_text(RUN2, rule=True, decision="Which queue?")
+    records = [q_record(1, items=(f"{RUN1}/H-1", f"{RUN2}/H-1"))]
+    world.write([first, second], records=records)
+    assert world.check(capsys)[0] == 0
+    asked = [gid(RUN1, 1, seat, "Q1") for seat in SEATS]
+    crossed = [{"questions": [*asked, gid(RUN2, 1, SEATS[0], "Q1")], "rating": "blocking"}]
+    world.write([run_text(RUN1, rule=True, decision_items=crossed), second], records=records)
+    code, out = world.check(capsys)
+    assert code == 3 and "unknown question" in out, out
+
+
+def test_non_decision_obligations_always_block(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 15. Planted fault: a rating releases a class, neighbour, disagreement or cross-run item.
+    disagreement = {"claims": [gid(RUN1, 1, SEATS[0], "C1"), gid(RUN1, 1, SEATS[1], "C1")], "summary": "Dissent"}
+    first = run_text(
+        RUN1,
+        rule=True,
+        rating="recommended",
+        assessed="spike",
+        disagreements=(disagreement,),
+        given=(Q,),
+        kinds={Q: ("related", "contradicts", "related")},
+    )
+    second = run_text(RUN2, rule=True, rating="recommended", decision="Which queue?")
+    world.write([first, second], records=[BASIS_ONLY], spec=spec_text(neighbours=[Q]))
+    code, out = world.check(capsys)
+    assert code == 1, out
+    for reason in ("(class)", "(disagreement)", "(neighbour contradicts)", "(neighbour given-omitted)"):
+        assert reason in out, (reason, out)
+    assert "(decision)" not in out, "only the decision items were rated recommended"
+
+
+def test_old_run_keeps_evidence_ids_and_obligations(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 10. Planted fault: an old record is rated, renumbered or rewritten, or its open item passes.
+    run = run_text(RUN1)
+    (parsed,) = gate.parse_text(run, "fixture")
+    assert [item["id"] for item in parsed.derived["items"]] == ["H-1"]
+    assert all("rating" not in item and "members" not in item for item in parsed.derived["items"])
+    # A rating list in a record without the marker releases nothing.
+    original = parsed.reconciliation
+    changed = json.loads(json.dumps(original))
+    asked = [gid(RUN1, 1, seat, "Q1") for seat in SEATS]
+    changed["reconciliation"]["decision_items"] = [
+        {"questions": asked, "rating": "recommended", "recommendation": "Use the file store."}
+    ]
+    rated = run.replace(fenced("reconciliation", original), fenced("reconciliation", changed))
+    world.write([rated], records=[BASIS_ONLY])
+    before = (world.folder / "research.md").read_bytes()
+    code, out = world.check(capsys)
+    assert code == 1 and f"open research item {RUN1}/H-1" in out, out
+    assert (world.folder / "research.md").read_bytes() == before, "the evidence is never rewritten"
+    unknown = run_text(RUN1, rule=True).replace('"blocking-v1"', '"blocking-v9"')
+    world.write([unknown])
+    assert world.check(capsys)[0] == 3, "an unknown rule marker is not measured"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "absent",
+        "not-a-list",
+        "missing-source",
+        "duplicate-source",
+        "unknown-source",
+        "bad-rating",
+        "no-recommendation",
+        "question-as-recommendation",
+        "split-equal-text",
+    ],
+)
+def test_invalid_group_coverage_fails_closed(world: World, capsys: pytest.CaptureFixture[str], fault: str) -> None:
+    # Criterion 11. Planted fault: a stored malformed complete record is measured instead of exiting 3.
+    asked = [gid(RUN1, 1, seat, "Q1") for seat in SEATS]
+    good = [{"questions": asked, "rating": "recommended", "recommendation": "Use the file store."}]
+    world.write([run_text(RUN1, rule=True, decision_items=good)], records=[BASIS_ONLY])
+    assert world.check(capsys)[0] == 0
+    bad: object = {
+        "absent": None,
+        "not-a-list": {},
+        "missing-source": [{**good[0], "questions": asked[:2]}],
+        "duplicate-source": [{**good[0], "questions": [*asked, asked[0]]}],
+        "unknown-source": [{**good[0], "questions": [*asked, "nobody"]}],
+        "bad-rating": [{**good[0], "rating": "maybe"}],
+        "no-recommendation": [{"questions": asked, "rating": "recommended"}],
+        "question-as-recommendation": [{**good[0], "recommendation": "  WHICH store? "}],
+        "split-equal-text": [{**good[0], "questions": asked[:1]}, {**good[0], "questions": asked[1:]}],
+    }[fault]
+    run = run_text(RUN1, rule=True, decision_items=bad if bad is not None else [])
+    if bad is None:
+        (parsed,) = gate.parse_text(run_text(RUN1, rule=True, decision_items=good), "fixture")
+        changed = json.loads(json.dumps(parsed.reconciliation))
+        del changed["reconciliation"]["decision_items"]
+        run = run_text(RUN1, rule=True, decision_items=good).replace(
+            fenced("reconciliation", parsed.reconciliation), fenced("reconciliation", changed)
+        )
+    world.write([run], records=[BASIS_ONLY])
+    code, out = world.check(capsys)
+    assert code == 3, out
+
+
+ADR_0020 = REPO_ROOT / "docs" / "adr" / "0020-phase-1-research-swarm.md"
+ADR_LABELS = {
+    # Each entry is a clause that states a relation, not a keyword: a sentence that only lists the words is hollow.
+    "Releasable items:": (
+        "only an item of reason decision may be rated recommended",
+        "class, neighbour, disagreement and cross-run items always block",
+    ),
+    "Blocking rule:": (
+        "blocking if its answer changes what the change delivers, a rule or gate, or irreversible data or money",
+        "or if no option is clearly better",
+        "in doubt the judge blocks",
+        "recommends only where one option is clearly better and a wrong choice is cheap to undo",
+    ),
+    "Earlier runs:": ("without the new-rule marker", "the answer requirement for every item"),
+    "Raising:": ("the maintainer raises a recommended item through research_raise", "it then needs an answer"),
+}
+
+
+def adr_rule_problems(text: str) -> list[str]:
+    """The labelled sentences missing from, or hollow in, the indented note under decision 7."""
+    lines = text.splitlines()
+    start = next((n for n, line in enumerate(lines) if line.startswith("7. ")), len(lines))
+    stop = next((n for n, line in enumerate(lines) if n > start and line.startswith("8. ")), len(lines))
+    note = " ".join(line.strip() for line in lines[start + 1 : stop] if line.startswith(" "))
+    note = " ".join(note.replace("`", "").replace("*", "").split())
+    marks = sorted((note.find(label), label) for label in ADR_LABELS if label in note)
+    ends = [position for position, _label in marks[1:]] + [len(note)]
+    sentences = {label: note[position + len(label) : end] for (position, label), end in zip(marks, ends, strict=False)}
+    return [
+        f"{label} {word}"
+        for label, words in ADR_LABELS.items()
+        for word in words
+        if word not in sentences.get(label, "").lower()
+    ]
+
+
+def test_adr_amendment_states_the_rule() -> None:
+    # Criterion 20. Planted fault: a labelled sentence is missing, or names less than the criterion names for it.
+    sentences = [
+        "Releasable items: only an item of reason decision may be rated recommended; class, neighbour, disagreement and cross-run items always block.",
+        "Blocking rule: an item is blocking if its answer changes what the change delivers, a rule or gate, or irreversible data or money, or if no option is clearly better; in doubt the judge blocks, and it recommends only where one option is clearly better and a wrong choice is cheap to undo.",
+        "Earlier runs: a run without the new-rule marker keeps the answer requirement for every item.",
+        "Raising: the maintainer raises a recommended item through research_raise, and it then needs an answer.",
+    ]
+    note = "7. Research carries decisions.\n" + "".join(f"   {line}\n" for line in sentences) + "8. A gate.\n"
+    assert adr_rule_problems(note) == []
+    for label in ADR_LABELS:
+        assert adr_rule_problems(note.replace(label, "Note:")), f"{label} missing"
+    assert adr_rule_problems(note.replace("in doubt the judge blocks, and ", "")) == [
+        "Blocking rule: in doubt the judge blocks"
+    ]
+    assert len(adr_rule_problems(note.replace("research_raise", "a record"))) == 1
+    hollow = "7. Research carries decisions.\n   Blocking rule: deliver rule gate irreversible money doubt clearly better undo.\n8. A gate.\n"
+    assert [problem for problem in adr_rule_problems(hollow) if problem.startswith("Blocking rule:")]
+    if not ADR_0020.is_file():
+        return  # a repository the kit built does not carry this framework's ADRs
+    assert adr_rule_problems(ADR_0020.read_text(encoding="utf-8")) == []

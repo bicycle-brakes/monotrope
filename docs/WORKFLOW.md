@@ -80,7 +80,7 @@ handover to the next phase — not the chat history.**
 | # | Phase | Artefact | Gate | Prompt |
 |---|---|---|---|---|
 | 1 | Explore *(by class, ADR 0020)* | `plans/changes/<name>/research.md` — eleven topics from a finder map for a `feature` or `architectural` change, one report otherwise | the `research-handoff` check for a complete swarm run, otherwise — | [`prompts/01-explore.md`](../prompts/01-explore.md) |
-| 1a | Interview | `plans/changes/<name>/decisions.md` | the `interview-minimums` check — the class minimums met, or a skip record with a reason; after a research swarm every obligation item answered and linked (`research_items`, `research_neighbours`; minimums are no ceiling) | [`01a-interview.md`](../prompts/01a-interview.md) |
+| 1a | Interview | `plans/changes/<name>/decisions.md` | the `interview-minimums` check — the class minimums met, or a skip record with a reason; after a research swarm every blocking or raised item answered and linked (`research_items`, `research_neighbours`; recommended items are reviewed, not required; minimums are no ceiling) | [`01a-interview.md`](../prompts/01a-interview.md) |
 | 2 | Spec | `plans/changes/<name>/spec.md` | validator green, no open `[DECISION]`; after a research swarm `neighbours:` and every criterion's `*Basis:*` match the research (`research-handoff`) | [`02-spec.md`](../prompts/02-spec.md) |
 | 2a | Spec review *(not for a spike)* | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | a current review of the spec before the plan card, the final draft after round three excepted; every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]`; every round beyond the third needs its own maintainer record (§4, "The spec review before the plan card") | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
 | 2b | Design *(by class)* | `plans/changes/<name>/design.md` | validator green; for an `architectural` change, an ADR draft in it | [`02b-design.md`](../prompts/02b-design.md) |
@@ -1422,11 +1422,31 @@ disagreements, judge disagreements, neighbour items). The check
 checks the stored inventory against that result, independently of the judge,
 but cannot detect an obligation that the shared derivation itself omits.
 Tests and phase-6 review must catch that shared failure. It holds the
-maintainer's answers to it: every item closed by a maintainer-answered record
+maintainer's answers to it: every blocking or raised item (every item, in a run
+without ratings) closed by a maintainer-answered record
 that links it (`research_items`), `neighbours:` of the spec equal to the given
 or confirmed paths, and every criterion's `*Basis:*` naming supported claims or
 answered records. It reads no tracker, history or network and runs at both
 placements.
+
+**Blocking and recommended items (bead `coding-harness-6swr`).** A run records
+`handoff_rule` in its manifest at its start. In such a run the judge folds
+equivalent decision questions of that one run into one item and rates it
+`blocking` or `recommended` (`decision_items`); class, neighbour, disagreement
+and cross-run items always block. A blocking item needs a linked maintainer
+answer. A recommended item carries a recommendation, is listed separately in
+the synthesis for review, and does not block while unanswered; the spec author
+follows the recommendation or records the departure and its reason in the
+spec's Open decisions, and the session handover copies the recommended items
+into its review list. The maintainer raises one with `research_raise` in an
+answered record, after which it needs a linked answer too (that record may
+also carry the `research_items` link). A run without the marker, a resumed
+old run included, keeps every item's answer requirement and its identifiers;
+stored evidence is never restamped. A judge answer with a missing, repeated or
+unknown question or an invalid rating ends the run incomplete, as does a
+`recommended` entry whose recommendation is empty or equals one of its
+questions; on a `blocking` entry such a recommendation counts as none. The gate
+does not measure a stored complete record of a refused shape (exit 3).
 
 ### The runner is the only way
 

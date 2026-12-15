@@ -183,6 +183,38 @@ def test_claim_sources() -> None:
     assert "  evidence: https://example.com/pattern · page · unsupported" in text
 
 
+def test_recommendations_appear_in_report() -> None:
+    # Criterion 5. Planted fault: a recommended item or its recommendation is missing, or it stands among the
+    # blocking items.
+    def asked(number: int, text: str) -> dict:
+        return {"id": f"{RUN}/1/s/Q{number}", "question": text, "classification": "[DECISION]", "claims": []}
+
+    reports = [
+        {"questions": [asked(1, "Which store?"), asked(2, "Which queue?"), asked(3, "Where is the queue kept?")]}
+    ]
+    inventory = stage2_research_run.research_handoff.derive_inventory(
+        run_id=RUN,
+        declared_class="feature",
+        packet=[],
+        reports=reports,
+        disagreements=[],
+        blocking_rule=True,
+        decision_items=[
+            {"questions": [f"{RUN}/1/s/Q1"], "rating": "blocking", "recommendation": "Decide with care."},
+            {"questions": [f"{RUN}/1/s/Q2", f"{RUN}/1/s/Q3"], "rating": "recommended", "recommendation": "Use FIFO."},
+        ],
+    )
+    text = stage2_research_run.render_synthesis(judge([]), [], inventory, RUN)
+    blocking = text.split("#### Open handoff items", 1)[1].split("\n\n####", 1)[0]
+    review = text.split("#### Recommended items for review", 1)[1].split("\n\n####", 1)[0]
+    assert "Which store?" in blocking and "recommendation: Decide with care." in blocking
+    assert "Which queue?" not in blocking
+    assert "Which queue?" in review and "also: Where is the queue kept?" in review
+    assert "recommendation: Use FIFO." in review
+    old = stage2_research_run.render_synthesis(judge([]), [], {"items": []}, RUN)
+    assert "Recommended items" not in old, "a run without ratings renders as it did"
+
+
 def test_uncited_facts() -> None:
     # Criterion 3. Planted fault: a fact without a claim citation is omitted or lacks the marker.
     text = stage2_research_run.render_synthesis(judge(["the value holds"]), [], {"items": []}, RUN)
