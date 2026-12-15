@@ -191,11 +191,11 @@ python3 scripts/jobs.py start -- make verify
 - 17: not a test — the command-boundary sentence of `prompts/04-implement.md` stands unchanged in slices 1 to 3 and moved when slice 4 merges; each slice's pull request diff and phase 6 show it
 - 18: not a test — each pull request's file list holds no path under `docs/adr/`; its phase 6 and the orchestrator read it before the merge
 - 19: tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget — rule 1 missing, or without both the park with the reason and the resume when the window renews, or naming a substitute model, a question or Codex at capacity, or reaching the spec review's Pi fallback
-- 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_phase6_after_a_loop_restart_is_a_first_review — the first review after a restart line books a re-check, carries a scope note or the re-check reason, or narrows to the block before the restart"
-- 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_phase6_recheck_after_a_restart_reads_only_its_own_blocks — a re-check of the fresh run takes a block before the restart as its preceding block, is refused for the earlier run's spent budget, or treats a quoted restart line as the boundary"
+- 20: not yet written tests/test_stage2.py::test_phase6_after_a_loop_restart_is_a_first_review — the first review after a restart line books a re-check, carries a scope note or the re-check reason, or narrows to the block before the restart
+- 20: not yet written tests/test_stage2.py::test_phase6_recheck_after_a_restart_reads_only_its_own_blocks — a re-check of the fresh run takes a block before the restart as its preceding block, is refused for the earlier run's spent budget, or treats a quoted restart line as the boundary
 - 20: tests/test_stage2.py::test_scoped_recheck_repair_inputs — without a restart line the scoped re-check reads its preceding block as before
-- 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_current_run_readers_stop_at_the_last_restart — `origin_refusal`, `unresolved_phase6_ids` or the guard of `record_phase6_exception` takes a block before the last restart line"
-- 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_history_readers_keep_rows_before_a_restart — repair selection drops a taken row before the restart line, or the returning-mechanism notice loses a mechanism seen before it"
+- 20: not yet written tests/test_stage2.py::test_current_run_readers_stop_at_the_last_restart — `origin_refusal`, `unresolved_phase6_ids` or the guard of `record_phase6_exception` takes a block before the last restart line
+- 20: not yet written tests/test_stage2.py::test_history_readers_keep_rows_before_a_restart — repair selection drops a taken row before the restart line, or the returning-mechanism notice loses a mechanism seen before it
 
 ## Runner route — 2026-12-15
 
