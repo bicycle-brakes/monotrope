@@ -1,40 +1,45 @@
 # Phase 6 · Review
 
 **Model:** Opus 5.5 — finds what Sonnet misses, and reads the code a change
-calls instead of trusting its docstring, for a spike; for a bounded, feature or
-architectural change gpt-6.1-terra at effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), started by `python3
-scripts/stage2.py review <change>`. A re-check after an earlier `## Phase 6`
-block in `findings.md` starts a fresh read-only Codex session (ADR 0017).
+calls instead of trusting its docstring. For a spike it runs by hand; for a
+bounded, feature or architectural change it runs at effort `high`, started by
+`python3 scripts/stage2.py review <change>` with the file tools Read, Grep and
+Glob. Every call is fresh and read-only, a re-check after an earlier
+`## Phase 6` block in `findings.md` included (ADR 0017).
 **Scope:** the first review reads the whole change. A re-check reads the whole
 change too, unless every row of the preceding `## Phase 6` block has Severity
-exactly `MINOR` and the repair's commit range can be established: then you are
-given that range, the files its commits changed and the preceding block's
-`fixed` or `taken` rows, and you judge the repair and whether the class of each
-repaired finding is closed — inspect the tree for the shared mechanism, not
-only the changed lines. The call line says which scope you have, or why it
-could not be narrowed. A finding outside the repair is still a finding: report
+exactly `MINOR` and the repair's commit range can be established: then the
+prompt gives you that range, each of its commits as its id and its diff, the
+files its commits changed, the files the whole change touches and the
+preceding block's `fixed` or `taken` rows, and you judge the repair and
+whether the class of each repaired finding is closed — inspect the tree for
+the shared mechanism, not only the changed lines. The call line says which
+scope you have, or why it could not be narrowed. A finding outside the
+repair is still a finding: report
 it; the orchestrator fixes a `MINOR` one by hand or, under the accepted-minor-limit
 conditions, moves it to the change's one collecting bead (`rejected — moved to
 bead <id>`); a MAJOR or BLOCKER stays in the change. A fresh full `make verify`
 of the committed head precedes every review, scoped or not. By hand (night run,
 spike) the same scope rule holds, and the request and the recorded block name
 the scope.
-The first phase-6 review starts fresh where phase 2a ran on Opus 5.5
-(ADR 0016), and resumes a recorded Codex phase-2a session where one stands.
+The first phase-6 review starts fresh as well: no phase-6 call resumes a
+session, not even the phase-2a one (ADR 0016).
 **Input:** the diff, `spec.md` and, when the change has one, `design.md` —
 whether the diff makes its architecture delta true is your question (ADR 0009).
+The runner puts the diff into the prompt; a narrowed re-check also gets the
+whole change's diff, for its guard tests.
 **Not** the author's reasoning.
 **Result:** `plans/changes/<name>/findings.md`
 **Gate:** no open `[AMBIGUITY]`, no open BLOCKER — `[DIVERGENT]` counts as
 BLOCKER.
-**Session:** a re-check after an earlier `## Phase 6` block in `findings.md`
-starts a fresh read-only Codex session, without resuming a repair, earlier
-phase-6 or historical Codex phase-2a thread (ADR 0017). The first phase-6
-review starts fresh where phase 2a ran on Opus 5.5 — no phase-2a session of
-yours exists, and `findings.md` says so. Only that first review resumes a
-recorded Codex phase-2a session (`Reviewer session: codex <id>` in the change's
-last 2a block), with
-`codex exec resume`. Your yardstick is the current `spec.md` — the version
+**Session:** every phase-6 call is a fresh read-only Opus 5.5 call — the
+verdict, a language retry and the loop marks. None resumes a repair, an
+earlier phase-6 call or a phase-2a session (ADR 0017). The runner names the
+call whose answer a verdict records by its call id: `Reviewer session: opus
+<call id> — a fresh session reviewed: <reason>`. Until 2026-12-15 the runner
+started Codex here, and the first review resumed a recorded Codex phase-2a
+session (`Reviewer session: codex <id>`). Your yardstick is the current
+`spec.md` — the version
 revised after the 2a review, not the one written first. Read it again, and
 check first that each of the 2a rows arrived in it as `findings.md` says.
 
@@ -60,10 +65,11 @@ loop names `next: repair <change>` while a taken row is unrepaired and
 follow the last repair rather than a clean round — the reviewers of the
 loop before this phase (`docs/WORKFLOW.md` §4); they are held outside the
 repository until your verdict stands, so that they cannot shape it. Only then
-do the loop rows come in. On the Claude path you run
+do the loop rows come in. By hand you run
 `python3 scripts/stage2.py release-loop
 <change>` and mark the `Phase 6` cell of each loop row `agree` or `disagree —
-<reason>`; on the Codex path the runner does both. The mark judges the row's
+<reason>`; under `python3 scripts/stage2.py review` the runner does both. The
+mark judges the row's
 recorded disposition — its Status cell — alone: `agree` means the recorded
 status holds, `disagree` means it does not, and a `disagree` carries the
 reason for it. For a fixed row the status holds when no fault of the finding
