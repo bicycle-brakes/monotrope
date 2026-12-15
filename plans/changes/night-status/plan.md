@@ -98,4 +98,10 @@ python3 scripts/jobs.py start -- make verify
 
 On 2026-12-15 exploration ran through the runner's route `haiku`, model `claude-haiku-5-5` (job `20261215T180822Z-e8dfc4`, exit 0), the class route for a `bounded` change, not a Stage-1 fallback. Phases 2 and 3 were written by hand with Opus 5.5 because the runner's `draft` verb has no working route since the Codex and GLM subscriptions ended (2026-12-15 and 2026-12-08; `prompts/02-spec.md`, Stage 2 off).
 
+## Runner route — 2026-12-15
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision.
+
 ## Time used
+
+2026-12-15 21:59:49–22:00:38 UTC, 49 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

@@ -198,3 +198,36 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route sonnet · endpoint cla
 Stage-2 call, 2026-12-15: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1731 files, 8270 commits, 12 rules.
 
 Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision · leak check clean over 1731 files, 8273 commits, 12 rules.
+
+Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision · leak check clean over 1731 files, 8275 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_jobs.py::test_wait_blocks_until_the_named_job_ends` (not yet written)
+> `tests/test_jobs.py::test_wait_exit_follows_the_reported_job` (not yet written)
+> `tests/test_jobs.py::test_wait_on_an_ended_job_reports_at_once` (not yet written)
+> `tests/test_jobs.py::test_wait_refuses_an_unknown_or_unreadable_job` (not yet written)
+> `tests/test_jobs.py::test_wait_reports_a_job_whose_log_is_missing` (not yet written)
+> `tests/test_jobs.py::test_wait_timeout_exits_3_while_the_job_runs` (not yet written)
+> `tests/test_jobs.py::test_wait_without_id_and_no_active_job_refuses` (not yet written)
+> `tests/test_jobs.py::test_wait_without_id_reports_the_first_job_to_end` (not yet written)
+> `tests/test_jobs.py::test_wait_writes_nothing` (not yet written)
+> `tests/test_status.py::test_a_failed_gh_read_leaves_the_other_sections` (not yet written)
+> `tests/test_status.py::test_an_invalid_document_is_not_printed` (not yet written)
+> `tests/test_status.py::test_an_invalid_lanes_file_is_not_read` (not yet written)
+> `tests/test_status.py::test_github_section_comes_from_one_gh_read` (not yet written)
+> `tests/test_status.py::test_jobs_section_lists_active_lost_and_recent_jobs` (not yet written)
+> `tests/test_status.py::test_lane_job_rule_matches_lanes_drive` (not yet written)
+> `tests/test_status.py::test_lanes_section_shows_order_reason_job_and_next_step` (not yet written)
+> `tests/test_status.py::test_night_session_is_read_from_the_newest_lane_watch_log` (not yet written)
+> `tests/test_status.py::test_status_writes_nothing` (not yet written)
+> `tests/test_status.py::test_text_and_json_come_from_one_valid_collection` (not yet written)
+> `tests/test_status.py::test_text_shows_at_most_five_ended_jobs` (not yet written)
+> `tests/test_status.py::test_watch_session_is_not_recorded` (not yet written)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-status/attempt-1-20261215T215922634873Z-444cf5d4.md
+> ```
