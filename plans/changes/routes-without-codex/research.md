@@ -8,7 +8,7 @@ updated: 2026-12-15
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
-class: feature
+class: bounded
 neighbours: [plans/changes/archive/2026-11-06-codex-drafts/spec.md, plans/changes/archive/2026-11-06-codex-repairs/spec.md, plans/changes/archive/2026-09-30-stage-2-codex-glm/spec.md, plans/changes/archive/2026-12-08-model-registry-core/spec.md, plans/changes/archive/2026-12-13-model-registry-admission/spec.md, plans/changes/archive/2026-12-13-review-scoped-recheck/spec.md]
 owner: Data Architect
 provenance: human-written
