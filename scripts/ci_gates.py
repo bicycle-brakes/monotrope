@@ -179,7 +179,7 @@ OHNE_AUFRUFER: dict[str, str] = {
         "imports it, and the pytest gate runs it there. It only reads research files, never rewrites them"
     ),
     "jobs.py": (
-        "Entry point, not a gate — the detached job launcher (start, list, stop) that the night orchestrator "
+        "Entry point, not a gate — the detached job launcher (start, list, stop, wait) that the night orchestrator "
         "calls on the maintainer's machine; it needs a live tmux server and real processes, which no CI "
         "checkout can stand in for; tests/test_jobs.py runs it against isolated state roots (bead "
         "coding-harness-a6ns.1)"

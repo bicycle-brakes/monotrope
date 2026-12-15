@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-15
 created: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.16
@@ -355,3 +355,5 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-status/attempt-1-20261215T220248680361Z-0ca4c176.md
 > ```
+
+Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision · leak check clean over 1731 files, 8282 commits, 12 rules.

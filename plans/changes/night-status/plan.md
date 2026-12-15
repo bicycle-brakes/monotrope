@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-15
 created: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.16
@@ -68,15 +68,15 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_jobs.py::test_wait_blocks_until_the_named_job_ends — wait returns while the job runs, or omits the state or exit
-- 2: not yet written tests/test_jobs.py::test_wait_on_an_ended_job_reports_at_once — wait blocks on a finished job
-- 3: not yet written tests/test_jobs.py::test_wait_without_id_reports_the_first_job_to_end — wait returns on a job started after the call
-- 4: not yet written tests/test_jobs.py::test_wait_without_id_and_no_active_job_refuses — wait blocks or exits other than 2
-- 5: not yet written tests/test_jobs.py::test_wait_refuses_an_unknown_or_unreadable_job — wait blocks or raises on a bad id
-- 6: not yet written tests/test_jobs.py::test_wait_exit_follows_the_reported_job — exit 0 for a job that finished with exit 1
-- 7: not yet written tests/test_jobs.py::test_wait_timeout_exits_3_while_the_job_runs — wait blocks past the timeout
-- 8: not yet written tests/test_jobs.py::test_wait_reports_a_job_whose_log_is_missing — wait raises when the log is gone
-- 9: not yet written tests/test_jobs.py::test_wait_writes_nothing — wait prunes an expired record or creates a lock file
+- 1: tests/test_jobs.py::test_wait_blocks_until_the_named_job_ends — wait returns while the job runs, or omits the state or exit
+- 2: tests/test_jobs.py::test_wait_on_an_ended_job_reports_at_once — wait blocks on a finished job
+- 3: tests/test_jobs.py::test_wait_without_id_reports_the_first_job_to_end — wait returns on a job started after the call
+- 4: tests/test_jobs.py::test_wait_without_id_and_no_active_job_refuses — wait blocks or exits other than 2
+- 5: tests/test_jobs.py::test_wait_refuses_an_unknown_or_unreadable_job — wait blocks or raises on a bad id
+- 6: tests/test_jobs.py::test_wait_exit_follows_the_reported_job — exit 0 for a job that finished with exit 1
+- 7: tests/test_jobs.py::test_wait_timeout_exits_3_while_the_job_runs — wait blocks past the timeout
+- 8: tests/test_jobs.py::test_wait_reports_a_job_whose_log_is_missing — wait raises when the log is gone
+- 9: tests/test_jobs.py::test_wait_writes_nothing — wait prunes an expired record or creates a lock file
 - 10: not a test — slice 2 writes its test test_text_and_json_come_from_one_valid_collection in tests/test_status.py — text and document disagree
 - 11: not a test — slice 2 writes its test test_an_invalid_document_is_not_printed in tests/test_status.py — a schema-violating document is printed
 - 12: not a test — slice 2 writes its test test_jobs_section_lists_active_lost_and_recent_jobs in tests/test_status.py — an active job is missing or an old one is listed
@@ -102,6 +102,11 @@ On 2026-12-15 exploration ran through the runner's route `haiku`, model `claude-
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision.
 
+## Runner route — 2026-12-15
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision.
+
 ## Time used
 
 2026-12-15 21:59:49–22:00:38 UTC, 49 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-15 22:35:38–23:10:37 UTC, 2099 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/ci_gates.py` is shared execution infrastructure · measured by the runner
