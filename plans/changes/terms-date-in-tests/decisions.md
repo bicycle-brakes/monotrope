@@ -35,3 +35,18 @@ reason: A bounded test-only fix; the bead coding-harness-r5nb names the fault (t
 [DETAIL] Discussed with the watch session, decided without the maintainer (2026-12-15, about 04:30 UTC): a test-only stand-in for `dt` inside the loaded `model_admission` module, used only in the one-off future-date measurement run, is not a change to `scripts/model_admission.py` in the sense of the limit above; three conditions apply, recorded in spec.md as `[DETAIL] O1-1 conditions`. This is the watch session's reading, not the maintainer's word.
 
 [DETAIL] Spec review stopped after the Flash round and three Opus rounds (2026-12-15 04:16 UTC, job fc24c0 refused: a fourth Opus round needs the maintainer's authorization); the answers to the third Opus round (commit 574dc0f70) are not reviewed by a further round.
+
+## Q-1 · Fourth spec-review round
+
+asked: 2026-12-15
+answer: 'authorized — "5B"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the spec review stopped after the Flash round and three Opus rounds, each Opus round with at least one MAJOR row; the answers to O3-1 (MAJOR), O3-2 and O3-3 are not reviewed.
+  Intention: review those answers before the change is built.
+  Today: at about 13:35 UTC the watch session asked "Vierte Spec-Runde vor dem Bauen?" with A "ohne vierte Runde bauen (empfohlen von der Nacht-Session)" and B "erst eine vierte Runde (empfohlen von der Wach-Session nach eigenem Lesen)"; his answer, the fifth item of his message "5B, erkläre mir 4, 2A mit bead, , 1A", was read at 13:41 UTC and relayed by the watch session; the night session did not hear it itself.
+  Repository change: none by this answer.
+  Architecture change: none.
+
+In the context of three Opus spec rounds that each found a MAJOR gap, facing answers to the last round that no round has read, we decided to run a fourth spec-review round before implement (maintainer, relayed by the watch session), so that the guard and the measurement run are reviewed before they are built, accepting one more round on a bounded change. It does not grant a fifth round. — 2026-12-15
