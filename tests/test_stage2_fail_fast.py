@@ -21,6 +21,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import runner_sources  # noqa: E402
 import stage2  # noqa: E402
 from test_stage2 import (  # noqa: E402
     FIX_TEST,
@@ -1922,7 +1923,7 @@ def test_failed_scan_record_write_leaves_no_dedup_entry(world: World) -> None:
 
 def test_attempt_restores_pass_one_choke_point() -> None:
     """Row L1-4. Planted fault: a restore in the attempt loop bypasses the function that keeps the records."""
-    tree = ast.parse(Path(stage2.__file__).read_text(encoding="utf-8"))
+    tree = runner_sources.runner_tree()
     loop = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "run_attempts")
     chokes = [
         node for node in ast.walk(loop) if isinstance(node, ast.FunctionDef) and node.name == "restore_attempt_input"
@@ -1930,14 +1931,24 @@ def test_attempt_restores_pass_one_choke_point() -> None:
     assert len(chokes) == 1, "the attempt loop has no single restore function"
     inside = {id(node) for node in ast.walk(chokes[0])}
     bypassing = [
-        f"{node.id} at line {node.lineno}"
+        f"{runner_sources.name_of(node)} at {runner_sources.at(node)}"
         for node in ast.walk(loop)
-        if isinstance(node, ast.Name)
-        and node.id in {"restore_findings", "restore_work_input"}
+        if isinstance(node, ast.Name | ast.Attribute)
+        and runner_sources.name_of(node) in {"restore_findings", "restore_work_input"}
         and isinstance(node.ctx, ast.Load)
         and id(node) not in inside
     ]
     assert bypassing == [], "a restore bypasses the choke point"
+
+
+def test_attempt_restore_check_reads_a_module_of_the_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """runner-modules criterion 13. Planted fault: a qualified restore in a moved attempt loop goes unseen."""
+    module = "def run_attempts():\n    def restore_attempt_input():\n        pass\n"
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", module))
+    test_attempt_restores_pass_one_choke_point()
+    runner_sources.plant(tmp_path, "", f"{module}    stage2_planted.restore_findings()\n")
+    with pytest.raises(AssertionError, match="bypasses the choke point"):
+        test_attempt_restores_pass_one_choke_point()
 
 
 def test_whole_file_filter_drops_nonstanding_explicit_target(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

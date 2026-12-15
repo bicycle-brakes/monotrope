@@ -3826,6 +3826,36 @@ def _heimatlose_namen(namen: list[str], ci: str, runner: str, ohne_aufrufer: dic
     ]
 
 
+def _imported_by_a_script(root: Path = REPO_ROOT) -> set[str]:
+    """The script file names another script imports: an import is a caller (spec runner-modules, criterion 14)."""
+    found: set[str] = set()
+    for path in _scripts(root):
+        if path.suffix != ".py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                names = [node.module]
+            else:
+                continue
+            found |= {f"{name.split('.')[0]}.py" for name in names if name.split(".")[0] != path.stem}
+    return found
+
+
+def test_an_import_by_another_script_counts_as_a_caller(tmp_path: Path) -> None:
+    """Planted fault: an imported module still counts as orphaned, or a self-import or an orphan counts as called."""
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "caller.py").write_text("import library\nfrom helper import thing\n", encoding="utf-8")
+    (scripts / "library.py").write_text("", encoding="utf-8")
+    (scripts / "helper.py").write_text("", encoding="utf-8")
+    (scripts / "orphan.py").write_text("import orphan\n", encoding="utf-8")
+    called = _imported_by_a_script(tmp_path)
+    assert {"library.py", "helper.py"} <= called
+    assert not {"orphan.py", "caller.py"} & called
+
+
 def test_every_script_has_a_caller_or_a_declared_reason() -> None:
     """A tool without a caller cannot be told apart from a forgotten one.
 
@@ -3844,7 +3874,12 @@ def test_every_script_has_a_caller_or_a_declared_reason() -> None:
 
     inventar = _scripts()
     assert inventar, "the script inventory is empty — this check ran over the empty set"
-    heimatlos = _heimatlose_namen([p.name for p in inventar], ci, runner, OHNE_AUFRUFER)
+    imported = _imported_by_a_script()
+    heimatlos = [
+        name
+        for name in _heimatlose_namen([p.name for p in inventar], ci, runner, OHNE_AUFRUFER)
+        if name not in imported
+    ]
     assert not heimatlos, (
         "Without a caller and without a reason:\n  "
         + "\n  ".join(heimatlos)

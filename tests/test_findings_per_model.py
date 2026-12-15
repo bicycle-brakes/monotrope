@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import findings_per_model as fpm  # noqa: E402
 import findings_reader as fr  # noqa: E402
+import runner_sources  # noqa: E402
 
 RELEASE = "## Phase 4b — loop rows, released 2026-11-01"
 RELEASE_2 = "## Phase 4b — loop rows, released 2026-11-02"
@@ -569,7 +570,7 @@ def test_phase2a_ids_excluded():
 
 
 def test_row_shapes_match_the_runner():
-    stage2 = (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8")
+    stage2 = runner_sources.runner_source()
     assert f'RELEASE_HEADING = "{fr.RELEASE_HEADING}"' in stage2, "the release heading drifted from the writer"
     import stage2 as writer
 
@@ -578,6 +579,16 @@ def test_row_shapes_match_the_runner():
     line = writer.call_line("review", ("test", "glm-5.3", None), SimpleNamespace(files=1, commits=2, rules=3))
     parsed = fr.parse_call_line(line, 1)
     assert parsed is not None and parsed.verb == "review" and parsed.model == "glm-5.3"
+
+
+def test_release_heading_is_read_in_every_module(tmp_path, monkeypatch):
+    """runner-modules criterion 13. Planted fault: the heading drifts in a module of the map and goes unread."""
+    module = f'RELEASE_HEADING = "{fr.RELEASE_HEADING}"\n'
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", module))
+    test_row_shapes_match_the_runner()
+    runner_sources.plant(tmp_path, "", 'RELEASE_HEADING = "drifted"\n')
+    with pytest.raises(AssertionError, match="drifted from the writer"):
+        test_row_shapes_match_the_runner()
 
 
 def test_duplicate_reason_does_not_add_targets():

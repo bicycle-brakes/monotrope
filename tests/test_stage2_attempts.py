@@ -20,6 +20,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import runner_sources  # noqa: E402
 import stage2  # noqa: E402
 
 
@@ -238,12 +239,24 @@ def _assistant_source(function: object) -> tuple[ast.FunctionDef, ast.expr]:
     values = [
         keyword.value
         for call in ast.walk(node)
-        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "checkpoint"
+        if isinstance(call, ast.Call) and runner_sources.name_of(call.func) == "checkpoint"
         for keyword in call.keywords
         if keyword.arg == "assistant"
     ]
     assert len(values) == 1, f"{node.name} hands checkpoint {len(values)} assistant values"
     return node, values[0]
+
+
+def test_checkpoint_route_check_reads_qualified_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """runner-modules criterion 13. Planted fault: a moved caller's qualified `checkpoint` call goes unseen."""
+    monkeypatch.setattr(runner_sources, "ROOT", runner_sources.plant(tmp_path, "", ""))
+    module = "def draft():\n    stage2_planted.checkpoint(assistant=stage2_planted.other(a, b, c, d))\n"
+    (tmp_path / "planted_route.py").write_text(module, encoding="utf-8")
+    namespace: dict = {}
+    exec(compile(module, str(tmp_path / "planted_route.py"), "exec"), namespace)
+    node, value = _assistant_source(namespace["draft"])
+    assert node.name == "draft" and isinstance(value, ast.Call)
+    assert runner_sources.name_of(value.func) == "other", "the qualified call was not read"
 
 
 @pytest.mark.parametrize("verb", ["run_attempts", "draft"])
@@ -252,8 +265,7 @@ def test_every_checkpoint_route_records_its_models(verb: str) -> None:
     node, value = _assistant_source(getattr(stage2, verb))
     assert (
         isinstance(value, ast.Call)
-        and isinstance(value.func, ast.Name)
-        and value.func.id == "checkpoint_contributors"
+        and runner_sources.name_of(value.func) == "checkpoint_contributors"
         and len(value.args) == 4
         and isinstance(value.args[2], ast.Name)
     ), f"{verb} hands checkpoint {ast.unparse(value)}, not the recorded models"

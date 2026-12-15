@@ -66,6 +66,7 @@ import yaml
 from plans_registry import REQUIRED
 
 INDEX_PATH = "plans/INDEX.md"
+MODULE_MAP_PATH = "scripts/stage2_module_map.yaml"
 GIT_SECONDS = 120
 RENDER_SECONDS = 300
 GH_SECONDS = 120
@@ -201,26 +202,55 @@ def ensure_clean(root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def committed_runner_held(root: Path, code: str = "HEAD") -> tuple[str, ...]:
-    """`RUNNER_HELD` as the selected trusted commit declares it (read, never executed)."""
-    source = git_out(root, "show", f"{code}:scripts/stage2.py")
+def committed_runner_files(root: Path, code: str) -> list[str]:
+    """`scripts/stage2.py` and every module of the runner's module map that the commit holds."""
+    files = ["scripts/stage2.py"]
+    if not git_out(root, "ls-tree", "--name-only", code, "--", MODULE_MAP_PATH).strip():
+        return files
+    try:
+        data = yaml.safe_load(git_out(root, "show", f"{code}:{MODULE_MAP_PATH}"))
+    except yaml.YAMLError as error:
+        raise Failed(f"the committed module map cannot be read ({error})") from error
+    modules = data.get("modules") if isinstance(data, dict) else None
+    if not isinstance(modules, dict):
+        raise Failed("the committed module map names no modules")
+    paths = [f"scripts/{name}.py" for name in modules]
+    return files + [path for path in paths if git(root, "cat-file", "-e", f"{code}:{path}").returncode == 0]
+
+
+def declared_runner_held(source: str, path: str) -> tuple[str, ...] | None:
+    """The `RUNNER_HELD` tuple of one committed file, or None where it declares none."""
     try:
         module = ast.parse(source)
     except SyntaxError as error:
-        raise Failed(f"committed scripts/stage2.py cannot be read as Python ({error})") from error
+        raise Failed(f"committed {path} cannot be read as Python ({error})") from error
     for node in module.body:
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "RUNNER_HELD" for target in node.targets
         ):
             if not isinstance(node.value, ast.Tuple | ast.List) or not node.value.elts:
-                raise Failed("committed scripts/stage2.py declares no readable RUNNER_HELD tuple")
+                raise Failed(f"committed {path} declares no readable RUNNER_HELD tuple")
             parts = []
             for element in node.value.elts:
                 if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
-                    raise Failed("committed scripts/stage2.py declares a non-string RUNNER_HELD entry")
+                    raise Failed(f"committed {path} declares a non-string RUNNER_HELD entry")
                 parts.append(element.value)
             return tuple(parts)
-    raise Failed("committed scripts/stage2.py declares no RUNNER_HELD")
+    return None
+
+
+def committed_runner_held(root: Path, code: str = "HEAD") -> tuple[str, ...]:
+    """`RUNNER_HELD` as the selected trusted commit declares it (read, never executed)."""
+    declared = []
+    for path in committed_runner_files(root, code):
+        parts = declared_runner_held(git_out(root, "show", f"{code}:{path}"), path)
+        if parts is not None:
+            declared.append(parts)
+    if not declared:
+        raise Failed("committed scripts/stage2.py declares no RUNNER_HELD")
+    if len(declared) > 1:
+        raise Failed("more than one committed runner file declares RUNNER_HELD")
+    return declared[0]
 
 
 def committed_decided_prefixes(root: Path, code: str = "HEAD") -> list[str]:

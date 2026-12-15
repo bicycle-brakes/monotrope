@@ -1,0 +1,279 @@
+# The runner's module map (spec runner-modules; plans/changes/runner-modules/design.md, "Module map").
+# One entry per module: its purpose, whether it performs effects for others, and the top-level
+# definitions of scripts/stage2.py it takes, as of the commit below. Every cut edits this file in
+# its own pull request; tests/test_runner_modules_contract.py compares it with the tree.
+# Levels are not declared: the test derives them from the imports.
+schema_version: 1
+next_cut: stage2_findings
+commit: 62259246bf17c3c7780decf4ef8133e3a165dc4d
+facade:
+  purpose: "The one entry point: it parses the verb, dispatches, and forwards moved names."
+  effects: true
+  definitions: [VERBS, main, _terminate, _run, session, codex_rule_problems, prepare_explore, explore,
+    prepare_loop, _fresh_run_state, review_loop, _review_round, STARTUP_CWD]
+modules:
+  stage2_errors:
+    purpose: "The refusal, failure and control-flow exception classes."
+    effects: false
+    definitions: [CleanStop, Refused, CallFailed, NotStarted, CheckpointRolledBack, CheckpointStampRefused,
+      RestorationRefused, StepTimedOut, CallTimedOut, MalformedAnswer, AdmissionRefused, Terminated, WholeChange,
+      FreeStageUnavailable, STOP_CODE, StopReported]
+  stage2_git:
+    purpose: "The one way the runner starts git."
+    effects: true
+    definitions: [resolve_git, GIT, refuse_repository_git, GIT_SECONDS, GitRun, run_git, git_error_text,
+      _git_output, _git_bytes]
+  stage2_clock:
+    purpose: "The one clock boundary and the date stamp."
+    effects: true
+    definitions: [ClockReading, clock_now, today, stamp_updated, utc_now, monotonic_now]
+  stage2_files:
+    purpose: "The atomic write and append, and the path and Pi constants."
+    effects: true
+    definitions: [REPO_ROOT, PI_TOOLS_DIR, PI_WRAPPER, PI_MANIFEST, PI_PACKAGE, _pi_pin, PI_VERSION, PI_TOOLS,
+      PI_VERSION_SECONDS, FINDINGS_STATE_FORM, PI_DISCOVERY_SECONDS, PI_AGENT_SETTINGS, append, write_atomic]
+  stage2_findings:
+    purpose: "Parse and render the finding tables and enforce the mechanism-column contract."
+    effects: false
+    definitions: [SEVERITIES, ROW_COLUMNS, RELEASED_COLUMNS, LOOP_ID, FINDING_ID, FROM_LINE, NOT_ROWS_NOTE, _PIPE,
+      split_row, loose_table_line, row_like_loose_line, _furniture, review_severity, parse_rows,
+      split_guard_evidence, MECHANISM_NAME, AMBIGUITY_MARK, _MECHANISM_TAIL, normalize_mechanism,
+      _mechanism_name_problem, mechanism_suffix, mechanism_exempt, mechanism_problem, mechanism_of_row,
+      mechanism_history, render_table, answer_parts, quote_reviewer, _QUOTED_SPAN, RELEASE_HEADING, KEPT_FROM,
+      answer_block, GUARD_EVIDENCE_LINE, _GUARD_PATH, _GUARD_NAME, _GUARD_SEPARATOR]
+  stage2_diff:
+    purpose: "Build the bounded review diffs and split them into chunks."
+    effects: true
+    definitions: [FREE_DIFF_MAX_LINES, FREE_DIFF_MAX_TOTAL, REVIEW_DIFF_MAX_LINES, FREE_DIFF_SKIP_PARTS,
+      FREE_DIFF_TEXT_SUFFIXES, _looks_binary, _free_candidate, _merge_base, _bound_hunks, bounded_review_diff,
+      diff_header_path, review_diff_chunks, free_diff, change_diff, _DIFF_GIT_HEADER, _diff_header_paths,
+      drop_evidence_files, paid_review_diff]
+  stage2_models:
+    purpose: "Model and endpoint constants, endpoint terms, the price ladder and the Go dispatch."
+    effects: true
+    definitions: [GLM_FLASH, GLM, SUBSCRIPTION_TERMS_ENDPOINTS, FLASH_SIZE, HAIKU, SONNET, CODEX_EFFORTS, CODEX,
+      OPUS, OPENCODE, GLM_BASE_URL, ZEN, producer_for, endpoint_entry, _terms, terms_today, terms_problem,
+      subscription_terms_problem, subscription_terms_warnings, TERMS_WARNING_DAYS, _terms_warning_evidence,
+      capture_terms_warnings, retain_terms_warnings, _address_notice_evidence, capture_address_notices,
+      retain_address_notices, terms_warnings, dispatch_go, request_value, ordered_models, unvalued_models,
+      unread_catalog_ids, cheapest_notice, ladder, review_members, paid_problem, skipped_models]
+  stage2_recovery:
+    purpose: "Decide whether a restore is safe and restore work input and lifecycle fields."
+    effects: true
+    definitions: [RESTORATION_PARENT_LINK_LIMIT, restoration_parent_problem, refuse_unsafe_recovery, alias_changed,
+      changed_alias_problem, preflight_recovery, restore_work_input, frontmatter_fields, lifecycle_snapshot,
+      lifecycle_header_end, reapply_lifecycle_fields, restore_lifecycle_fields, restoration_line,
+      preserve_attempt_failure, LIFECYCLE_FIELDS, LIFECYCLE_DOCS, LIFECYCLE_LABEL, LIFECYCLE_UNCHANGED,
+      RESTORATION_PREFIX, AliasBaseline]
+  stage2_secrets:
+    purpose: "Read credentials, scrub them and build the filtered environments of a foreign call."
+    effects: true
+    definitions: [secrets_path, _secret_entries, read_secret, CREDENTIAL_NAME, secret_values, FRAGMENT,
+      _fragment_pattern, credential_spans, replace_credential, scrub, protect_diagnostics, _rule_spans,
+      _protect_diagnostics, protect_files, foreign_env, glm_env, caller_claude_profile, subscription_claude_env,
+      ENV_ALLOW, GLM_MODEL_VARIABLES, GLM_CONTEXT_TOKENS, reviewer_key]
+  stage2_preconditions:
+    purpose: "What every call checks before it starts, and the checked prompt."
+    effects: true
+    definitions: [CLASSES, SWARM_CLASSES, Context, entry_problem, excluded_problem, declaration_problem,
+      public_declaration_problem, _artefact_bead, _spec_bead, folder_of, preflight, findings_header,
+      checked_prompt, call_line, begin_call, begin_work_call, phase_prompt, prompt_input, work_prompt,
+      declared_class, READ_REQUEST, ANSWER_FORMAT, MECHANISM_ROW_INSTRUCTIONS, FORMAT_REMINDER, LANGUAGE_REMINDER]
+  stage2_attempt_state:
+    purpose: "The state of one work attempt in the worktree: saved, restored and evidenced."
+    effects: true
+    definitions: [ATTEMPT_FILES, UNREADABLE, tool_state, _is_cache_path, _unlink_cache, tool_problem, changed_paths,
+      file_inventory, ignore_rules_state, attempt_new_files, _attempt_new_files, remove_stray_files,
+      intend_new_files, drop_intended, derived_leftover, _STAMP_DATE, _mask_stamp, refuse_preexisting,
+      ignored_snapshot, SAVE_IDENTITY, save_attempt, alias_baseline, plan_baseline_restore, save_answer_evidence,
+      restore_baseline, restore_after_inventory_failure, remove_changed_credential, record_credential_scan_skips,
+      credential_message, worktree_tree, attempt_files, NO_WORK, _minus_time_body, LedgerClearing,
+      ClearingEvidence, capture_ledger_clearing, _clearing_records, _undo_ledger_clearing, attempt_has_work,
+      put_back_lines, _PATH_PREFIX_CHARS, _PATH_NAME_CHARS, _root_spellings, findings_root_markers,
+      _neutralize_spelling, neutralize_findings_paths, attempt_block, quote_block, STOP_LABELS, STOP_QUOTE_LINES,
+      stop_report_start, earlier_edits]
+  stage2_process:
+    purpose: "Start and contain one child process group."
+    effects: true
+    definitions: [_LIVE_GROUPS, _LIVE_LOCK, _LAUNCH_STOPPED, KILL_DRAIN_SECONDS, kill_live, TERMINATING_SIGNALS,
+      defer_launch_signals, _lock_fds, launch, last_error_line, TOOL_SECONDS, runner_env]
+  stage2_research_publish:
+    purpose: "Read, check and publish a research record's header."
+    effects: true
+    definitions: [RESEARCH_TITLE, RESEARCH_OPENING_END, _header_field_spans, research_visible_text,
+      skeleton_notices, _notice_pattern, research_opening_notices, _without_skeleton_opening, RESEARCH_PROGRAMS,
+      research_producers, research_header_producers, research_producer_field, research_publication,
+      publish_research]
+  stage2_timelog:
+    purpose: "Write and correct the time entries of a change's time log."
+    effects: true
+    definitions: [TIME_HEADING, time_log, time_entry, scope_in_time_line, with_time_entry, insert_before_time,
+      persist_time_entry, mark_time_entry_rejected]
+  stage2_free_stage:
+    purpose: "The free stage's rule, admission, catalog, overlay store and discovery."
+    effects: true
+    definitions: [free_rule_problems, free_rule, free_admission_problem, parse_catalog, MODEL_ID, free_policy,
+      free_selection, free_drops, select_free, overlay_store, overlay_ids, OVERLAY_FIELDS, activate_overlay,
+      check_overlay, dropped_notice, discover_free]
+  stage2_loop_record:
+    purpose: "Read and write the review-loop record and resolve its rows."
+    effects: true
+    definitions: [STATE_KEY, STATE_LINE, RESTART_LINE, SUPERSEDED_CLAUSE, SUPERSEDED_RESTART_LINE,
+      ARCHIVE_DIR_NAME, ARCHIVE_PATH_FORM, MANIFEST_NAME, STAGING_PREFIX, NO_LOOP_LINE,
+      RELEASE_LINE, NO_LOOP, RELEASE_END, DIGEST_KEY, DIGEST_LINE, LOOP_AUDIT_LINE, NO_ROUND_KEY, NO_ROUND_LINE,
+      QUOTE_LINE_CHARS, RECORD_HEADING, RECORD_INTRO, _last_release, _last_restart, record_digest,
+      released_digest, record_identity, released_identity, matches_released_identity, worktree_digests,
+      record_keys_of_worktrees, other_record_keys, classified_foreign_records, foreign_record_refusal,
+      pending_audit_calls, lost_record_refusal, restart_floor, restarted_fresh, superseded_release_refusal,
+      findings_rows, ResolvedFindingRow, resolve_finding_rows, repair_targets, LEGACY_FIXED, legacy_completed,
+      record_base, record_key, record_dir, lock_path, holding_key, holding_record, holding_supersession,
+      read_record, _record_lines, marks_a_test, record_rows, undecided, taken_awaiting_refusal, undecided_refusal,
+      ROUND_ID, round_rows, accepted_row, ORIGIN_VALUE, origin_refusal, target_origin_refusal, CUT_LINE,
+      cut_rounds, released_cut_rounds, round_was_cut, clean_round, fix_r_only, history_rounds, new_state,
+      lens_order, stages_of, next_stage, model_admission_problem, stage_is_eligible, passed_over_models,
+      publish_next_step, drop_next_step, replace_record, write_round, read_state, persist_run_state,
+      record_mechanism_history, returning_mechanism_notices,
+      highest_assigned_round, rounds_run, kept_lines]
+  stage2_verify:
+    purpose: "Verify an attempt: derived files, format, cheap checks, test selection, gates and the full check."
+    effects: true
+    definitions: [RUFF, FORMAT_DIRS, RUFF_COMMANDS, FORMAT_LABEL, FORMAT_COMMIT_HEADING, RUFF_CHECK,
+      RUFF_FORMAT_CHECK, PYTEST, CHEAP_LABEL, TARGETED_LABEL, SCOPE_LABEL, SCOPE_COMMIT_HEADING,
+      SHARED_INFRASTRUCTURE, FINDINGS_RESTORED, FINDINGS_RESTORED_NOTICE, VERIFY_SECONDS, TARGETED_PYTEST_SECONDS,
+      RED_SECTION_LINES, RED_TOTAL_LINES, TAIL_LINES, GATE_START, GATE_END, STDERR_LINES, _frame_lines, _shrink,
+      red_sections, trusted_registry, _ATTEMPT_STAMPS, prepare_derived, verify_evidence, verify_evidence_text,
+      _gate_argv, gate_env_path, _scheduled_verify, format_targets, _not_run, _LINE_BREAK_ESCAPES, _one_line,
+      format_step, _cheap_evidence, _cheap_ruff, _is_test_module, FAILED_LINE, failed_test_ids, _ledger_entries,
+      _test_functions, _top_level_names, _id_stands, _standing_names, ledger_standings, _changed_test_ids,
+      selected_tests, cheap_checks, must_run_refs, repair_must_run_refs, MUST_RUN_DELEGATED,
+      MUST_RUN_COMMANDS_COMMON, MUST_RUN_COMMANDS, MUST_RUN_DELEGATED_REPAIR, Targeted, _baseline_inventory,
+      new_code_without_test, GateCommand, _parse_gate_command, _linked_tests, targeted_selection, scope_text,
+      fallback_text, targeted_pytest_env, _gate_child_env, RunEveryGate, SHELL_CANNOT_RUN, run_gates,
+      _checked_tree, run_targeted, _targeted_commands, full_verify, _targeted_body, verify_attempt]
+  stage2_checkpoint:
+    purpose: "Commit an attempt as a checkpoint: runner-held paths, stamps and contributors."
+    effects: true
+    definitions: [RUNNER_HELD, _human_decided_prefixes, _held_prefixes, uncommittable, _commit_instant,
+      _stamp_for_checkpoint, _held_at, _refresh_stamps, _rerun_attempt_stamps, checkpoint_assistants, Contribution,
+      checkpoint_contributors, _commit_checkpoint, checkpoint]
+  stage2_calls:
+    purpose: "The model launch paths and their time limits."
+    effects: true
+    definitions: [REVIEWER_MINUTES, CLEAN_CODE, CODEX_ASK_RULE, fail, failed_with_answer_file, thread_id,
+      CALL_LIMIT_DEFAULTS, CALL_LIMIT_MAXIMUM, _ACTIVE_CALL_LIMIT, call_limits, call_limit, call_scope,
+      TIMEOUT_LINE_FORMAT, timeout_line, record_timeout, covered_call, restore_timeout_prefix, timed_launch,
+      run_codex, require_pi, remaining, run_reviewer, run_swarm, WORK_READ_TOOLS, WORK_WRITE_TOOLS,
+      run_work_model]
+  stage2_loop_release:
+    purpose: "Release, retire, restart and supersede a loop record."
+    effects: true
+    definitions: [release_block, released_overlap_refusal, superseded_by, release, _release_locked,
+      remove_loop_record, retire_stage, restart_loop, archived_round_floor, _supersession_archive_name,
+      _write_supersession_manifest, _supersession_resumes, _move_archive_entry, _supersede_accounting_line,
+      supersede_loop, _supersede_loop_locked, _supersede_request_refusal, release_loop]
+  stage2_red_first:
+    purpose: "The red-first proof against a private repository copy of the attempt tree."
+    effects: true
+    definitions: [GUARD_SWITCH, RED_FIRST_MINUTES, RED_PROBE_NAME, RED_PROBE_SOURCE, red_first_python,
+      _ref_targets, _red_report_bytes, _red_own_selector, _red_record_fault, RED_DIAGNOSTIC_LINES,
+      RED_DIAGNOSTIC_CHARS, RED_DIAGNOSTIC_MARKER, _red_record_selected, _red_failing_cases,
+      _red_pre_record_diagnostic, _remove_private, _private_repository, _proof_ref_targets,
+      _proof_reference_guard, GUARD_SOURCE_PROBE_SOURCE, _attempt_tree_proof, fixed_test_proof, guard_test_proof,
+      _red_first_refusal, red_first]
+  stage2_explore:
+    purpose: "The helpers of the explore verbs."
+    effects: true
+    definitions: [EXPLORER_ROLE, _PATH_TOKEN, names_a_repository_file, seat_choice, quote_research_records]
+  stage2_review_focus:
+    purpose: "The focused-review state of a loop run."
+    effects: true
+    definitions: [FREE_REVIEW_BODY, focused_review_requirements, focused_free_review_body, free_round_prompt,
+      loop_round_prompt, FREE_PROBE_HEAD, free_probe_prompt, _implementer_families, _reachable_models, _seat_lens,
+      _focused_snapshot, _focused_lenses_pending, _focused_round_pending, _round_lens, _decision_rows,
+      _status_category, _decision_row, final_repair_refusal, mechanism_link_refusal, record_mechanism_link,
+      _focused_run_state, record_defect_group, focused_report, _lens_state_for_decision, preparation_refusal]
+  stage2_repair_scope:
+    purpose: "Parse a finding's Where cell, derive the repair scope and list the hand steps."
+    effects: true
+    definitions: [_WHERE_TOKEN_SPLIT, where_locations, repair_scope_locations, repair_scope, within_scope,
+      where_is_test_only, _WHERE_RANGE_ONLY, _where_line_span, where_places, HAND_STEP_HEADING, HAND_STEP_REASON,
+      _WHERE_LOCATION, _WHERE_LINK, _WHERE_TRAILING, _WHERE_URL, WhereTracking, where_tracking, _where_token_path,
+      where_named_paths, where_named_tokens, repair_hand_rows, hand_step_listing, _HAND_BULLET, listed_hand_steps,
+      _names_id, without_held_answer_lines]
+  stage2_spec_review:
+    purpose: "The mandatory spec review: its blocks, staleness, admission and verb."
+    effects: true
+    definitions: [spec_review_answer_format, SPEC_REVIEW_ANSWER_FORMAT, LEGACY_SPEC_REVIEW_DAY, FRONT_MATTER,
+      FINGERPRINT_LINE, REVIEW_COMMIT_LINE, PHASE2A_DAY, SPEC_AUDIT_LINE, NO_FINDING_ANSWER, RECHECK_MARKER,
+      spec_body_of, spec_body_bytes, spec_body_fingerprint, spec_review_prompt, spec_review_call_config,
+      SpecReviewBlock, _stored_rows, spec_review_blocks, open_ambiguity_rows, review_rounds, DETAIL_MARK,
+      OPEN_DECISIONS_HEADING, NONE_OPEN_LINE, DETAIL_ANSWER_LINE, DETAIL_ELIGIBLE_SEVERITIES, OpenDecisionsSection,
+      open_decisions_section, _line_text, detail_answer_row, eligible_detail_row, spec_body_versions,
+      spec_last_commit_day, spec_body_history_after_review, body_edits_after_review, detail_body_transition,
+      DetailOutcome, detail_outcome, legacy_currency_problem, qualifying_reviews, review_staleness,
+      ReviewAdmission, review_admission, _review_part, readable_review, pause, FOURTH_ROUND_TITLE,
+      FURTHER_ROUND_TITLE, ROUND_GRANT, round_authorized, review_round_open, round_record_headings,
+      next_round_remedy, ambiguity_settled, write_review_block, require_committed_review_spec, run_fallback_review,
+      FLASH_HEADING, FLASH_RECORD_KEY, FLASH_FREE_LABEL, FLASH_SKIPS_BEFORE_OPUS, FLASH_DETAIL_LINES, FlashRole,
+      first_round_declaration, flash_prompt, flash_blocks, flash_detail_rows, require_flash_settled, flash_reason,
+      run_flash_pass, run_flash_round, write_flash_block, first_round_gate, spec_review, spec_review_inventory]
+  stage2_entry_gate:
+    purpose: "The entry preflight of draft, implement and repair."
+    effects: true
+    definitions: [CARD_LABELS, CARD_PROBLEM, card_problem, document_gates, document_gate_env,
+      STAGE2_ENTRY_PREFLIGHT, PREFLIGHT_LABEL, PREFLIGHT_TAG, ENTRY_HEADING, ENTRY_SECONDS, entry_gate_selection,
+      _FIX_COMMAND, _FRONTMATTER_KINDS, _FRONTMATTER_FINDING, _PLANS_FINDING, _REGISTRY_FINDING, _DANGLING_FINDING,
+      _CONTINUITY_MISSING_ADR, _CONTINUITY_ADR, _CONTINUITY_TARGET, _ADR_ANCHOR, _ADR_CHANGE, _MINIMUM_CLASSES,
+      _MINIMUM_FINDING, _CLAIM_ANSWER_FINDING, _CLAIM_PATH_FINDING, _HANDOFF_FINDING, _HANDOFF_RECORD,
+      _HANDOFF_SPEC, _repo_rel, _line_matches, _bullets, _registry_paths, _frontmatter_paths, _dangling_beads_paths,
+      _continuity_paths, _adr_answers_paths, _change_folders, _interview_paths, _question_context_paths,
+      _ledger_paths, _research_handoff_paths, _GATE_PATH_READERS, _gate_failure_paths, _UNMEASURED_LINES,
+      _gate_unmeasured, _gate_fix_commands, _adr_held_in_base, draft_entry_scope, implement_entry_scope,
+      repair_entry_scope, refuse_unclean_tree, entry_preflight, hand_step_gate_problems, document_scope_text]
+  stage2_review_phase6:
+    purpose: "The phase-6 review: language check, scope, budget, verdict and marks."
+    effects: true
+    definitions: [GERMAN_WORDS, GERMAN_MIN_WORDS, GERMAN_RATIO_DENOMINATOR, _CODE_LIKE_TOKEN,
+      _LETTER_WORD, PHASE6_GUARD_EVIDENCE, PHASE6_GUARD_INSTRUCTION, PHASE6_ANSWER_FORMAT,
+      PHASE6_MECHANISM_ANSWER_FORMAT, MARK_FORMAT, VERDICT_LINE, VERDICT_START, REVIEWED_COMMIT_KEY, SESSION_LINE,
+      ROUNDS_LINE, CUT_ROUNDS_LINE, ROUND_HEADING, recorded_2a_session, rejected_review_block, german_score,
+      german_verdict, phase6_rows, one_line, language_replacement, review_audit_only, review_tree_standing,
+      require_fresh_full_verification, PHASE6_HEADING, PHASE6_ROUTE_KEY, PHASE6_ROUTE_LINE, phase6_route_line,
+      _phase6_verdicts, _phase6_run, phase6_budget, save_phase6_budget, unresolved_phase6_ids,
+      record_phase6_exception, WHOLE_CHANGE_SCOPE, ReviewScope, _preceding_phase6_block, _disputed_loop_rows,
+      _repair_files, review_scope, review, _review_verdict, parse_marks, fill_marks]
+  stage2_repair_check:
+    purpose: "Check a repair answer against the taken findings and mark repaired rows."
+    effects: true
+    definitions: [FIXED_TEST, _test_ref_problem, fixed_status, status_anchors, _anchors_problem, guard_authorised,
+      only_scan_records_added, findings_body_problem, check_repair_answer, defines_test, _read_quietly,
+      _require_unchanged_resolved_row, mark_repaired_findings, require_unchanged_repair_rows, mark_repaired_record,
+      _mark_record_rows]
+  stage2_review_loop:
+    purpose: "The loop rounds' helpers and the probe verb."
+    effects: true
+    definitions: [_RATE_LIMITED, rate_limited, _changed_paths, _revision, _input_revision, _availability_configured,
+      _prepare_again, _redraw_waiting_lenses, _draw_free_round, _guard_focused_run, _name_next_step,
+      _retry_and_substitute, _resumed_seats, _save_answered_seats, _record_round_evidence, _free_admission, probe]
+  stage2_attempt_loop:
+    purpose: "The attempt loop shared by implement and repair."
+    effects: true
+    definitions: [reject_checkpoint_attempt, run_attempts]
+  stage2_triage:
+    purpose: "The verb triage."
+    effects: true
+    definitions: [TRIAGE_STATUSES, triage_status, _write_triage_row, triage]
+  stage2_draft:
+    purpose: "The verb draft."
+    effects: true
+    definitions: [NEW_ADR, DRAFT_PROMPTS, DRAFT_RULES, draft_prompt, put_back, draft_keep, answer_is_owed,
+      refuse_unreadable_statements, verify_draft, draft]
+  stage2_implement:
+    purpose: "The verb implement and its prompt."
+    effects: true
+    definitions: [implementation_prompt, RESTART_IMPLEMENT_ADVICE, implement]
+  stage2_repair:
+    purpose: "The verb repair and its prompt."
+    effects: true
+    definitions: [RAISING_FAULT_SENTENCE, REPAIR_ANSWER, REPAIR_VERIFICATION, REPAIR_FORMAT,
+      REPAIR_FORMAT_FILE_TOOLS, REPAIR_SCOPE_RULE, repair_prompt, repair]
