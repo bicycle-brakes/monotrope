@@ -210,3 +210,188 @@ Stage-2 call, 2026-12-15: review-loop · endpoint opencode-go · model mimo-v2.6
 Stage-2 call, 2026-12-15: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1713 files, 8208 commits, 12 rules.
 
 Stage-2 call, 2026-12-15: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1713 files, 8208 commits, 12 rules.
+
+Stage-2 call, 2026-12-15: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1713 files, 8210 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/probe.py` +39 -37
+> - `tests/test_kit.py` +2 -2
+> - `tests/test_kit_probe.py` +30 -3
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/kit-probe-truncated-report/plan.md, plans/changes/kit-probe-truncated-report/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         spec = importlib.util.spec_from_file_location("workflow_kit_probe", REPO_ROOT / "scripts/kit/probe.py")
+>         module = importlib.util.module_from_spec(spec)
+> >       spec.loader.exec_module(module)
+>
+> tests/test_workflow_entry.py:539: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> <frozen importlib._bootstrap_external>:999: in exec_module
+>     ???
+> <frozen importlib._bootstrap>:488: in _call_with_frames_removed
+>     ???
+> scripts/kit/probe.py:507: in <module>
+>     @dataclass
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:1275: in dataclass
+>     return wrap(cls)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:1265: in wrap
+>     return _process_class(cls, init, repr, eq, order, unsafe_hash,
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:983: in _process_class
+>     and _is_type(type, cls, dataclasses, dataclasses.KW_ONLY,
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> annotation = 'dict[str, bool]', cls = <class 'workflow_kit_probe.Cases'>
+> a_module = <module 'dataclasses' from '/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py'>
+> a_type = <dataclasses._KW_ONLY_TYPE object at 0x105d25e80>
+> is_type_predicate = <function _is_kw_only at 0x105d59f80>
+>
+>     def _is_type(annotation, cls, a_module, a_type, is_type_predicate):
+>         # Given a type annotation string, does it refer to a_type in
+>         # a_module?  For example, when checking that annotation denotes a
+>         # ClassVar, then a_module is typing, and a_type is
+>         # typing.ClassVar.
+>     
+>         # It's possible to look up a_module given a_type, but it involves
+>         # looking in sys.modules (again!), and seems like a waste since
+>         # the caller already knows a_module.
+>     
+>         # - annotation is a string type annotation
+>         # - cls is the class that this annotation was found in
+>         # - a_module is the module we want to match
+>         # - a_type is the type in that module we want to match
+>         # - is_type_predicate is a function called with (obj, a_module)
+>         #   that determines if obj is of the desired type.
+>     
+>         # Since this test does not do a local namespace lookup (and
+>         # instead only a module (global) lookup), there are some things it
+>         # gets wrong.
+>     
+>         # With string annotations, cv0 will be detected as a ClassVar:
+>         #   CV = ClassVar
+>         #   @dataclass
+>         #   class C0:
+>         #     cv0: CV
+>     
+>         # But in this example cv1 will not be detected as a ClassVar:
+>         #   @dataclass
+>         #   class C1:
+>         #     CV = ClassVar
+>         #     cv1: CV
+>     
+>         # In C1, the code in this function (_is_type) will look up "CV" in
+>         # the module and not find it, so it will not consider cv1 as a
+>         # ClassVar.  This is a fairly obscure corner case, and the best
+>         # way to fix it would be to eval() the string "CV" with the
+>         # correct global and local namespaces.  However that would involve
+>         # a eval() penalty for every single field of every dataclass
+>         # that's defined.  It was judged not worth it.
+>     
+>         match = _MODULE_IDENTIFIER_RE.match(annotation)
+>         if match:
+>             ns = None
+>             module_name = match.group(1)
+>             if not module_name:
+>                 # No module name, assume the class's module did
+>                 # "from dataclasses import InitVar".
+> >               ns = sys.modules.get(cls.__module__).__dict__
+> E               AttributeError: 'NoneType' object has no attribute '__dict__'. Did you mean: '__dir__'?
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:749: AttributeError
+> =========================== short test summary info ============================
+> FAILED tests/test_workflow_entry.py::test_missing_workflow_start_fails_outside_kit_probe
+> 1 failed, 472 passed in 11.23s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/kit-probe-truncated-report/attempt-1-20261215T002646639522Z-66a72fae.md
+> ```
+
+Stage-2 call, 2026-12-15: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1713 files, 8210 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/probe.py` +14 -5
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/kit-probe-truncated-report/plan.md, plans/changes/kit-probe-truncated-report/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [ 15%]
+> .......................................................F................ [ 30%]
+> ........................................................................ [ 45%]
+> ........................................................................ [ 60%]
+> ........................................................................ [ 76%]
+> ........................................................................ [ 91%]
+> .........................................                                [100%]
+> =================================== FAILURES ===================================
+> __________________ test_the_kit_does_not_describe_the_phases ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_the_kit_does_not_describe_the_phases() -> None:
+>         """The kit calls the workflow, it does not describe it.
+>     
+>         The same rule as for the wrapper from `wei1` (AK-2 there): a second
+>         description of the seven phases is the second list, and the second list is
+>         always the one that goes stale.
+>         """
+>         dateien = _kit_dateien()
+>         assert dateien, "no kit file found — then this test checks nothing (RB-G7)"
+>         for p in dateien:
+>             text = p.read_text(encoding="utf-8").lower()
+>             # A reference to a prompt file name ("01-explore.md") is not a
+>             # description of the phase — it points to the one list instead of
+>             # opening a second. That is exactly what the kit should do. Without this
+>             # separation the test went red because `REIST_NICHT` names six test
+>             # cases whose pytest ID carries the prompt file name.
+>             text = re.sub(r"\d\d-[a-z]+\.md", "", text)
+>             # The same holds for the two helper definitions' file names in a pytest
+>             # case ID (`explorer.md`, `reviewer.md`, bead coding-harness-9ll).
+>             text = re.sub(
+>                 r"(tests\.test_model_endpoints::"
+>                 r"test_every_agent_model_resolves_to_a_declared_endpoint\[)"
+>                 r"(?:explorer|reviewer)\.md(?=-[^\]\n]+\])",
+>                 r"\1",
+>                 text,
+>             )
+>             genannt = [ph for ph in PHASEN if ph in text]
+> >           assert len(genannt) < 5, (
+>                 f"{p.relative_to(REPO_ROOT)} names {len(genannt)} of the seven phase names "
+>                 f"({', '.join(genannt)}) — that reads like a second description. "
+>                 "Refer to prompts/ or docs/WORKFLOW.md."
+>             )
+> E           AssertionError: scripts/kit/probe.py names 5 of the seven phase names (spec, plan, implement, review, commit) — that reads like a second description. Refer to prompts/ or docs/WORKFLOW.md.
+> E           assert 5 < 5
+> E            +  where 5 = len(['spec', 'plan', 'implement', 'review', 'commit'])
+>
+> tests/test_kit.py:288: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_kit.py::test_the_kit_does_not_describe_the_phases - Asserti...
+> 1 failed, 472 passed in 10.17s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/kit-probe-truncated-report/attempt-2-20261215T002646639522Z-66a72fae.md
+> ```
+
+Stage-2 call, 2026-12-15: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1713 files, 8210 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/probe.py` +0 -5
+> - `tests/test_kit_probe.py` +0 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/kit-probe-truncated-report/plan.md, plans/changes/kit-probe-truncated-report/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L5-3: the anchors' runs show 1 distinct failing case(s), but the Where cell lists 2 places; every place needs its own failing case on the baseline or planted run
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/kit-probe-truncated-report/attempt-3-20261215T002646639522Z-66a72fae.md
+> ```
