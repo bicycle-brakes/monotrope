@@ -126,3 +126,73 @@ Spec review commit: 229c407401585002b8e6afbdf8239fc50056cb4a
 | O2-5 | MINOR | SPEC | base | spec.md criterion 7 and its refutation; criterion 1's refutation | Criterion 7 cannot go red for a timeout reported too early. Its refutations are: blocking past the timeout by more than 5 seconds, an exit other than 3, and a missing still-active line. Take `wait --timeout 60 ID` on a job that runs for ten minutes. An implementation that prints the still-active line and exits 3 after one second passes all three. Criterion 1's "a call that returns while the job is still active" cannot catch it either, because every timeout is such a return. | Opus | in spec — [DETAIL] O2-5 in the spec's Open decisions | — |
 | O2-6 | MINOR | SPEC | base | spec.md criterion 13; decisions.md, third `[DETAIL]` (the schema uses only the engine's types); `scripts/next_step.py` `_type_ok` | The schema engine supports only integer, string, array and object, and raises `InvalidNextStep` on any other type, `boolean` included. Criterion 13 puts each pull request's draft flag, a boolean on GitHub, into the document that `--json` hands to programs. The spec settles the null cases (`none` for a missing rollup, an empty queue) but not this boolean. The builder has to invent its form: a string value, a key present only on drafts, or an untyped `enum`. Each choice gives a program reading `--json` a different field for a pull request that is not a draft. | Opus | in spec — [DETAIL] O2-6 in the spec's Open decisions | — |
 | O2-7 | MINOR | SPEC | base | spec.md criteria 13 and 20; Open decisions, `[DETAIL]` on 100 pull requests and queue entries | With more than 100 open pull requests or queue entries, the builder has to decide two things. First, which 100 are kept. The spec names no order for the query, so the connection's default order decides whether the newest pull requests (the ones a night run opens) are dropped. Second, whether the text shows the reported total. Criterion 20 lists the header and the row lines but not the "more than 100" note that criterion 13 puts in the document. Input: a stand-in answer with 150 open pull requests. The default text may then print 100 lines with no sign that 50 are missing. | Opus | in spec — [DETAIL] O2-7 in the spec's Open decisions | — |
+
+Stage-2 call, 2026-12-15: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1731 files, 8270 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +5 -1
+> - `plans/changes/night-status/plan.md` +9 -9
+> - `scripts/ci_gates.py` +1 -1
+> - `scripts/jobs.py` +144 -3
+> - `scripts/kit/manifest.yaml` +1 -1
+> - `tests/test_jobs.py` +252 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_jobs.py:1124:47: ARG001 Unused function argument: `state`
+>      |
+> 1124 | def test_wait_blocks_until_the_named_job_ends(state: Path, monkeypatch, capsys) -> None:
+>      |                                               ^^^^^ ARG001
+> 1125 |     """Fault: wait returns while the job runs, omits the state or the recorded exit (`signal 15` included), or
+> 1126 |     reports a job lost whose record shows it finished (criterion 1)."""
+>      |
+>
+> tests/test_jobs.py:1153:47: ARG001 Unused function argument: `state`
+>      |
+> 1153 | def test_wait_on_an_ended_job_reports_at_once(state: Path, capsys) -> None:
+>      |                                               ^^^^^ ARG001
+> 1154 |     """Fault: wait blocks on a finished job or prints another report than the one for a job that ends
+> 1155 |     during the call (criterion 2)."""
+>      |
+>
+> tests/test_jobs.py:1166:55: ARG001 Unused function argument: `state`
+>      |
+> 1166 | def test_wait_without_id_reports_the_first_job_to_end(state: Path, monkeypatch, capsys) -> None:
+>      |                                                       ^^^^^ ARG001
+> 1167 |     """Fault: wait returns when a job started after the call ends, waits for every active job, or among two jobs
+> 1168 |     found ended in one reading reports the later one (criterion 3)."""
+>      |
+>
+> tests/test_jobs.py:1205:52: ARG001 Unused function argument: `state`
+>      |
+> 1205 | def test_wait_without_id_and_no_active_job_refuses(state: Path, capsys) -> None:
+>      |                                                    ^^^^^ ARG001
+> 1206 |     """Fault: wait without an id blocks or exits other than 2 when no job is active (criterion 4)."""
+> 1207 |     code, out, err = call_wait(capsys)
+>      |
+>
+> tests/test_jobs.py:1239:45: ARG001 Unused function argument: `state`
+>      |
+> 1239 | def test_wait_exit_follows_the_reported_job(state: Path, capsys) -> None:
+>      |                                             ^^^^^ ARG001
+> 1240 |     """Fault: exit 0 for a job that finished with exit 1 (or a signal, failed start, lost), or exit 1 for a
+> 1241 |     job that finished with exit 0 (criterion 6)."""
+>      |
+>
+> tests/test_jobs.py:1259:50: ARG001 Unused function argument: `state`
+>      |
+> 1259 | def test_wait_timeout_exits_3_while_the_job_runs(state: Path, capsys) -> None:
+>      |                                                  ^^^^^ ARG001
+> 1260 |     """Fault: wait blocks past the timeout, comes back earlier than the given seconds, exits other than 3 or
+> 1261 |     names only one of two awaited jobs (criterion 7)."""
+>      |
+>
+> Found 6 errors.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-status/attempt-1-20261215T184639538010Z-06ddf647.md
+> ```
+
+Stage-2 call, 2026-12-15: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1731 files, 8270 commits, 12 rules.
