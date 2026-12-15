@@ -406,7 +406,7 @@ Stage-2 call, 2026-12-15: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | scripts/kit/probe.py:779; scripts/_verdict.py:173; tests/test_kit_probe.py:492 | When pytest writes a carriage return, CRLF, or another character recognized by `splitlines()` to either stream and leaves no readable report, the normal probe changes that output into rendered lines. For example, `a\rb` becomes `a` and `b` on separate lines, while `--messen` preserves the carriage return. The normal verdict therefore does not show the required unfiltered tail, and the two modes do not present the same detail text. The newline test checks the in-memory detail, not the normal rendered output. Mechanism: rendered-stream-normalization; Choke point: Verdict.render (criteria 4 and 5) | Codex | taken — repair in scripts/kit/probe.py only, not in the shared scripts/_verdict.py: before a stream tail becomes a finding's detail, write every character other than the line feed that `str.splitlines()` treats as a line end (carriage return, vertical tab, form feed, the file, group and record separators, next line, line separator, paragraph separator) in its visible backslash escape, in the normal verdict and under `--messen` alike, so both modes show the same text and `Verdict.render` splits only at line feeds; the test asserts on the rendered normal output and on the `--messen` output | — |
+| P6-1 | MAJOR | SPEC | base | scripts/kit/probe.py:779; scripts/_verdict.py:173; tests/test_kit_probe.py:492 | When pytest writes a carriage return, CRLF, or another character recognized by `splitlines()` to either stream and leaves no readable report, the normal probe changes that output into rendered lines. For example, `a\rb` becomes `a` and `b` on separate lines, while `--messen` preserves the carriage return. The normal verdict therefore does not show the required unfiltered tail, and the two modes do not present the same detail text. The newline test checks the in-memory detail, not the normal rendered output. Mechanism: rendered-stream-normalization; Choke point: Verdict.render (criteria 4 and 5) | Codex | fixed — tests/test_kit_probe.py::test_report_failure_escapes_line_boundaries_in_both_modes | — |
 
 Reviewed commit: ac272adf8ba7bab91d7ae6a54535bfc98a522edc
 
@@ -514,3 +514,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-15: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1719 files, 8238 commits, 12 rules.
+
+Stage-2 call, 2026-12-15: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1719 files, 8240 commits, 12 rules.
+
+Runner restoration, 2026-12-15: repair · attempt 1 · route codex — lifecycle fields: plans/changes/kit-probe-truncated-report/plan.md, plans/changes/kit-probe-truncated-report/spec.md — unchanged

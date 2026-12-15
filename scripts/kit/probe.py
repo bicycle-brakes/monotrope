@@ -528,7 +528,21 @@ def _cut(text: str) -> str:
 
 def _stream(label: str, text: str) -> str:
     """One output stream under its label, with a marked tail or an empty note."""
-    return f"{label}:\n{_cut_marked(text, 0) if text else '(empty)'}"
+    escapes = str.maketrans(
+        {
+            "\r": r"\r",
+            "\v": r"\v",
+            "\f": r"\f",
+            "\x1c": r"\x1c",
+            "\x1d": r"\x1d",
+            "\x1e": r"\x1e",
+            "\x85": r"\x85",
+            "\u2028": r"\u2028",
+            "\u2029": r"\u2029",
+        }
+    )
+    tail = _cut_marked(text, 0).translate(escapes) if text else "(empty)"
+    return f"{label}:\n{tail}"
 
 
 def _report_failure(

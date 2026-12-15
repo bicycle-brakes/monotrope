@@ -502,4 +502,25 @@ def test_report_failure_preserves_child_newlines(tmp_path: Path, monkeypatch: py
         patch.setattr(probe.subprocess, "run", child)
         cases = probe._faelle(tmp_path)
     detail = _report_finding(cases, "missing").detail
-    assert "pytest standard output:\na\rb\r\nc�\npytest standard error:\nx\ry\r\nz\nreport:" in detail
+    assert "pytest standard output:\na\\rb\\r\nc�\npytest standard error:\nx\\ry\\r\nz\nreport:" in detail
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_report_failure_escapes_line_boundaries_in_both_modes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], stream: str
+) -> None:
+    raw = "a\rb\r\nc\vd\fe\x1cf\x1dg\x1eh\x85i\u2028j\u2029k"
+    visible = r"a\rb\r" + "\n" + r"c\vd\fe\x1cf\x1dg\x1eh\x85i\u2028j\u2029k"
+    cases = _reported(tmp_path, monkeypatch, None, **{stream: raw})
+    label = "pytest standard output" if stream == "stdout" else "pytest standard error"
+    monkeypatch.setattr(probe, "fahre", lambda: cases)
+    monkeypatch.setattr(sys, "argv", ["probe.py"])
+    assert probe.main() != 0
+    normal = capsys.readouterr()
+    assert f"{label}:\n      " + visible.replace("\n", "\n      ") in normal.out
+    assert normal.err == ""
+    monkeypatch.setattr(sys, "argv", ["probe.py", "--messen"])
+    assert probe.main() != 0
+    measured = capsys.readouterr()
+    assert f"{label}:\n{visible}" in measured.err
+    assert measured.out == ""
