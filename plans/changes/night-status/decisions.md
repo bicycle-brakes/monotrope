@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.16
@@ -68,3 +68,5 @@ Shall the status command read the watch session's notes file as its record, and 
 [DETAIL] Phase 4 of slice 1 runs again as `stage2.py implement night-status --stage2-off "<reason>"`, Sonnet 5.5 only, after implement job 20261215T184539Z-448231 failed: its Sonnet attempt on six ruff ARG001 findings, its Codex fallback at the call. Reason: the Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes that fallback; the orchestrating session decided it (2026-12-15), and the same rule stands in that change's plan for its own slices. A new run starts without the earlier attempt's diagnostics (`run_attempts` begins with an empty list) and from the restored tree.
 
 Correction (2026-12-15): commit 7d0c5c609 says the setup-hook test `tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit` also fails on the base under load; that was not measured — on the base `b0c8340de` it passed 6 of 6 runs, and it failed 2 of 13 runs only on the tree with slice 1's attempt, during higher machine load. The attempt of implement job 20261215T220149Z-5f742a is kept at `refs/wip/night-status/implement-20261215T220149Z-5f742a` (`b8ec185c4`, also on origin), and the worktree is back at the branch head for a rerun.
+
+[DETAIL] Phase 4b of slice 1 pauses after focused round 2 of five lenses (2026-12-16), before rounds 3 to 5. Reason: both rounds admitted 0 of 19 rows, every one refused as "no file and line", because the focused round's prompt (`scripts/stage2.py` `prompt_for`, `ANSWER_FORMAT`, `MECHANISM_ROW_INSTRUCTIONS`, `focused_review_requirements`) never asks for `path:line` in the Where cell while `stage2_review_lenses.admit_loop_rows` requires it; three more rounds would consume their lenses as clean on no evidence, which only a maintainer `--restart` undoes. The fix lies in `scripts/stage2.py`, outside this lane; the orchestrating session decides how the loop goes on.
