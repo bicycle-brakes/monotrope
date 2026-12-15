@@ -69,3 +69,29 @@ On 2026-12-15, research found that the local gate runner forwards gate output in
 [DETAIL] Count lines in the retained combined output, including a final unterminated line; this gives the reader a reproducible count. Preserve each stream's contents and combine them in the order received; concurrent writes have no guaranteed cross-stream ordering.
 
 [DETAIL] Use a two-hour phase-4 appetite including repair: it bounds this local change without expanding its scope.
+
+[DETAIL] F1-1, F4-3, F5-3: the file lies in the per-checkout git directory that `git rev-parse --git-dir` names (in a linked worktree its own `.git/worktrees/<name>`), as `verify-output/<gate id>.log`; the printed path is absolute.
+
+[DETAIL] F1-3, F4-5: one file per gate id and checkout; each run replaces it whole by writing a temporary file and renaming it, so the file always holds one complete run's output, never a mix of two runs.
+
+[DETAIL] F1-2, F3-1, F4-2, F5-2: the count, the excerpt and the path go to the run's standard output, beside the frames; for a summarized gate nothing of its output reaches the run's standard error.
+
+[DETAIL] F1-4, F4-4, F5-1: for a local nonblocking gate the live relay goes to the file instead of the console; the console sees its output only through the summary after the gate ends. Blocking gates and `--ci` keep the live relay as today.
+
+[DETAIL] F3-3, F5-5: replacing "in the order received" above, the file holds the gate's standard output whole, then its standard error whole, each under its own label line; the count and the excerpt read them in that order, standard output first.
+
+[DETAIL] F1-5, F3-4, F4-1: the excerpt is exactly the first min(total, 20) lines in that order; a test of 25 lines expects lines 1 to 20 and no other.
+
+[DETAIL] F4-9: every excerpt line is printed with a two-space indent, so no printed summary line can start with `── [`; the file keeps the lines unchanged.
+
+[DETAIL] F1-7: any byte counts as output, so a gate that prints only a line break has one line; a gate with no byte on either stream prints no summary and leaves no file, and a file of an earlier run for that gate is removed.
+
+[DETAIL] F1-8, F5-4: the file holds everything the runner received; output the runner drops after `OUTPUT_DRAIN_SECONDS` is missing there as it is missing on the console today, and the drop notice stays on standard error. An interrupted gate keeps what arrived in its file, and the run prints the summary before the interruption goes on.
+
+[DETAIL] F3-2, F4-6: if the file cannot be written, the gate's output is printed in full as today, one line on standard error names the path and the error, and the gate's verdict and the run's exit status do not change.
+
+[DETAIL] F4-7: the rule holds for every local call of `run_verification`, also the runner's in-process call with an injected executor, whose returned output is handled like the relayed one; `scripts/stage2.py` itself is not changed.
+
+[DETAIL] F4-8: under `--ci` no file is written.
+
+[DETAIL] F1-9: criterion 7 is also refuted when a gate is left out or runs in another order, or when the run's exit status differs from today's for the same gate results.
