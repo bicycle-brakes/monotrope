@@ -44,6 +44,8 @@ Measured and estimated on 2026-12-15 at commit `7fd9e1cf2`:
 4. `docs/WORKFLOW.md`, "Detached runner jobs": one sentence after the paragraph's `jobs.py list` sentence — a session that waits for a job calls `python3 scripts/jobs.py wait <id>` (or without an id for the first active job to end), in the harness's background mode, instead of looping over `sleep` and `list`.
 5. `plan.md`: turn the slice-1 ledger lines from "not yet written" into test entries once the tests exist.
 
+A test that takes a fixture only for its effect (for example `state`) names it with `@pytest.mark.usefixtures(...)`, not as an unused argument: ruff ARG001 refuses the argument, and on 2026-12-15 it rejected the first attempt of implement job 20261215T184539Z-448231 for six such tests.
+
 ## Slice 2 — the status command (criteria 10 to 20)
 
 1. `tests/test_status.py`: write the slice-2 tests first. A stand-in `gh` is an executable script in a temporary folder that the command finds through a `--gh` option (default `gh`), the way `scripts/pr_sync.py` takes one; it prints a fixed GraphQL answer, exits 1, sleeps past the limit, or prints non-JSON, and counts its own calls in a file. Job records, a lanes file, a `next.json` and run directories are planted under a temporary `XDG_STATE_HOME`; times are set with `os.utime` and the command takes `--now` (an ISO time, for tests only) so the 24-hour and 60-minute limits are tested without sleeping.
