@@ -357,3 +357,25 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > ```
 
 Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision · leak check clean over 1731 files, 8282 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1731 files, 8285 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1731 files, 8285 commits, 12 rules.
