@@ -1050,6 +1050,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/census-attribution-forms/research.md`](changes/census-attribution-forms/research.md) | draft | none | 2026-12-14 | coding-harness-w5wi |
 | [`changes/census-attribution-forms/spec.md`](changes/census-attribution-forms/spec.md) | draft | done | 2026-12-14 | coding-harness-w5wi |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
+| [`changes/derived-metadata/research-evidence/a5f9342d4cf19c56b3356ae4eee5e5b5.md`](changes/derived-metadata/research-evidence/a5f9342d4cf19c56b3356ae4eee5e5b5.md) | draft | none | 2026-12-15 | coding-harness-91bf |
 | [`changes/derived-metadata/research.md`](changes/derived-metadata/research.md) | draft | none | 2026-12-15 | coding-harness-91bf |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
