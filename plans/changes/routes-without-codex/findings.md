@@ -345,6 +345,8 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T222000741348Z-7c56e9b8.md
 > ```
 
+Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8286 commits, 12 rules.
+
 Loop restarted: 2026-12-16 after round 0 — superseded record routes-without-codex@509d394e (rounds 0, archived at ${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2-superseded/routes-without-codex@ce04225b@2026-12-16T10-10-55Z/routes-without-codex@509d394e), audit calls 0 — decisions.md#Q-7: slice 1 is cut into three pull requests; the run over the whole slice-1 diff is archived, and 1a's loop starts fresh
 
 Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8319 commits, 12 rules.

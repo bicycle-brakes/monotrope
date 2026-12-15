@@ -40421,6 +40421,291 @@ def test_phase6_verdict_block_names_opus_and_its_call_id(world: World, monkeypat
     assert replaced and third[1] == third[2] != replaced[1], third[3]
 
 
+def bare_answer(findings: list[str]) -> str:
+    """A six-cell answer whose rows lack the `Mechanism:` suffix."""
+    return "\n".join("| " + " | ".join(cells) + " |" for cells in finding_rows(findings))
+
+
+@pytest.mark.parametrize("save", ["saved", "save-fails"])
+def test_phase6_language_retry_is_one_fresh_call_with_the_first_answer(
+    world: World, monkeypatch: pytest.MonkeyPatch, save: str
+) -> None:
+    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): the retry prompt drops the first answer, or a failed
+    save does not fail."""
+    if save == "save-fails" and not plant_requested():
+
+        def failing_save(*_args: object, **_kwargs: object) -> str:
+            raise stage2.CallFailed("disk full")
+
+        monkeypatch.setattr(stage2, "save_answer_evidence", failing_save)
+    elif plant_requested():
+        real = stage2.run_work_model
+
+        def stripped(ctx, prompt, *args, **kwargs):
+            if prompt.startswith(stage2.LANGUAGE_REMINDER):
+                prompt = prompt.replace(GERMAN_ANSWER, "")
+            return real(ctx, prompt, *args, **kwargs)
+
+        monkeypatch.setattr(stage2, "run_work_model", stripped)
+    assert run_language_review(world, [opus(GERMAN_ANSWER), opus(ENGLISH_ANSWER)]) == 0
+    calls = world.calls("claude")
+    if save == "save-fails":
+        assert len(calls) == 1, "a retry followed a failed save"
+        return
+    assert len(calls) == 2, "the German verdict was not retried exactly once"
+    assert_phase6_call(calls[1])
+    prompt = prompt_of(calls[1])
+    assert GERMAN_ANSWER in prompt, "the retry prompt lacks the first answer"
+    assert stage2.PHASE6_MECHANISM_ANSWER_FORMAT in prompt and prompt.startswith(stage2.LANGUAGE_REMINDER)
+
+
+def test_phase6_replacement_without_mechanism_keeps_the_first_verdict(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): a replacement without the suffix is accepted."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "mechanism_problem", lambda _cells: None)
+    assert run_language_review(world, [opus(GERMAN_ANSWER), opus(bare_answer(ENGLISH_FINDING))]) == 0
+    text = world.text()
+    block = verdict_block(text)
+    assert "Baum" in block and "Rejected phase-6 answer" not in text, "the first verdict was removed"
+    assert "Language notice:" in block and "malformed" in block, "the notice is missing"
+
+
+def test_phase6_replacement_repairs_a_first_answer_without_mechanism(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): the language check is bypassed, so the first answer is
+    refused."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "german_verdict", lambda _rows: False)
+    ids = iter(["a" * 12, "b" * 12])
+    monkeypatch.setattr(stage2, "phase6_call_id", lambda: next(ids))
+    assert run_language_review(world, [opus(bare_answer(GERMAN_FINDING)), opus(ENGLISH_ANSWER)]) == 0
+    text = world.text()
+    block = verdict_block(text)
+    assert "| E1 |" in block and "Baum" not in block, "the replacement was not recorded"
+    assert re.search(rf"^Phase 6 verdict: opus {'b' * 12}, ", text, re.M), "the verdict names another call"
+
+
+@pytest.mark.parametrize("case", ["retry-failed", "retry-malformed", "no-retry"])
+def test_phase6_first_answer_without_mechanism_is_refused_under_its_call_id(
+    world: World, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """Criterion 13. Planted fault (STAGE2_PLANT_FAULT=1): the mechanism contract is not checked."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "mechanism_problem", lambda _cells: None)
+    ids = iter(["a" * 12, "b" * 12])
+    monkeypatch.setattr(stage2, "phase6_call_id", lambda: next(ids))
+    if case == "no-retry":
+        first = bare_answer(ENGLISH_FINDING)
+        steps = [opus(first)]
+    else:
+        first = bare_answer(GERMAN_FINDING)
+        retry = {"stdout": "", "exit": 1} if case == "retry-failed" else opus("Nothing to add.")
+        steps = [opus(first), retry]
+    assert run_language_review(world, steps) == 1
+    assert len(world.calls("claude")) == len(steps)
+    text = world.text()
+    assert not re.search(r"^(## Phase 6|Phase 6 verdict:)", text, re.M), "the answer was recorded as a verdict"
+    assert re.search(r"^## Rejected phase-6 answer — Opus 5\.5, \d{4}-\d{2}-\d{2}$", text, re.M)
+    assert f"(call id: {'a' * 12})" in text, "the block does not name the call whose answer it keeps"
+    for line in first.splitlines():
+        assert f"> {line}" in text, "the refused answer is not kept"
+
+
+def test_phase6_verdict_steps_record_each_failure(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): a malformed answer is accepted as a verdict."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "phase6_rows", lambda _answer: [])
+    scope_commit(world, "src/tracked.py", "A = 1\n")
+
+    def attempt(*steps: dict) -> tuple[int, int]:
+        before = len(world.calls("claude"))
+        world.script(claude=list(steps))
+        commit_review_findings(world)
+        code = world.run("review")
+        return code, len(world.calls("claude")) - before
+
+    # A failed verdict call: the call line stands alone, and no retry follows.
+    assert attempt({"stdout": "", "exit": 1}) == (1, 1)
+    text = world.text()
+    assert ": review · " in text
+    assert "## Phase 6" not in text and "## Rejected phase-6 answer" not in text
+
+    # A malformed first answer: one rejected block, no retry.
+    assert attempt(opus("I could not review this.")) == (1, 1)
+    text = world.text()
+    assert text.count("## Rejected phase-6 answer") == 1 and not re.search(r"^## Phase 6", text, re.M)
+
+    # A tree changed during the call: no verdict.
+    assert attempt(opus(rows(1), plant={"src/tracked.py": "A = 2\n"})) == (1, 1)
+    assert not re.search(r"^## Phase 6", world.text(), re.M), "a verdict followed a changed tree"
+    git(world.root, "checkout", "--quiet", "--", "src/tracked.py")
+
+    # A failed retry: the first verdict stands with its notice.
+    assert attempt(opus(GERMAN_ANSWER), {"stdout": "", "exit": 1}) == (0, 2)
+    block = verdict_block(world.text())
+    assert "Baum" in block and "the replacement call" in block and "failed" in block
+
+    # A refused verdict call: no call at all and no call line.
+    scope_commit(world, "src/leak.txt", f"{LEAK}\n")
+    commit_review_findings(world)
+    lines = world.text().count(": review · ")
+    assert attempt(opus("No finding.")) == (2, 0)
+    assert world.text().count(": review · ") == lines, "a refused call left a call line"
+
+
+def test_phase6_refused_language_retry_writes_nothing(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): the refusal is caught and the first answer recorded."""
+    if plant_requested():
+        real = stage2.language_replacement
+
+        def swallowing(ctx, answer, rows_, call_id, notices):
+            try:
+                return real(ctx, answer, rows_, call_id, notices)
+            except stage2.Refused:
+                return answer, rows_, call_id, None
+
+        monkeypatch.setattr(stage2, "language_replacement", swallowing)
+    first = opus(GERMAN_ANSWER, plant={"src/leak.txt": f"{LEAK}\n"})
+    assert run_language_review(world, [first, opus(ENGLISH_ANSWER)], record=True) == 2
+    (call,) = world.calls("claude")
+    assert world.text() == call["findings"], "something was written to findings.md after the refusal"
+    assert world.record().exists()
+
+
+def test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): the diff is dropped from the marks prompt."""
+    if plant_requested():
+        real = stage2.run_work_model
+
+        def without_diff(ctx, prompt, *args, **kwargs):
+            if prompt.startswith(stage2.MARK_FORMAT):
+                prompt = prompt.replace("## The diff", "")
+            return real(ctx, prompt, *args, **kwargs)
+
+        monkeypatch.setattr(stage2, "run_work_model", without_diff)
+    scope_commit(world, "src/marked.py", "MARKED = 1\n")
+    steps = [opus(GERMAN_ANSWER), opus(ENGLISH_ANSWER), opus("L1-1: agree")]
+    assert run_language_review(world, steps, record=True) == 0
+    calls = world.calls("claude")
+    assert len(calls) == 3, "not exactly one marks call followed the release"
+    marks = calls[2]
+    assert_phase6_call(marks)
+    prompt = prompt_of(marks)
+    assert prompt.startswith(stage2.MARK_FORMAT) and stage2.WHOLE_CHANGE_SCOPE in prompt
+    assert "\n## The diff\n" in prompt and "+MARKED = 1" in prompt
+    assert "- L1-1 [" in prompt, "a released row is missing"
+    verdict = prompt.partition("The verdict:\n\n")[2].partition(f"\n\n{stage2.WHOLE_CHANGE_SCOPE}")[0]
+    assert verdict == ENGLISH_ANSWER, "the verdict section carries more or less than the reviewer's answer"
+
+    def block(text: str) -> str:
+        return text[text.index("## Phase 6 — ") : text.index(stage2.RELEASE_HEADING)]
+
+    assert block(marks["findings"]) == block(world.text()), "the marks call changed the verdict block"
+
+
+@pytest.mark.parametrize("case", ["refused", "failed", "partial", "empty"])
+def test_phase6_failed_marks_call_keeps_verdict_and_release(
+    world: World, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): rows are marked otherwise than the case states."""
+    if plant_requested():
+        if case in ("refused", "failed"):
+            real_begin = stage2.begin_call
+
+            def marking_first(ctx, verb, *args, **kwargs):
+                if verb == "review (loop marks)":
+                    stage2.fill_marks(ctx.findings, ["L1-1", "L1-2"], {})
+                return real_begin(ctx, verb, *args, **kwargs)
+
+            monkeypatch.setattr(stage2, "begin_call", marking_first)
+        else:
+            monkeypatch.setattr(stage2, "fill_marks", lambda *_args: None)
+    verdict = opus(rows(1), plant={"src/leak.txt": f"{LEAK}\n"}) if case == "refused" else opus(rows(1))
+    marks = {
+        "refused": opus("L1-1: agree"),
+        "failed": {"stdout": "", "exit": 1},
+        "partial": opus("L1-1: agree"),
+        "empty": opus(""),
+    }[case]
+    world.write_record([("L1-1", "taken — test_a", "no"), ("L1-2", "rejected — out of scope", "")])
+    world.script(claude=[verdict, marks])
+    commit_review_findings(world)
+    assert world.run("review") == {"refused": 2, "failed": 1, "partial": 0, "empty": 0}[case]
+    text = world.text()
+    assert re.search(OPUS_VERDICT, text, re.M) and "| X1 |" in text, "the verdict was undone"
+    assert stage2.RELEASE_HEADING in text and not world.record().exists(), "the release was undone"
+    cells = [stage2.split_row(line) for line in text.splitlines()]
+    released = {row[0]: row[9] for row in cells if row and len(row) == 10 and row[0].startswith("L1-")}
+    expected = {
+        "refused": ("—", "—"),
+        "failed": ("—", "—"),
+        "partial": ("agree", "no answer"),
+        "empty": ("no answer", "no answer"),
+    }[case]
+    assert (released["L1-1"], released["L1-2"]) == expected
+
+
+def test_old_codex_phase6_records_still_read(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 14. Planted fault (STAGE2_PLANT_FAULT=1): the merge gate reads only an `opus` verdict line."""
+    import enqueue_pr
+
+    if plant_requested():
+        only_opus = re.compile(r"Phase 6 verdict: opus [^\n]*")
+        monkeypatch.setattr(enqueue_pr, "VERDICT_LINE", only_opus)
+    call = (
+        "Stage-2 call, 2026-10-12: review · endpoint openai-codex · model gpt-6.1-terra · "
+        "leak check clean over 1 files, 1 commits, 1 rules."
+    )
+
+    def attributed() -> list[tuple[str, str | None, str]]:
+        parsed = stage2.findings_reader.parse_findings(world.text(), change="demo", path="findings.md")
+        return [(row.id, row.model, row.status) for row in stage2.findings_reader.attribute_rows(parsed)]
+
+    scope_world(world, before=(call,))
+    old_block = enqueue_pr.last_phase6_block(world.text())
+    assert old_block and enqueue_pr.phase6_problems(old_block) == [], "the old verdict is refused"
+    old_rows = attributed()
+    assert old_rows == [("F-1", "gpt-6.1-terra", FIXED)]
+
+    prompt, _line = scope_review(world, rows(1))
+    assert SCOPED_START in prompt, "the old block is not the preceding block of the re-check"
+    new_block = enqueue_pr.last_phase6_block(world.text())
+    assert new_block and new_block[0].startswith("## Phase 6 — Opus 5.5, ")
+    assert not any("verdict line" in problem for problem in enqueue_pr.phase6_problems(new_block))
+    both = attributed()
+    assert both[: len(old_rows)] == old_rows, "a new block changed the old rows' attribution"
+    assert [(row[0], row[1]) for row in both[len(old_rows) :]] == [("X1", "claude-opus-5-5")]
+
+
+def night_rule_one(text: str) -> str:
+    """Night-run rule 1 of `docs/WORKFLOW.md`, flattened."""
+    section = text.partition("\n### Night runs\n")[2]
+    return flat(section.partition("\n1. ")[2].partition("\n2. ")[0])
+
+
+def test_night_rule_parks_the_lane_on_a_spent_claude_budget() -> None:
+    """Criterion 19. Planted fault (STAGE2_PLANT_FAULT=1): the lane ends the run instead of going on."""
+    rule = night_rule_one((REPO_ROOT / "docs" / "WORKFLOW.md").read_text(encoding="utf-8"))
+    if plant_requested():
+        rule = rule.replace("goes on when the window renews", "ends the night run")
+    for needle in (
+        "draft, implement, repair or phase-6 step",
+        "budget window is spent",
+        "the lane parks with the reason and goes on when the window renews",
+        "No substitute model takes the step, and no question goes to the maintainer.",
+        "This rule does not cover the spec review (phase 2a): its declared fallback through Pi stays",
+    ):
+        assert needle in rule, needle
+    for forbidden in ("Codex", "Sonnet", "Haiku", "Opus 5", "GLM", "DeepSeek"):
+        assert forbidden not in rule, forbidden
+    assert rule.count("spec review") == 1
+
+
 def phase6_route_places() -> dict[str, tuple[str, str]]:
     """Each routing file's phase-6 sentence, pinned: the text flattened and the words that name Opus 5.5 there."""
     pinned = {
