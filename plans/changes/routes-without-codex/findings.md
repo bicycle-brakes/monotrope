@@ -344,3 +344,5 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > 2 failed, 202 passed in 40.30s
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T222000741348Z-7c56e9b8.md
 > ```
+
+Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8286 commits, 12 rules.

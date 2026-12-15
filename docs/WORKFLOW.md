@@ -2834,17 +2834,12 @@ A night run works its queue alone and sequentially; two standing rules
 (maintainer, 2026-10-26; bead coding-harness-yuw.4) keep it moving where a
 day session would ask:
 
-1. **Codex at capacity:** wait four minutes and retry once. If the retry
-   fails too, Sonnet 5.5 takes that one step — a repair through
-   `stage2.py repair <change> --stage2-off "<REASON>"`, a phase-6 review or
-   re-check through a read-only Sonnet 5.5 sub-agent whose rows the
-   orchestrator records unchanged, in the runner's form: the block ends
-   with `Reviewed commit: <full sha of the reviewed head>` and, when no row
-   is found, the line `Sonnet reported no finding.`, so
-   `scripts/enqueue_pr.py` reads it like a runner verdict. A re-check on this path follows
-   "What a phase-6 re-check reads", and the request and the block state its scope. The step carries a note with the reason,
-   and the run continues. The runner automates this once bead
-   coding-harness-m98e lands.
+1. **A spent Claude budget:** when the Claude call of a draft, implement,
+   repair or phase-6 step fails because the plan's budget window is spent,
+   the lane parks with the reason and goes on when the window renews. No
+   substitute model takes the step, and no question goes to the maintainer.
+   This rule does not cover the spec review (phase 2a): its declared fallback
+   through Pi stays ("When Opus fails") (maintainer, 2026-12-15).
 2. **A further case of the same mechanism at a phase-6 re-check:** record
    the finding and take the structural remedy that closes the mechanism at
    one choke point, recorded in the bead notes and named in the handover
