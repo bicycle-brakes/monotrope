@@ -500,51 +500,56 @@ def schreibe_besitzer(ziel: Path) -> str:
 TEXT_HEAD = 500
 TEXT_TAIL = 1500
 # How much of each pytest output stream a report failure shows, counted from the end.
-STREAM_TAIL = 1500
 # What opening, reading or parsing the report raises; the last two come from the XML declaration's encoding.
 REPORT_ERRORS = (OSError, ET.ParseError, ValueError, LookupError)
 
 
-class Cases(dict[str, bool]):
-    """Pass and fail state per case; `details` holds the failure texts of the red ones, in report order.
+class Cases:
+    """The case map and its evidence, including any report failure, travel together."""
 
-    `report_failure` is the title and detail of the finding when pytest left no readable report.
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, cases: dict[str, bool] | None = None) -> None:
+        self.cases = {} if cases is None else cases
         self.details: dict[str, list[str]] = {}
         self.report_failure: tuple[str, str] | None = None
 
 
-def _cut(text: str) -> str:
-    """One element's text, cut in the middle if it is longer than the limit."""
-    excess = len(text) - TEXT_HEAD - TEXT_TAIL
+def _cut_marked(text: str, head: int) -> str:
+    excess = len(text) - head - TEXT_TAIL
     if excess <= 0:
         return text
-    return f"{text[:TEXT_HEAD]}\n… {excess} characters left out …\n{text[-TEXT_TAIL:]}"
+    prefix = text[:head] + "\n" if head else ""
+    return f"{prefix}… {excess} characters left out …\n{text[-TEXT_TAIL:]}"
+
+
+def _cut(text: str) -> str:
+    """One element's text, cut in the middle if it is longer than the limit."""
+    return _cut_marked(text, TEXT_HEAD)
 
 
 def _stream(label: str, text: str) -> str:
-    """One output stream under its label: whole, or its marked tail, or a note that it is empty."""
-    if not text:
-        return f"{label}:\n(empty)"
-    excess = len(text) - STREAM_TAIL
-    if excess > 0:
-        text = f"… {excess} characters left out …\n{text[-STREAM_TAIL:]}"
-    return f"{label}:\n{text}"
+    """One output stream under its label, with a marked tail or an empty note."""
+    return f"{label}:\n{_cut_marked(text, 0) if text else '(empty)'}"
 
 
-def _report_failure(result: subprocess.CompletedProcess[str], error: Exception | None) -> tuple[str, str]:
+def _report_failure(
+    result: subprocess.CompletedProcess[bytes], error: Exception | None, report: Path
+) -> tuple[str, str]:
     """Title and detail for a report that is missing (`error` is None) or unreadable."""
     state = "missing" if error is None else "unreadable"
     signal = f" (signal {-result.returncode})" if result.returncode < 0 else ""
     # The reason stands last: the runner keeps only the last lines of a red gate.
-    ending = [f"report: junit.xml is {state}"]
+    ending = [f"report: {report.name} is {state}"]
     if error is not None:
         ending.append("read error: " + " ".join(str(error).splitlines()))
     ending.append(f"pytest exit code: {result.returncode}{signal}")
-    streams = [_stream("pytest standard output", result.stdout), _stream("pytest standard error", result.stderr)]
+
+    def decoded(value: bytes | str) -> str:
+        return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value
+
+    streams = [
+        _stream("pytest standard output", decoded(result.stdout)),
+        _stream("pytest standard error", decoded(result.stderr)),
+    ]
     return f"the probe's pytest report is {state}", "\n".join(streams + ending)
 
 
@@ -580,15 +585,13 @@ def _faelle(ziel: Path) -> Cases:
         ],
         cwd=ziel,
         capture_output=True,
-        encoding="utf-8",
-        errors="replace",
         env=umgebung,
     )
     aus = Cases()
     try:
         wurzel = ET.parse(bericht).getroot()
     except REPORT_ERRORS as error:
-        aus.report_failure = _report_failure(result, None if isinstance(error, FileNotFoundError) else error)
+        aus.report_failure = _report_failure(result, None if isinstance(error, FileNotFoundError) else error, bericht)
         return aus
     for fall in wurzel.iter("testcase"):
         name = f"{fall.get('classname', '')}::{fall.get('name', '')}"
@@ -596,7 +599,7 @@ def _faelle(ziel: Path) -> Cases:
         uebersprungen = any(k.tag == "skipped" for k in fall)
         if uebersprungen:
             continue
-        aus[name] = not gescheitert
+        aus.cases[name] = not gescheitert
         # A failed call with a failing teardown is two report entries under one name: collect, never replace.
         for element in fall:
             if element.tag not in ("failure", "error"):
@@ -669,9 +672,12 @@ def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
         )
 
     faelle = fahre() if faelle is None else faelle
-    if isinstance(faelle, Cases) and faelle.report_failure:
-        v.block(*faelle.report_failure)
+    evidence = faelle
+    result = faelle if isinstance(faelle, Cases) else Cases(faelle)
+    if result.report_failure:
+        v.block(*result.report_failure)
         return v
+    faelle = result.cases
     if not faelle:
         v.block("the probe collected not a single test case; then it measures nothing (RB-G7)")
         return v
@@ -698,7 +704,7 @@ def pruefe(faelle: Cases | dict[str, bool] | None = None) -> Verdict:
         # The names stand last: a reader that keeps only the tail of a report still sees all of them.
         v.block(
             f"{len(unerklaert)} red case(s) without a declared reason",
-            _evidence(shown, faelle) + "\n\n" + name_block,
+            _evidence(shown, evidence) + "\n\n" + name_block,
         )
 
     # The third direction, found in a cross-reading on 2026-09-08: an entry whose
@@ -757,8 +763,8 @@ def main() -> int:
         if faelle.report_failure:
             print("\n".join(faelle.report_failure), file=sys.stderr)
             return 2
-        rot = sorted(n for n, ok in faelle.items() if not ok)
-        print(f"# {len(rot)} red of {len(faelle)}; set the reasons by hand")
+        rot = sorted(n for n, ok in faelle.cases.items() if not ok)
+        print(f"# {len(rot)} red of {len(faelle.cases)}; set the reasons by hand")
         print("REIST_NICHT: dict[str, str] = {")
         for n in rot:
             print(f'    {json.dumps(n)}: "bestand-dieses-repos",')

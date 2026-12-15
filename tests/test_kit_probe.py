@@ -141,7 +141,7 @@ def test_missing_failure_detail_is_reported(tmp_path: Path, monkeypatch: pytest.
 def test_plain_states_do_not_claim_an_empty_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 2, L3-1. Planted fault: a copied map loses the text and the note says the report held none."""
     cases = _cases(tmp_path, monkeypatch, [("tests.x::test_red", _element("failure", "E   assert 2 == 1"))])
-    detail = _unexpected(probe.pruefe(faelle=dict(cases))).detail
+    detail = _unexpected(probe.pruefe(faelle=dict(cases.cases))).detail
     note = f"{UNAVAILABLE} (the caller passed only pass and fail states)"
     assert detail.startswith(f"tests.x::test_red\n    {note}\n\n"), detail
 
@@ -198,7 +198,7 @@ def test_failure_details_do_not_change_probe_decisions(tmp_path: Path, monkeypat
     entries = [(name, _element("failure", f"detail of {name}")) for name in names]
     cases = _cases(tmp_path, monkeypatch, entries)
     with_details = probe.pruefe(faelle=cases)
-    without = probe.pruefe(faelle=dict(cases))
+    without = probe.pruefe(faelle=dict(cases.cases))
 
     assert with_details.exit_code() == without.exit_code() != 0
     assert [(f.level, f.message) for f in with_details.findings] == [(f.level, f.message) for f in without.findings]
@@ -401,7 +401,7 @@ def test_probe_pytest_remains_serial(tmp_path: Path, monkeypatch: pytest.MonkeyP
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(probe.subprocess, "run", fake_run)
-    assert probe._faelle(tmp_path) == {}, "no report was written, so no case is read"
+    assert probe._faelle(tmp_path).cases == {}, "no report was written, so no case is read"
     pytest_runs = [command for command in launched if command[1:3] == ["-m", "pytest"]]
     assert len(pytest_runs) == 1, launched
     (command,) = pytest_runs
@@ -468,3 +468,38 @@ def test_probe_preserves_explicit_python(
     expected = str(tmp_path / caller_value) if is_relative_path else caller_value
     assert environment.get("PYTHON") == expected
     assert "BEAD_RENDER" not in environment, "the child suite must not see this repository's tracker"
+
+
+def test_report_failure_survives_copy_of_case_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    original = _reported(tmp_path, monkeypatch, None)
+    assert hasattr(original, "cases"), "report failure must travel beside the case map"
+    copied = probe.Cases({**original.cases})
+    copied.report_failure = original.report_failure
+    assert copied.report_failure == original.report_failure and copied.report_failure is not None
+    assert copied != probe.Cases({})
+
+
+def test_copied_case_map_keeps_report_failure_in_verdict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import copy
+
+    original = _reported(tmp_path, monkeypatch, None)
+    assert hasattr(original, "cases"), "report failure must travel beside the case map"
+    copied = copy.copy(original)
+    copied.cases = {**original.cases}
+    _report_finding(copied, "missing")
+
+
+def test_report_failure_preserves_child_newlines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real_run = subprocess.run
+
+    def child(_command, *_args, **kwargs):
+        return real_run(
+            [sys.executable, "-c", "import os; os.write(1, b'a\\rb\\r\\nc\\xff'); os.write(2, b'x\\ry\\r\\nz')"],
+            **kwargs,
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(probe.subprocess, "run", child)
+        cases = probe._faelle(tmp_path)
+    detail = _report_finding(cases, "missing").detail
+    assert "pytest standard output:\na\rb\r\nc�\npytest standard error:\nx\ry\r\nz\nreport:" in detail

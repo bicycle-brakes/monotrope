@@ -550,6 +550,6 @@ def test_probe_junit_case_key_contract(
         patch.setattr(probe.subprocess, "run", run)
         cases = probe._faelle(tmp_path)
     spellings = {value for name, value in vars(probe).items() if name.startswith("BESITZER_FALL")}
-    assert spellings and spellings <= set(cases), f"declared {spellings}, the case map holds {set(cases)}"
-    verdict = _blockgruende(probe.pruefe(faelle={**GRUENE_FAELLE, **cases}))
+    assert spellings and spellings <= set(cases.cases), f"declared {spellings}, the case map holds {set(cases.cases)}"
+    verdict = _blockgruende(probe.pruefe(faelle={**GRUENE_FAELLE, **cases.cases}))
     assert ("did not pass in the probe" in verdict) is not passed

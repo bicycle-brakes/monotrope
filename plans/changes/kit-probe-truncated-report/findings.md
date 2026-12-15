@@ -126,7 +126,7 @@ Stage-2 call, 2026-12-15: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | scripts/kit/probe.py `_faelle` | When pytest writes `a\rb\r\nc` and leaves no readable report, the finding shows `a\nb\nc`: text-mode subprocess capture converts carriage returns and CRLF sequences before the tail is selected. The output must retain those characters, replacing only undecodable bytes. Mechanism: subprocess-newline-conversion; Choke point: `_faelle` (criterion 4) | Codex | taken | — |
+| P6-1 | MAJOR | SPEC | base | scripts/kit/probe.py `_faelle` | When pytest writes `a\rb\r\nc` and leaves no readable report, the finding shows `a\nb\nc`: text-mode subprocess capture converts carriage returns and CRLF sequences before the tail is selected. The output must retain those characters, replacing only undecodable bytes. Mechanism: subprocess-newline-conversion; Choke point: `_faelle` (criterion 4) | Codex | fixed — tests/test_kit_probe.py::test_report_failure_preserves_child_newlines | — |
 
 Reviewed commit: b6de6c9f3e072fafb2368a517b2c1829e4285db5
 
@@ -395,3 +395,7 @@ Stage-2 call, 2026-12-15: repair · attempt 3 · route stage-1 · endpoint claud
 > - L5-3: the anchors' runs show 1 distinct failing case(s), but the Where cell lists 2 places; every place needs its own failing case on the baseline or planted run
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/kit-probe-truncated-report/attempt-3-20261215T002646639522Z-66a72fae.md
 > ```
+
+Stage-2 call, 2026-12-15: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1713 files, 8211 commits, 12 rules.
+
+Runner restoration, 2026-12-15: repair · attempt 1 · route codex — lifecycle fields: plans/changes/kit-probe-truncated-report/plan.md, plans/changes/kit-probe-truncated-report/spec.md — unchanged
