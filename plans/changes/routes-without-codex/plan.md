@@ -19,7 +19,7 @@ tags: [plan, model-routing]
 
 ```text
 For you: The runner drafts, implements and repairs on Sonnet 5.5 and reviews phase 6 on Opus 5.5; no verb waits on Codex or GLM.
-Done when: Per slice, the registry parity test and that slice's new tests pass and make verify is green; slice 1's own phase 6 runs on Opus.
+Done when: Per slice, the registry parity test and that slice's new tests pass and make verify is green; slice 2's phase 6 is the runner's first Opus review.
 Appetite: 12 hours for phase 4 across the four slices, repairs included; stop at the limit.
 Not now: Removing the Codex code path, the ADR wording, the Ember seat, a writing Pi route, routes read from the registry, a probe before review.
 Pre-mortem: suppose it failed: most likely because slice 3's repair tests (186 red) outran one 60-minute attempt.
@@ -32,7 +32,7 @@ No `design.md`: a `bounded` change never runs phase 2b (`prompts/02b-design.md`,
 
 One attempt cannot carry this change. Measured on commit 6cf866d18 (2026-12-15) in a copy outside the worktree: changing only the route lists of `draft`, `implement` and `repair` turns 556 test cases red that pass without it (repair 186 test functions, implement 82, draft 60, others 15; 195 of them script or assert Codex in their own body, the rest through shared helpers). Phase 6 was not patched; 71 review tests script or assert Codex. An attempt has 60 minutes (`call_limits.implement`) and file tools only.
 
-So the change runs in four slices, one verb each, in this order, each with one `implement` run, its own phase 6 and its own decision pull request (`spec.md`, S-10):
+So the change runs in four slices, one verb each, in this order, each with one `implement` run, its own phase 6 and its own decision pull request (`spec.md`, S-10; `decisions.md#Q-3`). Slice 1's phase 6 is given by the Opus `reviewer` agent and recorded by the orchestrator, from slice 2 on by the runner's `review` verb (`decisions.md#Q-4`):
 
 1. **review** — phase 6 has no route that runs today, and every later slice needs it.
 2. **draft** — no draft route runs today; phases 2 to 3 are written by hand meanwhile.
@@ -54,30 +54,33 @@ An `implement` run carries out the first slice whose marker is missing from `scr
 Orchestrator, before the run (held):
 
 - `model-registry.yaml`: step `review` becomes endpoint `claude-code-plan`, model `claude-opus-5-5`, effort `high`, other fields unchanged; the header comment says a covered verb's limit is its `call_limits` entry in `model-endpoints.yaml` and gains a dated paragraph on this change.
-- `prompts/06-review.md`: Model, Scope, Session and verdict-first paragraphs name the Opus route, the diff in the prompt and a fresh call each time; "Input: the diff" says the runner puts it into the prompt.
+- `prompts/06-review.md`: every sentence that names Codex as phase 6's current model (Model, Scope, the recorded-2a-session sentence, Session, and "on the Codex path the runner does both") names the Opus route, the diff in the prompt and a fresh call each time; "Input: the diff" says the runner puts it into the prompt.
 - `prompts/02a-spec-review.md`: the sentence that gives phase 6 to Codex names Opus 5.5 through `review`.
+- `prompts/04-implement.md`: the sentence that calls the phase-6 re-check "a fresh read-only Codex session" names Opus 5.5, and "Codex and GLM report findings" names the phase-6 reviewer and the review loop's models.
 - `AGENTS.md`: "and reviews 6" moves to the Opus sentence (Opus 5.5 reviews 2a and 6), and "a fresh read-only Codex session" becomes a fresh read-only Opus 5.5 call; no new line.
 - `model-endpoints.yaml`: the `openai-codex` remark drops phase 6; the `opencode-go` remark's "the review (phase 6) on Codex" names Opus 5.5.
 - `.claude/agents/reviewer.md`: the description and body drop "when Codex is not available"; it is the by-hand phase-6 reviewer on the model the runner uses.
 
 Attempt:
 
-1. `tests/test_stage2.py`: write the slice-1 tests of the ledger (criteria 1, 7–15, 17).
+1. `tests/test_stage2.py`: write the slice-1 tests of the ledger (criteria 1, 7–15, 17, 19).
 2. `scripts/stage2.py`:
    - Add `OPUS_REVIEW = ("claude-code-plan", "claude-opus-5-5", "high")` beside `OPUS`.
    - Give `run_work_model` a keyword `allow_empty: bool = False`; with it, an empty answer is returned instead of failing ("the answer is empty").
-   - Add `phase6_call_id()`, a random 12-character hex id (`secrets.token_hex(6)`).
-   - Add `phase6_diff(root, scope)`: whole change `drop_evidence_files(change_diff(root))`; scoped re-check the output of `git log -p --first-parent --no-merges <span>` plus the names of every file `change_diff` touches. Never cut.
-   - `review_scope`: drop the sentence that tells the reviewer to run `git log -p`; keep range, repair files and addressed rows; carry the span for `phase6_diff`.
+   - Add `phase6_call_id()`, a random 12-character hex id (`secrets.token_hex(6)`), minted for the verdict call and for a language retry, not for the loop-marks call.
+   - Add `phase6_diff(root, scope)`. Whole change: `drop_evidence_files(change_diff(root))`. Scoped re-check: for each non-merge commit of `git rev-list --first-parent --no-merges <span>`, its header and `drop_evidence_files` of its patch, plus a list of its own, "Files the whole change touches", taken from the filtered whole-change diff. Never cut.
+   - `review_scope`: drop the sentence that tells the reviewer to run `git log -p`; keep range, "Files the repair changed" and addressed rows; carry the span for `phase6_diff`.
    - `review` and `_review_verdict`: `preflight` and `begin_call` use `OPUS_REVIEW`; the verdict prompt gains a section `## The diff` with `phase6_diff`; the call is `run_work_model(ctx, prompt, OPUS_REVIEW, writable=False, verb="review", allow_empty=True)` inside the existing `covered_call`, whose route becomes `OPUS_REVIEW[0]`. Delete the `recorded` parameter, `recorded_2a_session` and `SESSION_LINE`.
-   - `language_replacement`: one fresh call, same label `review (language retry)`; prompt `LANGUAGE_REMINDER`, the first answer, `PHASE6_MECHANISM_ANSWER_FORMAT`. Evidence token `phase6-language-<call id>-<stamp>`.
-   - Loop marks: one fresh call; prompt `MARK_FORMAT`, "the verdict below stands and is not changed", the verdict answer, the scope instruction with the same diff, the released rows, `READ_REQUEST`.
-   - Blocks: heading `## Phase 6 — Opus 5.5, <date>`; `answer_block(rows, answer, "Opus")`; `Reviewer session: opus <call id> — a fresh session reviewed: <reason>` on every block (`spec.md`, S-5); `Phase 6 verdict: opus <call id>, <date>`; rejected block `## Rejected phase-6 answer — Opus 5.5, <date>` with `(call id: <id>)`.
+   - `language_replacement`: the save-failure branch stays (no retry); otherwise one fresh call, same label `review (language retry)`; prompt `LANGUAGE_REMINDER`, the first answer, `PHASE6_MECHANISM_ANSWER_FORMAT`. Evidence token `phase6-language-<call id>-<stamp>`. The malformed and failed notices name the replacement call's id where they named threads; the first verdict and its call id stand.
+   - Loop marks: one fresh call; prompt `MARK_FORMAT`, "the verdict below stands and is not changed", the reviewer's recorded verdict answer (no runner notices or lines), the scope instruction with the same diff, the released rows, `READ_REQUEST`. The loop record stays outside the worktree until the verdict is written, as today.
+   - Blocks: heading `## Phase 6 — Opus 5.5, <date>`; `answer_block(rows, answer, "Opus")`; then `Phase 6 verdict: opus <call id>, <date>` and after it, on every block, `Reviewer session: opus <call id> — a fresh session reviewed: <reason>` (`spec.md`, S-5); rejected block `## Rejected phase-6 answer — Opus 5.5, <date>` with `(call id: <id>)`.
    - Usage line of `review`, the module docstring and the `review` docstring name Opus 5.5.
 3. Rewrite the review helpers (`full_flow`, `_mark_request`, `run_language_review`, `scope_review`, `refused_verification`) to script `claude` answers, then the remaining red review tests. `test_scoped_recheck_repair_inputs` now asserts the uncut repair patch is in the prompt; the "first review resumes the recorded 2a session" test asserts a fresh call.
 4. `tests/test_model_registry_admission.py`: in `parity_problems`, a review route's effort is the constant's own third field; the review needle of `test_route_parity_detects_removed_active_route` becomes `begin_call(ctx, "review", OPUS_REVIEW, prompt, reason=scope_note)`.
 5. `tests/test_model_endpoints.py`: `_remark_problems` follows the new `openai-codex` remark.
-6. `docs/WORKFLOW.md`: the phase-6 places of criterion 17 (§3 table and narrative, §4 tables, the review bullet, the call settings, the Reads paragraph), and night-run rule 1 gains "No route starts Codex since 2026-12-15, so this rule has no case." Move the doctrine needles in `tests/test_stage2.py` that read these places and the held files.
+6. `docs/WORKFLOW.md`: every sentence that states Codex as phase 6's current model (§3 table and narrative, the §4 tables "Which change gets what" included, the review bullet, the call settings, the Reads paragraph). Night-run rule 1 becomes the rule of criterion 19: a spent Claude budget parks the lane with the reason, and the lane goes on when the window renews, with no substitute model and no question (`decisions.md#Q-5`). Move the doctrine needles in `tests/test_stage2.py` that read these places and the held files.
+
+Phase 6 of slice 1: the orchestrator starts the read-only Opus `reviewer` agent in a fresh context on the slice's diff and records its block by hand, naming the route (`decisions.md#Q-4`).
 
 ## Slice 2 — draft on Sonnet 5.5
 
@@ -89,11 +92,11 @@ Attempt:
 2. `scripts/stage2.py` `draft`: `preflight(root, change, SONNET, bead_file="research.md")`; routes `[(SONNET, "sonnet", None), (SONNET, "sonnet-retry", "the first draft attempt failed")]`; docstring, usage line and module docstring.
 3. Rewrite `passing_draft` and `midnight_draft`, then the red draft tests in `tests/test_stage2.py`, `tests/test_stage2_fail_fast.py` and `tests/test_stage2_preflight_gates.py`; delete the three draft tests of `tests/test_stage2_zai_terms.py`.
 4. `tests/test_model_registry_admission.py`: remove the deferred draft clause of `parity_problems`; the needle of `test_draft_parity_detects_removed_active_route` becomes the retry route line.
-5. `docs/WORKFLOW.md`: the draft places of criterion 17 (verb list, §3 and §4 tables, "The draft"); move the doctrine needles (`test_the_drafting_prompts_name_the_draft_verb`, `sol_effort_problems` and the like) to the new wording.
+5. `docs/WORKFLOW.md`: every sentence that states Codex or GLM as the draft's current model (verb list, §3 and §4 tables, "The draft" and its numbered run order); move the doctrine needles (`test_the_drafting_prompts_name_the_draft_verb`, `sol_effort_problems` and the like) to the new wording.
 
 ## Slice 3 — repair on Sonnet 5.5
 
-Orchestrator, before the run: `model-registry.yaml` step `repair` lists Sonnet 5.5 `medium` twice, the second `when: "first post-run check failed"`; `AGENTS.md` "Codex repairs the findings … then Sonnet 5.5" names Sonnet 5.5 and its one retry and keeps "a reviewer's own session never repairs"; the repair sentences of `prompts/04-implement.md`, `prompts/04b-review-loop.md` and the `openai-codex` remark.
+Orchestrator, before the run: `model-registry.yaml` step `repair` lists Sonnet 5.5 `medium` twice, the second `when: "first post-run check failed"`; `AGENTS.md` "Codex repairs the findings … then Sonnet 5.5" names Sonnet 5.5 and its one retry and keeps "a reviewer's own session never repairs"; the repair sentences of `prompts/04-implement.md` (its Repair paragraph, and "a Codex repair attempt may run tests and `make verify`"), of `prompts/04b-review-loop.md` and of the `openai-codex` remark.
 
 Attempt:
 
@@ -113,7 +116,7 @@ Attempt:
 2. `scripts/stage2.py` `implement`: the second route becomes `(SONNET, key, "sonnet-retry", "first implement post-run check failed")`; the stop rule stays; docstring and usage line.
 3. Rewrite the implement branch of `script_work`, then the red implement tests in `tests/test_stage2.py` and `tests/test_stage2_fail_fast.py`; `test_codex_implement_refuses_changed_prompt_boundary` keeps its name and tests the Sonnet retry.
 4. `tests/test_model_registry_admission.py`: the implement needle names the retry route line.
-5. `docs/WORKFLOW.md`: the implement places (verb list, tables).
+5. `docs/WORKFLOW.md`: every sentence that states Codex as the implement retry's model (verb list, tables, the §3 sentence "followed by one fresh Codex retry after a failed post-run check").
 
 ## Verification
 
@@ -126,34 +129,36 @@ python3 scripts/jobs.py start -- make verify
 ## Criterion ledger
 
 - 1: not yet written tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call starts `codex`
-- 1: not yet written tests/test_stage2.py::test_draft_runs_sonnet_twice_and_stops — a draft attempt starts `codex` or reads the GLM key
+- 1: not yet written tests/test_stage2.py::test_draft_runs_sonnet_twice_and_stops — a draft attempt starts `codex` or a GLM model
 - 1: not yet written tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops — a repair attempt starts `codex`
 - 1: not yet written tests/test_stage2.py::test_implement_runs_sonnet_twice_and_stops — the implement retry starts `codex`
-- 2: not yet written tests/test_stage2.py::test_draft_runs_sonnet_twice_and_stops — a third call, or a retry without the first diagnostics
+- 2: not yet written tests/test_stage2.py::test_draft_runs_sonnet_twice_and_stops — a third call, a retry after a moved HEAD, or a retry without the first diagnostics
 - 3: not yet written tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops — a retry after a failed call, or a third call
-- 4: not yet written tests/test_stage2.py::test_implement_runs_sonnet_twice_and_stops — a retry on another model, or a third call
+- 4: not yet written tests/test_stage2.py::test_implement_runs_sonnet_twice_and_stops — a first attempt or retry on another model, or a third call
 - 5: tests/test_stage2.py::test_implement_stop_neither_retries_nor_checkpoints — a second route starts after a stop report
 - 5: tests/test_stage2.py::test_implement_stop_has_distinct_exit_code — a stop ends with another exit code
 - 6: tests/test_stage2.py::test_stage2_off_implements_with_one_sonnet_attempt_and_records_reason — a second attempt under `--stage2-off`
 - 6: tests/test_stage2.py::test_stage2_off_repairs_with_one_sonnet_attempt_and_records_the_reason — a second attempt under `--stage2-off`
 - 7: not yet written tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — another model, effort, tool or limit
 - 8: not yet written tests/test_stage2.py::test_phase6_whole_review_prompt_carries_the_uncut_diff — a hunk missing or cut
-- 9: not yet written tests/test_stage2.py::test_phase6_scoped_recheck_prompt_carries_the_repair_patches — a repair patch or a change file missing
-- 10: not yet written tests/test_stage2.py::test_phase6_language_retry_is_one_fresh_call_with_the_first_answer — no first answer in the retry prompt
+- 9: not yet written tests/test_stage2.py::test_phase6_scoped_recheck_prompt_carries_the_repair_patches — a repair patch or a change file missing, a sidecar kept, or a `git` instruction left
+- 10: not yet written tests/test_stage2.py::test_phase6_language_retry_is_one_fresh_call_with_the_first_answer — no first answer in the retry prompt, or a retry after a failed save
 - 11: not yet written tests/test_stage2.py::test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff — the verdict block changes
-- 12: not yet written tests/test_stage2.py::test_phase6_verdict_block_names_opus_and_its_call_id — a block without its fresh-session line
+- 11: tests/test_stage2.py::test_no_loop_row_reaches_the_verdict_call — a loop row stands in the worktree during the verdict call
+- 12: not yet written tests/test_stage2.py::test_phase6_verdict_block_names_opus_and_its_call_id — a block without its session line after the verdict line
 - 13: tests/test_stage2.py::test_phase6_keeps_rejected_answer_evidence — an empty answer leaves no rejected-answer block
-- 14: not yet written tests/test_stage2.py::test_old_codex_phase6_records_still_read — an old verdict line is refused
+- 14: not yet written tests/test_stage2.py::test_old_codex_phase6_records_still_read — an old block followed by a new one loses its verdict or attribution
 - 15: not yet written tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call gets Edit or Write
 - 15: not yet written tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops — a repair call resumes a session
 - 16: tests/test_model_registry_admission.py::test_registry_values_match_active_runner_with_declared_exceptions — a registry step and the runner differ
 - 16: tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route
 - 16: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route
-- 16: tests/test_model_registry_admission.py::test_failure_pattern_evidence_and_empty_endpoint_lists — a `failure_patterns` list changes
-- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_phase6_route — a place names Codex for phase 6
-- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_draft_route — a place names Codex or GLM for the draft
-- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_repair_route — a place names Codex for the repair
-- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_implement_route — a place names Codex for the implement retry
+- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_phase6_route — a pinned sentence names Codex for phase 6
+- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_draft_route — a pinned sentence names Codex or GLM for the draft
+- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_repair_route — a pinned sentence names Codex for the repair
+- 17: not yet written tests/test_stage2.py::test_routing_places_name_the_implement_route — a pinned sentence names Codex for the implement retry
+- 17: not a test — each slice's phase 6 reads its verb's routing files for undated current-model sentences the doctrine tests do not pin
 - 18: not a test — each pull request's file list holds no path under `docs/adr/`; its phase 6 and the orchestrator read it before the merge
+- 19: not yet written tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget — rule 1 names a substitute model or Codex at capacity
 
 ## Time used
