@@ -60,3 +60,15 @@ Production scripts, `model-endpoints.yaml`, and the admission rule in `docs/adr/
 [DETAIL] The phase 4 appetite is two hours including repairs: this bounded test-only investigation needs time to check the unclosed set of readers, and the limit is reversible.
 
 [DETAIL] Use a controlled terms date after the latest real expiry but before the synthetic baseline expires, computed from the declaration at verification time: this exposes real-date dependencies without aging the synthetic fixture.
+
+[DETAIL] F1-1, F2-5: criterion 1 means reading A: a test that needs a model admitted takes that model's terms from `admissible_terms` (or another synthetic record); pinning the terms date while still admitting a real record does not satisfy it, because the real `valid_until` can still move.
+
+[DETAIL] F1-3, F2-2, F3-4, F4-4, F5-1: "the tests that read the real declaration" are every test module that opens `model-endpoints.yaml` itself or through a fixture that copies it; the plan lists them by a grep of `tests/` for `model-endpoints.yaml` and for the fixtures that copy it, and the pull request names the list; a module left out names its reason in the plan.
+
+[DETAIL] F1-2, F2-1, F2-4, F3-1, F3-3, F4-1, F5-2: the guard is a fixture-wide check, not a selection hook: every fixture that copies the real declaration for admission replaces the terms of every model record in its copy, not only of the seat constants, and one guard test per such fixture asserts that no model in the copy keeps a `valid_until` earlier than the `admissible_terms` default `2099-01-01`; a test that later plants a real record on purpose (an expiry-refusal test) is not a selection and is not judged by the guard.
+
+[DETAIL] F4-3, F1-5, F2-6, F3-2, F4-2: the future-date run is a measurement of this change, not a new permanent run: a small pytest plugin under `tests/` loaded with `-p` sets `stage2.terms_today` at session start to the day after the latest parseable real `valid_until` in the declaration (2027-01-11 as read today), so a model is expired on that date; a test that patches `terms_today` itself keeps its own date, because its patch replaces the session's; a missing or unparseable `valid_until` makes the plugin fail with the model's name; the plan records the command and its result.
+
+[DETAIL] F1-6: criterion 3 is also refuted when a touched test module collects fewer test cases after the change than before, parametrized cases counted one by one, unless the plan names the removed case and why it was a duplicate.
+
+[DETAIL] F1-4, F2-3, F4-5, F5-3: "today's date" in criterion 4 is any clock, `stage2.terms_today` and the wall clock alike; a check of static fields of the real declaration reads no clock; a test that judges admission or the seven-day warning against the real declaration keeps doing so only with a pinned terms date, as `tests/test_stage2_declaration.py` does today, and is not changed by this criterion.
