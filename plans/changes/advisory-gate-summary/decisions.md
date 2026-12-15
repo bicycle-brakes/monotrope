@@ -36,4 +36,6 @@ reason: A bounded change of one gate runner's output; the bead coding-harness-rj
 
 [DETAIL] Decided without the maintainer, waiting for his word before implement (agreed with the watch session on 2026-12-15 about 01:55 UTC): the answer to spec row F4-7 lets the summary hold also for the runner's in-process verification (`scripts/stage2.py` `_scheduled_verify`, lines 10343-10419), without changing that file. A red post-run check then quotes fewer advisory lines in its diagnostics (`verify_evidence`, lines 10284-10308), which touches the effect of part 2. The alternative is to summarize only the command-line run.
 
+[DETAIL] Superseded by the maintainer on 2026-12-15 at 13:48 UTC, verbatim "B" (relayed by the watch session; the question was whether "the runner's failure diagnostics" in the non-goals means their code, A, or what they show, B): only the command-line run is summarized; the runner's in-process check keeps today's full output. Recorded in spec.md as `[DETAIL] S3-1`, which replaces the F4-7 answer where they differ; the F4-7 line stays because a spec body after its review may only gain `[DETAIL]` lines.
+
 [DETAIL] What blocks does not change: the exit code of the run and of every gate, and which gates run, stay as today.

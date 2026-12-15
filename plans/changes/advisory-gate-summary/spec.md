@@ -92,6 +92,8 @@ On 2026-12-15, research found that the local gate runner forwards gate output in
 
 [DETAIL] F4-7: the rule holds for every local call of `run_verification`, also the runner's in-process call with an injected executor, whose returned output is handled like the relayed one; `scripts/stage2.py` itself is not changed.
 
+[DETAIL] S3-1 (maintainer, 2026-12-15 13:48 UTC, verbatim "B", relayed by the watch session; this line replaces the answer to F4-7 above wherever the two differ): the summary and the git-dir file apply only to the command-line run of `scripts/verify_run.py`; a call of `run_verification` with an injected executor, which is how the runner's in-process check in `scripts/stage2.py` calls it, prints the nonblocking gates' output in full as today and writes no file, so the runner's diagnostics stay as they are.
+
 [DETAIL] F4-8: under `--ci` no file is written.
 
 [DETAIL] S2-1: the count and the excerpt cover the gate's own output lines only, never a label line; a stream with no byte gets no label in the file; a standard-output part that ends without a line break gets one added before the standard-error label in the file only; the excerpt shows the line `  (standard error)` before the first standard-error line it shows, and that marker is not counted among the 20.
