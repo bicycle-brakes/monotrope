@@ -102,4 +102,6 @@ On 2026-12-15, research found that the local gate runner forwards gate output in
 
 [DETAIL] S2-4: the file name is the gate id lowercased, with every character outside `a-z`, `0-9`, `.`, `_` and `-` replaced by `_`, followed by `-` and the first eight hex digits of the SHA-256 of the exact id, so ids that differ only in case or in replaced characters get distinct files and no id leaves `verify-output/`.
 
+[DETAIL] S3-2: an interrupted gate's temporary file is renamed to `<name>.interrupted.log` beside the gate's usual file, the earlier `<name>.log` is removed, and the summary names the interrupted file; so the usual path holds only complete runs, and at most one interrupted file per gate exists, replaced by the next interrupted run.
+
 [DETAIL] F1-9: criterion 7 is also refuted when a gate is left out or runs in another order, or when the run's exit status differs from today's for the same gate results.
