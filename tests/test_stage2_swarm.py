@@ -876,11 +876,11 @@ def test_an_unreadable_header_or_empty_class_refuses(sworld: SwarmWorld, header:
 def test_finders_use_the_repository_seat_selection(sworld: SwarmWorld) -> None:
     # Criteria 6 and 43. Planted fault: a finder runs a model other than its repository seat's selection.
     sworld.selection = selection_for()
-    sworld.selection["seats"]["repository"][1] = {"endpoint": "opencode-go", "model": "longcat-2.0"}
+    sworld.selection["seats"]["repository"][1] = {"endpoint": "opencode-go", "model": "glm-5.3-flash"}
     sworld.complete()
     assert sworld.run() == 0
     finders = sworld.calls("finder")
-    assert sorted(c["model"] for c in finders) == sorted(["deepseek-v4.1-flash", "longcat-2.0", "claude-haiku-5-5"])
+    assert sorted(c["model"] for c in finders) == sorted(["deepseek-v4.1-flash", "glm-5.3-flash", "claude-haiku-5-5"])
     assert {c["name"] for c in finders} == {"pi", "claude"}
     assert len({c["prompt"] for c in finders}) == 1, "the trio receives the same packet and template"
 
@@ -2599,12 +2599,12 @@ def test_online_topics_use_the_three_online_seat_selections(sworld: SwarmWorld) 
     # Criterion 37. Planted fault: a free model, Claude Code or a model other than the seat's selection
     # supplies one of the nine required online contributions.
     sworld.selection = selection_for(
-        free=FREE, online=[*ONLINE_SEATS[:2], {"endpoint": "opencode-go", "model": "longcat-2.0"}]
+        free=FREE, online=[*ONLINE_SEATS[:2], {"endpoint": "opencode-go", "model": "glm-5.3-flash"}]
     )
     sworld.complete()
     assert sworld.run() == 0
     for topic in (9, 10, 11):
-        assert set(models(sworld, "online", topic)) == {"deepseek-v4.1-flash", "mimo-v2.6-pro", "longcat-2.0", *FREE}
+        assert set(models(sworld, "online", topic)) == {"deepseek-v4.1-flash", "mimo-v2.6-pro", "glm-5.3-flash", *FREE}
     required = [c for c in sworld.calls("online") if c["model"] not in FREE]
     assert len(required) == 9 and all(c["name"] == "pi" for c in required)
 
@@ -2615,17 +2615,17 @@ def test_selection_is_frozen_for_the_run_and_recorded(sworld: SwarmWorld) -> Non
     sworld.selection = selection_for()
     sworld.selection["seats"]["online"][2] = {
         "endpoint": "opencode-go",
-        "model": "longcat-2.0",
+        "model": "glm-5.3-flash",
         "mark": "substitute for online seat 3",
     }
-    sworld.complete(**{"online:11:longcat-2.0": [{"exit": 1}]})
+    sworld.complete(**{"online:11:glm-5.3-flash": [{"exit": 1}]})
     assert sworld.run() == 1
     assert len(sworld.calls()) == 39 - 1, "the failing model is neither retried nor replaced; only the judge waits"
     manifest = manifest_of(sworld)
     assert manifest["receipt_id"] == "r" * 64
     assert manifest["selection"]["online"][2]["mark"] == "substitute for online seat 3"
     assert manifest["selection"]["repository"] == REPOSITORY_SEATS
-    assert [c["model"] for c in sworld.calls("online") if c["topic"] == 11].count("longcat-2.0") == 1
+    assert [c["model"] for c in sworld.calls("online") if c["topic"] == 11].count("glm-5.3-flash") == 1
 
 
 @pytest.mark.parametrize(
@@ -3462,7 +3462,7 @@ def _selection(substitute: bool = False) -> dict:
     online = [
         {"endpoint": "opencode-go", "model": "deepseek-v4.1-flash"},
         {"endpoint": "opencode-go", "model": "mimo-v2.6-pro"},
-        {"endpoint": "opencode-go", "model": "longcat-2.0" if substitute else "qwen3.8-flash"},
+        {"endpoint": "opencode-go", "model": "glm-5.3-flash" if substitute else "qwen3.8-flash"},
     ]
     repository = [
         {"endpoint": "opencode-go", "model": "deepseek-v4.1-flash"},
