@@ -11,6 +11,10 @@ bead: coding-harness-91bf
 owner: Data Architect
 provenance: human-written
 tags: [research]
+neighbours:
+  - plans/changes/archive/2026-09-29-frontmatter-current/spec.md
+  - plans/changes/archive/2026-11-16-explore-provenance/spec.md
+  - plans/changes/archive/2026-12-13-census-producer-kind/spec.md
 ---
 
 # derived metadata — Research
