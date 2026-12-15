@@ -231,3 +231,127 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > `tests/test_status.py::test_watch_session_is_not_recorded` (not yet written)
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-status/attempt-1-20261215T215922634873Z-444cf5d4.md
 > ```
+
+Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason The Codex subscription ended on 2026-12-15, and the change routes-without-codex (bead coding-harness-363r.7) removes the Codex fallback; Sonnet 5.5 only, by the orchestrating session's decision · leak check clean over 1731 files, 8279 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +4 -1
+> - `plans/changes/night-status/plan.md` +9 -9
+> - `scripts/ci_gates.py` +1 -1
+> - `scripts/jobs.py` +117 -3
+> - `scripts/kit/manifest.yaml` +1 -1
+> - `tests/test_jobs.py` +231 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_jobs.py`.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/ci_gates.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 118 lines of this gate left out …]
+> ........................................................................ [ 85%]
+> ........................................................................ [ 86%]
+> ........................................................................ [ 87%]
+> ........................................................................ [ 87%]
+> ........................................................................ [ 88%]
+> ........................................................................ [ 89%]
+> ........................................................................ [ 89%]
+> ........................................................................ [ 90%]
+> ........................................................................ [ 91%]
+> ........................................................................ [ 92%]
+> ........................................................................ [ 92%]
+> ........................................................................ [ 93%]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 95%]
+> ........................................................................ [ 95%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 97%]
+> ........................................................................ [ 98%]
+> ........................................................................ [ 98%]
+> ...........................................F............................ [ 99%]
+> .............................................                            [100%]
+> =================================== FAILURES ===================================
+> _____________ test_setup_timeout_stops_and_reports_step_and_limit ______________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> lane = Lane(main=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-c6p49lko/pytest-of-mikypiky/p...456b51nyzwyfjptgm40000gn/T/verify-run-c6p49lko/pytest-of-mikypiky/pytest-1/popen-gw0/test_setup_timeout_stops_and_r0'))
+>
+>     def test_setup_timeout_stops_and_reports_step_and_limit(lane: Lane) -> None:
+>         started = time.monotonic()
+>         proc, worktree = lane.add_worktree(HARNESS_LANE_SETUP_TIMEOUT="2", STUB_MAKE_SLEEP="6")
+>         elapsed = time.monotonic() - started
+>         assert proc.returncode == 0, proc.stderr
+> >       assert elapsed < 6, f"the overdue step ran on for {elapsed:.1f}s"
+> E       AssertionError: the overdue step ran on for 9.1s
+> E       assert 9.096805916167796 < 6
+>
+> tests/test_worktree_setup_hook.py:423: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=69601) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:30489: DeprecationWarning: This process (pid=69601) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit
+> 1 failed, 9747 passed, 17 skipped, 6 warnings in 1055.70s (0:17:35)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 151293 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-status/attempt-1-20261215T220248680361Z-0ca4c176.md
+> ```
