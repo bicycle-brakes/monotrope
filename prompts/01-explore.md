@@ -7,7 +7,7 @@ through `python3 scripts/stage2.py explore <change>` and its leak check
 explores and the reason is recorded. A leak-check BLOCK stops; it never falls
 back.
 **Result:** `plans/changes/<name>/research.md`
-**Gate:** `research-handoff` (a complete swarm run is blocked until the research questions and neighbours are answered; see below).
+**Gate:** `research-handoff` (a complete swarm run is blocked until its blocking and raised questions and its neighbours are answered; see below).
 
 **Routing by class (ADR 0020).** A `feature` or `architectural` change
 explores through the research swarm; a `bounded` change or a `spike` through
@@ -55,8 +55,9 @@ If a run is cut off (a quota or token limit, a kill), start steps 1 to 3 again:
 the runner resumes — a finished contribution with the same inputs and prompt is
 reused, only the missing ones are called again. Do not edit tracked files
 between the runs. Only a complete run feeds phase 1a and phase 2; the gate
-`research-handoff` checks that the research questions and neighbours reached
-the interview and the spec (`docs/WORKFLOW.md`).
+`research-handoff` checks that the blocking and raised questions and the
+neighbours reached the interview and the spec; recommended questions are listed
+for review and do not block (`docs/WORKFLOW.md`).
 
 You collect facts about what exists today. You design nothing, you recommend
 nothing, you judge nothing.

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 
+from research_handoff import decision_items_problem
 from stage2_research_report import ResearchReportError, _keys, _load
 
 DISPOSITIONS = ("supported", "refuted", "off-brief", "unresolved")
@@ -178,6 +179,13 @@ def build_research_judge_packet(instructions, *, run_id, map_record, reports, ou
         "reason": reason,
         "exit_code": 2 if reason == "security-refused" else (1 if reason else 0),
     }
+
+
+def check_decision_items(*, reports, decision_items):
+    """Refuse incomplete, duplicated or malformed folds, ratings and recommendations."""
+    problem = decision_items_problem(decision_items, reports)
+    if problem is not None:
+        raise ResearchJudgeError(problem)
 
 
 def research_claim_scores(*, run_id, reports, outcomes, verdicts):

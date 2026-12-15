@@ -262,7 +262,7 @@ gates:
     floor: false
     placement: both
     subsets: [docs]
-    reason: A research decision that never reached the maintainer is the loss the swarm exists to prevent (bead coding-harness-icw), so every complete research-swarm/v2 run's obligations need linked maintainer answers, the spec's neighbours header must follow the runs' confirmed paths, and every criterion basis must name supported claims or answered records; a change without v2 evidence is a reported exemption.
+    reason: A research decision that never reached the maintainer is the loss the swarm exists to prevent (bead coding-harness-icw), so every complete research-swarm/v2 run's blocking and raised obligations (every obligation of a run without ratings) need linked maintainer answers while recommended items are listed for review without blocking, the spec's neighbours header must follow the runs' confirmed paths, and every criterion basis must name supported claims or answered records; a change without v2 evidence is a reported exemption.
 
   - id: guard-test-environment
     title: Verification never runs with a guard test's planting switch present

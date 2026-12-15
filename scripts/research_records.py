@@ -27,6 +27,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 KINDS = ("manifest", "map", "history", "report", "partial", "reconciliation", "inventory")
+# The manifest marker a run records at its start when its items are rated blocking or recommended.
+# A record without it is a historical one: every item keeps the answer requirement.
+HANDOFF_RULE = "blocking-v1"
 _OPEN = re.compile(r"^<!-- research-swarm/v2 run ([0-9a-f]+) -->$")
 _CLOSE = "<!-- /research-swarm/v2 -->"
 _FENCE_V2 = re.compile(r"^(`{3,})research-swarm/v2 (\S+)$")
@@ -79,6 +82,7 @@ def validate_manifest(blocks: dict[str, list[tuple[str, str]]], run_id: str, lab
         or not isinstance(manifest.get("class"), str)
         or not isinstance(manifest.get("given_neighbours", []), list)
         or not all(isinstance(item, str) for item in manifest.get("given_neighbours", []))
+        or ("handoff_rule" in manifest and manifest["handoff_rule"] != HANDOFF_RULE)
     ):
         raise EvidenceProblem(f"{where}: the manifest is malformed or names another run")
     return manifest
