@@ -518,3 +518,5 @@ Stage-2 call, 2026-12-15: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-15: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1719 files, 8240 commits, 12 rules.
 
 Runner restoration, 2026-12-15: repair · attempt 1 · route codex — lifecycle fields: plans/changes/kit-probe-truncated-report/plan.md, plans/changes/kit-probe-truncated-report/spec.md — unchanged
+
+Stage-2 call, 2026-12-15: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1725 files, 8249 commits, 12 rules.
