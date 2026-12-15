@@ -11,6 +11,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/admit-hy4-flash/research.md`](changes/admit-hy4-flash/research.md) | draft | none | 2026-12-11 | coding-harness-3q2e |
 | [`changes/adr-0021-free-round-record/decisions.md`](changes/adr-0021-free-round-record/decisions.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
 | [`changes/adr-0021-free-round-record/spec.md`](changes/adr-0021-free-round-record/spec.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
+| [`changes/advisory-gate-summary/research.md`](changes/advisory-gate-summary/research.md) | draft | none | 2026-12-15 | coding-harness-rj7b |
 | [`changes/archive/2026-09-20-2ee-triage/research.md`](changes/archive/2026-09-20-2ee-triage/research.md) | accepted | done | 2026-09-19 | coding-harness-2ee |
 | [`changes/archive/2026-09-21-reproducible-bead-export/decisions.md`](changes/archive/2026-09-21-reproducible-bead-export/decisions.md) | accepted | done | 2026-09-21 | coding-harness-1jg.1 |
 | [`changes/archive/2026-09-21-reproducible-bead-export/findings.md`](changes/archive/2026-09-21-reproducible-bead-export/findings.md) | accepted | done | 2026-09-21 | coding-harness-1jg.1 |
