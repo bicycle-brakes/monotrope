@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-13
+updated: 2026-12-14
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1161,7 +1161,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
 | 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check, unless the attempt stopped with a complete stop report (exit 4) |
-| 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max` (Pi clamps it to `high` for a model that takes no `max`); fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff; bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap: every model the `free_stage` rule selects, then up to three cheapest reachable admitted paid members of the `flash` subgroup (the `flash_swarm` list is legacy configuration no code reads), then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last). |
+| 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max` (Pi clamps it to `high` for a model that takes no `max`); fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff (in both, without the research evidence sidecars); bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap: every model the `free_stage` rule selects, then up to three cheapest reachable admitted paid members of the `flash` subgroup (the `flash_swarm` list is legacy configuration no code reads), then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last). |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
 | 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
@@ -1376,7 +1376,8 @@ When the runner starts after an interrupted publication left an unreferenced
 sidecar, it adds the missing reference, reports it and deletes nothing; a
 referenced sidecar that is changed or missing stops the runner before any model
 call and names the file. The paid review diff leaves sidecars out before its
-size limit, the leak check scans them, and `.gitattributes` marks them
+size limit, and so does the lens input of a focused run (its lens stages and
+free round); the leak check scans them, and `.gitattributes` marks them
 generated.
 
 **Preparation before a run (Q-12).** `prepare-explore <change> [--class CLASS]`
@@ -1494,7 +1495,8 @@ into a shell. Thirteen verbs exist:
   gets no retry. No repository content is supplied and no review round is counted.
 - `review-loop` — one round of phase 4b through Pi. Fresh runs review each
   focused lens with two independent seats, then run at most one free round
-  over the whole diff when the policy calls for it. Earlier snapshots retain
+  over the whole diff when the policy calls for it; neither reads the research
+  evidence sidecars. Earlier snapshots retain
   their frozen stages and two-round cap: the free swarm, the three cheapest
   reachable admitted models for an availability-enabled run (without the
   preparation, the first three in cost order), then one eligible ladder rung
@@ -2014,7 +2016,8 @@ receipt is bound to the worktree, configuration and diff and expires after
 900 seconds. Changed inputs or failed preparation invalidate it. Preparation
 adds one actual call per tested candidate and is no review-quality or billing
 measurement. Fresh focused runs use reachable models for two seats per lens
-and, when required, a free second round over the whole diff. Earlier snapshots
+and, when required, a free second round over the whole diff, both without the
+research evidence sidecars. Earlier snapshots
 retain their frozen stages and two-round cap. A run with history cannot be
 reset by preparation.
 
@@ -2067,7 +2070,8 @@ implementers are the models whose `implement` attempt in the plan's
 attempts and repair models add none). A `bounded` change and a text-only
 change skip the free round entirely; a text-only change skips the loop and
 goes to phase 6. For a full change in shadow mode the runner schedules one
-free second round over the whole post-repair diff — up to three models of
+free second round over the whole post-repair diff, evidence sidecars left out
+as in the lens stages — up to three models of
 distinct families drawn at round start from a fresh availability report
 (`prepare-loop`, then `review-loop --availability-reported <id>`, where the
 central file declares the availability preparation), never the OpenAI

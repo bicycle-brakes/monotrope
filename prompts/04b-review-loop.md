@@ -28,7 +28,9 @@ probes are additional audited calls, not reviews.
 **Focused runs (ADR 0030):** where `model-endpoints.yaml` holds a `review_loop`
 section, a fresh run takes its lenses, seats, rounds and limits from there
 instead of the stages above: one round of lens questions, then at most one free
-round over the whole diff. A run started before that keeps its stages.
+round over the whole diff. In both, the diff leaves out the research evidence
+sidecars (`research-evidence/`); every other section stays. A run started before
+that keeps its stages.
 **Input:** a paid round reads the change's diff against its merge base with
 `origin/main`, uncommitted changes included, and this text. A free round is
 confined to the implementation diff alone — source and test code in bounded

@@ -1067,6 +1067,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/lens-evidence-filter/decisions.md`](changes/lens-evidence-filter/decisions.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
+| [`changes/lens-evidence-filter/findings.md`](changes/lens-evidence-filter/findings.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
+| [`changes/lens-evidence-filter/plan.md`](changes/lens-evidence-filter/plan.md) | draft | done | 2026-12-13 | coding-harness-5lpq |
+| [`changes/lens-evidence-filter/research.md`](changes/lens-evidence-filter/research.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
+| [`changes/lens-evidence-filter/spec.md`](changes/lens-evidence-filter/spec.md) | draft | done | 2026-12-13 | coding-harness-5lpq |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/machine-facts-private-scripts/decisions.md`](changes/machine-facts-private-scripts/decisions.md) | draft | none | 2026-12-14 | coding-harness-wblp |
 | [`changes/machine-facts-private-scripts/findings.md`](changes/machine-facts-private-scripts/findings.md) | draft | none | 2026-12-14 | coding-harness-wblp |

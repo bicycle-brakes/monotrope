@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-12-04
 last_reviewed: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-0yui
@@ -33,7 +33,7 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 1. Add `scripts/research_records.py` as the single strict reader of inline envelopes and referenced sidecars; validate change-relative path confinement, the digest of envelope bytes excluding frontmatter, run identity, orphan and duplicate sidecars, and record structure, retaining legacy parsing semantics. Change `scripts/check_research_handoff.py`, `scripts/research_census.py`, `scripts/stage2.py` and `scripts/stage2_research_run.py` to use it, including resume-brief envelope removal and census ordering by publication position; update `tests/test_provenance.py` so the existing journal-citation exemption covers sidecar records and synthesis envelopes.
 2. Change `scripts/stage2_research_run.py` to write the complete original envelope into a registry-compliant sidecar before publishing its relative reference and envelope digest inside the research run envelope; render the reconciliation, cited claim evidence and derived open inventory without another model call, make model control syntax inert, or render one incomplete status line with eligible failures, refused slots and the count of cancelled and never-started slots inside the publication envelope. Name unknown claim IDs while preserving known claim evidence. Bind the run’s own evidence and research to resume, preserving reuse when unchanged and rejecting changed or missing evidence. Change `scripts/stage2_research_store.py` and `scripts/stage2_research_snapshot.py` as needed to persist and validate that binding, including chained resumes; ignore generated `plans/INDEX.md` and sidecar frontmatter in the binding. At the next start, report and remove orphan sidecars and republish their stored runs; regenerate `plans/INDEX.md` as part of publication.
 3. Change `scripts/stage2.py` to exclude evidence paths from paid diffs before truncation, leaving leak scanning intact. Add `.gitattributes` for generated active and archived sidecars; leave Markdown lint unchanged.
-4. Add `tests/test_research_synthesis.py` for the ledger cases and update `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_substitute.py` and `tests/test_provenance.py` for reader, publication and resume integration (the files whose publications now carry an evidence sidecar). Update the ledger as tests land.
+4. Add `tests/test_research_synthesis.py` for the ledger cases and update `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_substitute.py`, `tests/test_provenance.py` and `tests/test_stage2.py` for reader, publication and resume integration (the files whose publications now carry an evidence sidecar). Update the ledger as tests land.
 5. After the accepted implementation, the orchestrator updates held `prompts/01-explore.md` to describe the publication and evidence reader; the orchestrator also updates `docs/WORKFLOW.md` to match. The implementation attempt does not edit the held prompt. Update this plan's ledger and time used.
 
 ## Criterion ledger
@@ -71,7 +71,7 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 ## Verification and boundaries
 
 ```bash
-.venv/bin/python -m pytest tests/test_research_synthesis.py tests/test_stage2_swarm.py tests/test_stage2_terms_expiry.py tests/test_stage2_research_deep_review.py tests/test_stage2_research_substitute.py tests/test_provenance.py -q
+.venv/bin/python -m pytest tests/test_research_synthesis.py tests/test_stage2_swarm.py tests/test_stage2_terms_expiry.py tests/test_stage2_research_deep_review.py tests/test_stage2_research_substitute.py tests/test_provenance.py tests/test_stage2.py -q
 python3 scripts/jobs.py start -- make verify
 ```
 

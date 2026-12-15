@@ -104,7 +104,8 @@ A fresh run under the central
 loop**: each of the five approved lenses is reviewed by two seats
 (the fixed DeepSeek Flash seat and a seeded drawn challenger), each prompt
 asks only that lens's check questions, and an eligible full change then gets
-one free second round over the whole diff by up to three distinct-family
+one free second round over the whole diff (research evidence sidecars left
+out, as in the lens stages) by up to three distinct-family
 models — unless round 1 found only repair-repaired MINORs (the minor-only
 early end). A `bounded` change and a text-only change skip the free round;
 text-only skips the loop entirely. Phase 6 bounds its re-checks: initially one ordinary
