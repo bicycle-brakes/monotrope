@@ -35,59 +35,62 @@ The change runs in two slices with a pull request each (`decisions.md`, first `[
 - **Job**: one record in the job launcher's state directory (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/jobs/`), read through `scripts/jobs.py`.
 - **Active**: a job whose effective state (`jobs.effective_state`) is `starting` or `running`.
 - **Ended**: a job whose effective state is `finished`, `failed to start` or `lost`.
+- **End time**: a job's recorded `ended_epoch`, or its `started_epoch` when the record holds no end time (a lost job and a stale start hold none); the 24-hour window, the order of ended jobs and the choice among jobs that ended together all use it.
+- **Unreadable job**: a file in the jobs state directory that `jobs.read_all` yields without a record; it is shown with its id and the state `unreadable`, never silently left out.
+- **Recorded exit**: the `exit` text of a finished job's record, as the record holds it — a number such as `0` or `1`, or `signal 15`.
 - **Log end**: the last at most 20 lines of a job's log, together at most 4,000 characters; when the lines exceed that, the characters nearest the end are kept.
 - **Run directory**: a directory `${XDG_STATE_HOME:-~/.local/state}/coding-harness/night/<run-id>/` (`docs/WORKFLOW.md`, "Night runs").
 - **Status document**: the JSON object the status command builds in one call; `scripts/status_schema.json` declares it.
-- **Section**: one of the status document's five parts — jobs, github, lanes, sessions and the collection time.
-- **Not read**: a section that could not be collected carries `state: "not read"` and a one-line `reason` instead of its data.
+- **Section**: one of the status document's four data parts — jobs, github, lanes and sessions — beside its collection time.
+- **Not read**: a section that could not be collected carries `state: "not read"` and a one-line `reason` instead of its data; a lane whose next-step instruction cannot be read keeps its other fields and carries its next step as not read with the reason.
 
 ## Acceptance criteria
 
 Slice 1 — `jobs.py wait`.
 
 1. When `python3 scripts/jobs.py wait JOB_ID` names an active job, the call blocks until that job has ended and then prints one line with the job id, its effective state and, for a finished job, its recorded exit, followed by the job's log end.
-   *Refuted by:* a call that returns while the job is still active, a call that returns more than 5 seconds after the job's record shows it ended, or a report line without the state or the recorded exit.
+   *Refuted by:* a call that returns while the job is still active, a call that returns more than 5 seconds after the job's record shows it ended, or a report line without the state, or without the recorded exit (`signal 15` included) of a finished job.
 2. When the named job has already ended at the call, `wait` reports it as in criterion 1 without blocking.
    *Refuted by:* a call on a finished job that takes longer than 5 seconds or prints a different report than criterion 1's.
-3. When `jobs.py wait` is called without a job id, it waits for the jobs active at the moment of the call and reports, as in criterion 1, the first of them to end; a job that becomes active after the call is not waited for.
-   *Refuted by:* a call that returns when a job started after it ends, or that waits until every active job has ended.
+3. When `jobs.py wait` is called without a job id, it waits for the jobs active at the moment of the call and reports, as in criterion 1, the first of them it finds ended; when one reading finds several ended, it reports the one with the earliest end time, ties broken by the smaller job id. A job that becomes active after the call is not waited for.
+   *Refuted by:* a call that returns when a job started after it ends, that waits until every active job has ended, or that, given two jobs found ended in one reading, reports the one with the later end time.
 4. If `wait` is called without a job id and no job is active, it prints one line saying so and exits 2 without blocking.
    *Refuted by:* a block, or an exit other than 2.
-5. If the named id is no job id, names no record, or names a record that cannot be read, `wait` prints a one-line reason and exits 2 without blocking.
-   *Refuted by:* a block, an exit other than 2, or a traceback.
-6. When `wait` reports a job, it exits 0 if the job finished with exit `0`, and 1 if it finished with another exit or a signal, failed to start, or was lost.
+5. If the named id is no job id, names no record, or names a record that cannot be read, or if `--timeout` is given without a value or with a value that is not a positive number of seconds, `wait` prints a one-line reason and exits 2 without blocking.
+   *Refuted by:* a block, an exit other than 2, or a traceback, for `wait nonsense`, `wait --timeout 0`, `wait --timeout -5` or `wait --timeout abc`.
+6. When `wait` reports a job, it exits 0 if the job finished with recorded exit `0`, and 1 if it finished with another recorded exit or a signal, failed to start, or was lost.
    *Refuted by:* exit 0 for a job that finished with exit 1, or exit 1 for a job that finished with exit 0.
-7. When `--timeout SECONDS` is given and the awaited job is still active when it expires, `wait` prints one line naming the job as still active and exits 3.
-   *Refuted by:* a call that blocks past the timeout by more than 5 seconds, or exits other than 3.
+7. When `--timeout SECONDS` is given and every awaited job — the named one, or without an id each job active at the call — is still active when it expires, `wait` prints one line per awaited job naming it as still active and exits 3.
+   *Refuted by:* a call that blocks past the timeout by more than 5 seconds, exits other than 3, or, without an id and with two awaited jobs, prints a line for only one of them.
 8. If a job's log cannot be read, `wait` reports the job as in criterion 1 with a one-line note in place of the log end, and its exit follows criterion 6.
    *Refuted by:* a traceback, an exit of 2, or a missing report line when the log file is absent.
-9. While `wait` runs, it writes nothing: no record, log, lock file or deletion in the jobs state directory, expired records included.
-   *Refuted by:* a file in the jobs state directory that is created, changed or deleted between before and after a `wait` call, with an expired record present.
+9. While `wait` runs, it creates, changes and deletes nothing in the jobs state directory — no record, log or lock file, and no expired record removed; the changes the awaited job's own wrapper makes to that job's record and log are not the call's.
+   *Refuted by:* with an expired record present, a file other than the awaited job's own record and log that is created, changed or deleted between before and after a `wait` call, or, on a job that had already ended, any file at all.
 
 Slice 2 — the status command.
 
-10. When `python3 scripts/status.py` runs, it collects every section once and prints a short text; with `--json` it prints the status document instead. Both are built from the same collection, and the document is validated against `scripts/status_schema.json` through `next_step.problems_against` before anything is printed.
-    *Refuted by:* a text and a document of one call that disagree, or a document printed although it violates the schema.
-11. If the assembled status document violates its schema, the command prints the violations on standard error, prints nothing on standard output and exits 1.
-    *Refuted by:* a planted invalid document that is printed, or an exit other than 1.
-12. When the status command runs, the jobs section lists every active and every lost job, and every job that ended within the last 24 hours, each with its id, effective state, start time, command, and its end time and recorded exit where the record holds them.
-    *Refuted by:* an active job missing from the section, a job ended 25 hours ago listed, or a finished job without its exit.
-13. When the status command runs, it reads the head of `main` on origin, the open pull requests with their number, title, branch, head commit, draft flag, merge state and the check rollup state of their head, and the entries of `main`'s merge queue with position, state and pull request number, in one read through `gh`.
-    *Refuted by:* a second `gh` call in one run, or a pull request, queue entry or field of this list missing from the github section when the stand-in `gh` reports it.
-14. If the `gh` read fails, takes longer than 60 seconds, or answers with anything the command cannot read, the github section is not read with its reason, every other section is still collected and printed, and the command exits 0.
-    *Refuted by:* a traceback, a missing jobs, lanes or sessions section, or an exit other than 0, when the stand-in `gh` exits 1, hangs or prints text that is no JSON.
-15. When the status command runs, the lanes section lists the entries of the lanes file in file order, each with its change, its worktree, its park or hold reason where it has one, the id of its active job where one exists — a job whose working directory is the lane's worktree and whose command runs `stage2.py` for the lane's change, the rule `lanes.drive` uses — and the verb of its next-step instruction, `none` when there is none, or not read with the reason.
-    *Refuted by:* entries out of file order, a parked lane without its reason, a lane with an active job of its change shown without the job's id, or a lane with a valid `next.json` shown without its verb.
-16. If the lanes file cannot be read or violates its declaration, the lanes section is not read with the reason `lanes.read_entries` gives, and the command exits 0.
-    *Refuted by:* a traceback, a missing other section, or an exit other than 0, with an invalid lanes file.
-17. When the status command runs, the sessions section names the run directory whose `lane-watch.log` was modified last, its run id, and for the night session that file's modification time and `writing` when it is at most 60 minutes old, `silent` when it is older; with no run directory holding a `lane-watch.log`, the section says `no run`.
-    *Refuted by:* a run chosen by name although another run's log was written later, `writing` for a log 61 minutes old, or `silent` for one 10 minutes old.
-18. While no record for the watch session is declared (`decisions.md#Q-2`), the sessions section reports the watch session as `not recorded`, whatever files the run directory holds.
+10. When `python3 scripts/status.py` runs, it collects every section once into one status document, validates it against `scripts/status_schema.json` through `next_step.problems_against`, and then prints either the text, rendered from that document alone, or, with `--json`, the document itself.
+    *Refuted by:* for a fixed document handed to the text rendering, a text that names a job, pull request, queue entry, lane or session the document lacks or leaves out one criterion 20 requires; or a text or document printed before validation.
+11. If the status document violates its schema, the command prints the violations on standard error, prints nothing on standard output and exits 1.
+    *Refuted by:* a run whose collection a test replaces with a document carrying a field the schema does not declare, which prints that document or the text, or exits other than 1.
+12. When the status command runs, the jobs section lists every active job, every other job whose end time lies within the last 24 hours, and every unreadable job; each readable job with its id, effective state, start time and command, and its end time and recorded exit where the record holds them.
+    *Refuted by:* an active job missing, a finished or lost job whose end time is 25 hours old listed, a lost job started 3 hours ago missing, a finished job without its recorded exit, or a corrupt record beside valid ones that is left out or empties the section.
+13. When the status command runs, it reads in one read through `gh` the head commit of the branch `main` on origin (by that name, not the default branch), the open pull requests with their number, title, branch, head commit, draft flag, merge state (`mergeStateStatus`) and the check rollup state of their head — `none` when the head has no rollup — and the entries of `main`'s merge queue with position, state and pull request number; it asks for at most 100 pull requests and 100 queue entries, and when GitHub reports more, the section says so with the reported total.
+    *Refuted by:* a second `gh` call in one run, a pull request, queue entry or field of this list missing when the stand-in `gh` reports it, a pull request with a null rollup that is dropped or empties the section, or a stand-in answer with 150 open pull requests whose section does not name the total.
+14. If the `gh` read fails, takes longer than 60 seconds, or answers with an `errors` member or with any part of the shape criterion 13 reads missing or of the wrong type, the whole github section is not read with its reason, every other section is still collected and printed, and the command exits 0; a merge queue GitHub reports as null reads as an empty queue.
+    *Refuted by:* a traceback, a missing jobs, lanes or sessions section, a github section with partial data, or an exit other than 0, when the stand-in `gh` exits 1, hangs, prints text that is no JSON, or prints `data` together with `errors`.
+15. When the status command runs, the lanes section lists the entries of the lanes file in file order, each with its change, its worktree, its park or hold reason where it has one, the ids of every active job of the lane — a job whose working directory is the lane's worktree and whose command runs `stage2.py` for the lane's change, the rule `lanes.drive` uses — and its next step: the verb of its next-step instruction, `none` when the lane has no `next.json`, or not read with the reason `lanes.read_instruction` gives for one it cannot use.
+    *Refuted by:* entries out of file order, a parked lane without its reason, a lane with two active jobs of its change shown with fewer ids, a lane with a valid `next.json` shown without its verb, or a malformed `next.json` that hides the lane or empties the section.
+16. If the lanes file cannot be read or violates its declaration, the lanes section is not read with the reason `lanes.read_entries` gives, and the command exits 0; a missing lanes file is read as no lanes.
+    *Refuted by:* a traceback, a missing other section, or an exit other than 0, with an invalid lanes file; or a `not read` section when no lanes file exists.
+17. When the status command runs, the sessions section names the run directory whose `lane-watch.log` was modified last, its run id, and for the night session that file's modification time and `writing` when it is at most 60 minutes old, `silent` when it is older; with no run directory holding a `lane-watch.log`, the section's state is `no run` and it holds no session entry.
+    *Refuted by:* a run chosen by name although another run's log was written later, `writing` for a log 61 minutes old, `silent` for one 10 minutes old, or a session entry beside `no run`.
+18. While no record for the watch session is declared (`decisions.md#Q-2`) and a run directory is found, the sessions section reports the watch session as `not recorded`, whatever files the run directory holds.
     *Refuted by:* a watch session entry with a time or with `writing` or `silent` while the table of session records declares no file for it.
-19. While the status command runs, it writes nothing — no file, lock, record deletion, job start or Git reference — and its only call outside the local files is the one `gh` read of criterion 13.
+19. While the status command runs, it writes nothing — no file, lock, record deletion, job start or Git reference — and makes no network call besides the one `gh` read of criterion 13; reading the local process table to derive a job's effective state is a local read.
     *Refuted by:* a file in the state directories or the repository that is created, changed or deleted by a run with expired job records present, a started job, or a `git fetch` or other network call made by the command.
-20. When the status command prints its text, the text holds one header line with the collection time and the head of `main`, one line per active job, at most the 5 newest ended jobs with a count of the rest, one line per open pull request and per queue entry, one line per lane and one line per session.
-    *Refuted by:* a text with 30 ended jobs in the document that prints more than 5 ended-job lines, or a text missing the count of the jobs left out.
+20. When the status command prints its text, the text holds one header line with the collection time and the head of `main` (or `main not read` when the github section is not read), one line per active job, at most the 5 ended or unreadable jobs with the latest end time with a count of the rest, one line per open pull request and per queue entry, one line per lane, one line per session, and for a section that is not read or holds no run, one line naming the section and its reason or `no run` in place of its rows.
+    *Refuted by:* a text with 30 ended jobs in the document that prints more than 5 ended-job lines or misses the count of the rest, a header without `main not read` when the github section is not read, or a not-read section that prints no line.
 
 ## Non-goals
 
@@ -126,5 +129,13 @@ Slice 2 — the status command.
 [DETAIL] The text shows at most the 5 newest ended jobs. Reason: a night run ends dozens of jobs a day, and the text is for a reader who needs the latest; the document keeps all of the last 24 hours.
 
 [DETAIL] Exit codes of `wait`: 0 and 1 follow the reported job (criterion 6), 2 is a refusal (criteria 4 and 5) and 3 a timeout (criterion 7). Reason: 2 already means a refusal in `scripts/jobs.py`, and a caller can tell a failed job from a refused call without reading the text.
+
+[DETAIL] One `gh` read asks for at most 100 open pull requests and 100 queue entries and names the reported total when there are more. Reason: criterion 13 allows one call, and pagination needs more; on 2026-12-15 three pull requests were open (`research.md`, orchestrator addendum).
+
+[DETAIL] The head of `main` is read by the branch name `main`, not as the default branch. Reason: the merge queue is read for `main` too, so both describe the same branch.
+
+[DETAIL] A head without a check rollup reads `none`, and a null merge queue reads as an empty queue. Reason: both are states GitHub reports, not failures; the schema has no null type.
+
+[DETAIL] A lane lists every active job of its change, and a lane whose `next.json` cannot be used shows that next step as not read while its other fields stay. Reason: the status command reports what it finds and hides nothing; one bad file must not blank the other lanes.
 
 Q-2 (`decisions.md`) is open for the maintainer and touches criterion 18 only; slice 1 does not depend on it.
