@@ -47,3 +47,51 @@ context: |
   Out of scope: the Ember seat of the review loop (bead coding-harness-gvgw) and the spike on a writing Pi route for deepseek-v4.1-flash, which a later switch needs ("Umschalten erst, wenn das Claude-Kontingent in einem Nachtlauf wirklich ausgeht", maintainer, 2026-12-15).
 
 In the context of two ended subscriptions, facing a runner whose routes are written in code, we decided that Sonnet 5.5 drafts and repairs and Opus 5.5 reviews phase 6, to achieve a workflow that runs on the Claude subscription and OpenCode Go alone, accepting that implementer, drafter and phase-6 reviewer now come from one vendor while the review loop (phase 4b) on OpenCode Go stays the foreign view.
+
+## Q-3 · Four slices, four pull requests
+
+asked: 2026-12-15
+answer: "Vier PRs (Empfohlen)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how the four slices of `plan.md` reach the maintainer.
+  Intention: every slice edits `model-registry.yaml`, a human-decided file, so the maintainer enqueues each pull request himself.
+  Today (measured on 6cf866d18, 2026-12-15, by the drafter): changing only the route lists of `draft`, `implement` and `repair` turns 556 test cases red, and 71 review tests depend on Codex; one implement attempt cannot carry the change.
+  Repository change: four pull requests in the plan's order: phase 6 on Opus 5.5, draft, repair, implement retry. After the first one the runner's `review` verb works again.
+  Architecture change: none.
+  Options shown: four pull requests; two (phase 6, then the three Sonnet slices together); one.
+
+In the context of a change too large for one implement attempt, facing four merges instead of one, we decided for one pull request per slice, to achieve a working phase-6 verb after the first merge and pull requests within the 800-line rule, accepting that the maintainer enqueues four times.
+
+## Q-4 · Phase 6 of the first slice
+
+asked: 2026-12-15
+answer: "reviewer-Agent (Empfohlen)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who reviews slice 1 in phase 6.
+  Intention: slice 1 rebuilds the runner's `review` verb, which today can only start Codex; the verb cannot review its own rebuild before it merges.
+  Today (read 2026-12-15): `.claude/agents/reviewer.md` is the read-only Opus 5.5 agent the repository names as the phase-6 fallback when Codex is not available.
+  Repository change: for slice 1 the `reviewer` agent gives the phase-6 verdict in a fresh context; the orchestrator records it by hand and names the route. From slice 2 on the runner's own `review` verb reviews.
+  Architecture change: none.
+  Options shown: the reviewer agent; the rebuilt verb reviews itself; both.
+
+In the context of a verb that cannot judge its own rebuild, facing one pull request without a runner-made verdict, we decided that the Opus `reviewer` agent reviews slice 1, to achieve a verdict that does not depend on the code under review, accepting hand work for that one pull request.
+
+## Q-5 · A spent Claude budget parks the lane
+
+asked: 2026-12-15
+answer: "Warten und fortsetzen (Empfohlen)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what a lane does when the Claude five-hour budget is spent.
+  Intention: after this change draft, implement, repair and phase 6 all run on the Claude subscription; no second writing route exists until the Pi route for deepseek-v4.1-flash is built.
+  Today (read on origin/main 28bcc4735, 2026-12-15): `docs/WORKFLOW.md` gives a night-run rule for "Codex at capacity" (wait four minutes, retry once, then Sonnet 5.5 takes the step).
+  Repository change: the rule becomes: the lane parks with the reason and goes on when the budget window renews; no substitute model, no question to the maintainer. This change words the rule in `docs/WORKFLOW.md`; a runner mechanism that parks and resumes by itself is not in its scope.
+  Architecture change: one vendor carries every writing step until the spike on the writing Pi route lands, which the maintainer starts in parallel in a session of its own (same day).
+  Options shown: wait and go on; stop and report; build the Pi route first.
+
+In the context of every writing step on one subscription, facing a budget that can run out during a night run, we decided that the lane waits and goes on, to achieve a night that loses at most one window and keeps its quality, accepting that nothing replaces Claude until the Pi route exists.
