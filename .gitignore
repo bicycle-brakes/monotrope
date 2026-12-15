@@ -28,6 +28,10 @@
 __pycache__/
 *.pyc
 .venv/
+# Ruff's cache, at any depth. Ruff writes its own ignore file inside only after
+# an attempt's scope baseline, so the repository's rule has to cover it
+# (bead coding-harness-dt11).
+.ruff_cache/
 implementation_plan.md
 
 # Cargo's build output of the supervisor crate (bead coding-harness-a6ns.10).
