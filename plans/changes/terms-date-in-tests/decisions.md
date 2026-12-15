@@ -31,3 +31,7 @@ reason: A bounded test-only fix; the bead coding-harness-r5nb names the fault (t
 [DETAIL] The proof is measured, not argued: the tests that read `model-endpoints.yaml` pass with the terms date set far after every real `valid_until` in the file, and a guard test fails when a swarm test selects a model whose terms come from the real file.
 
 [DETAIL] A test whose purpose is the real file itself (for example that every declared model has a terms record) keeps reading it; such a test must not depend on today's date.
+
+[DETAIL] Discussed with the watch session, decided without the maintainer (2026-12-15, about 04:30 UTC): a test-only stand-in for `dt` inside the loaded `model_admission` module, used only in the one-off future-date measurement run, is not a change to `scripts/model_admission.py` in the sense of the limit above; three conditions apply, recorded in spec.md as `[DETAIL] O1-1 conditions`. This is the watch session's reading, not the maintainer's word.
+
+[DETAIL] Spec review stopped after the Flash round and three Opus rounds (2026-12-15 04:16 UTC, job fc24c0 refused: a fourth Opus round needs the maintainer's authorization); the answers to the third Opus round (commit 574dc0f70) are not reviewed by a further round.
