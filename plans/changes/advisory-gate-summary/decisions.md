@@ -1,0 +1,37 @@
+---
+title: "Decisions — advisory-gate-summary"
+status: draft
+implementation_status: none
+date: 2026-12-15
+last_reviewed: 2026-12-15
+updated: 2026-12-15
+supersedes: null
+superseded_by: null
+bead: coding-harness-rj7b
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-15"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [decisions]
+---
+
+# Decisions — advisory-gate-summary
+
+## SKIP · interview
+
+status: skipped
+reason: A bounded change of one gate runner's output; the bead coding-harness-rj7b names the fault and the wanted output. On 2026-12-14 at 22:00 UTC the maintainer answered "A" (relayed by the watch session): only part 1 now — an advisory gate prints a count and the first lines, the full list goes to a file — without waiting for coding-harness-1ga5; part 2 (the runner's diagnostics) waits for the runner split (coding-harness-vg9); if part 1 needs scripts/stage2.py, stop and ask.
+
+## Decided by the agent
+
+[DETAIL] Read on 2026-12-15 at origin/main 9d970024a: `scripts/verify_run.py` `run_gate` (lines 733-768) writes every gate's standard output and standard error unchanged (lines 742-743), then the verdict frame `── [<id>] <verdict>`. The change is in that function and nowhere in `scripts/stage2.py`.
+
+[DETAIL] "Advisory gate" means a gate whose enforcement is not `block` (today `report`, as `markdownlint` and `docs-links` in docs/governance/gate-catalog.md). A blocking gate's output stays exactly as today, green or red.
+
+[DETAIL] For an advisory gate on a local run, green or red, the run writes the gate's whole standard output and standard error to one file per gate under the git directory of the checkout, prints the number of output lines, the first 20 lines and the file's path, and then the verdict frame as today. A gate with no output prints nothing extra.
+
+[DETAIL] Under `--ci` the advisory gate's output stays in full, because the CI log is the only record a later reader has there.
+
+[DETAIL] No printed summary line starts with `── [`: the frame lines and `VERIFY GREEN` keep their exact form, because `scripts/stage2.py` reads them.
+
+[DETAIL] What blocks does not change: the exit code of the run and of every gate, and which gates run, stay as today.
