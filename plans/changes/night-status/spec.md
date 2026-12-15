@@ -143,4 +143,18 @@ Slice 2 — the status command.
 
 [DETAIL] The status command's lane-job rule is a copy of the rule inline in `lanes.drive`, held equal by a test that runs both on the same records. Reason: `scripts/lanes.py` is protected here; moving the rule into a public function of it is a change of its own.
 
+[DETAIL] O2-1: The per-record rule is held equal (reading a): the status command lists every active job that matches a lane, and the parity test probes record sets with one matching job and no unreadable record, where `lanes.drive`'s outcome shows its rule.
+
+[DETAIL] O2-2: Only an origin on the host `github.com` counts — `git@github.com:<owner>/<name>[.git]`, `ssh://git@github.com/<owner>/<name>[.git]` or `https://github.com/<owner>/<name>[.git]` — read as the raw `remote.origin.url` value; any other host, alias or form makes the github section not read.
+
+[DETAIL] O2-3: Every open pull request is listed whatever its base (reading a), and the document carries each one's base branch; a text line names the base when it is not `main`.
+
+[DETAIL] O2-4: For `wait`, an unreadable record is not active and is not waited for or named (reading a); the status command lists it (criterion 12).
+
+[DETAIL] O2-5: A timeout report comes no earlier than the given seconds after the call, and the test of criterion 7 asserts that elapsed time as well as the 5-second upper bound.
+
+[DETAIL] O2-6: The draft flag is the string `draft` in the pull request's `flags` array, absent for a pull request that is not a draft; the same array carries `in merge queue`.
+
+[DETAIL] O2-7: The query reads the open pull requests newest first by creation time and the queue entries by position; when GitHub reports more than were read, the text prints one line naming each reported total.
+
 Q-2 (`decisions.md`) is open for the maintainer and touches criterion 18 only; slice 1 does not depend on it.
