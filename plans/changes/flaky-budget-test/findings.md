@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-12
 created: 2026-12-12
 last_reviewed: 2026-12-12
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-q0l5
@@ -550,7 +550,7 @@ Stage-2 call, 2026-12-14: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | tests/test_stage2.py::_forbid_real_waits_and_processes | The process guard replaces `subprocess.Popen` but leaves `os.system` available. During the budget exercise, `os.system("echo quick")` starts the selected gate through a real shell instead of raising an error, so a scheduler that uses that process-start path can bypass the guard. Mechanism: unguarded-process-start; Choke point: _forbid_real_waits_and_processes (criterion 3) | Codex | open | — |
+| P6-1 | MAJOR | SPEC | base | tests/test_stage2.py::_forbid_real_waits_and_processes | The process guard replaces `subprocess.Popen` but leaves `os.system` available. During the budget exercise, `os.system("echo quick")` starts the selected gate through a real shell instead of raising an error, so a scheduler that uses that process-start path can bypass the guard. Mechanism: unguarded-process-start; Choke point: _forbid_real_waits_and_processes (criterion 3) | Codex | rejected — known limit accepted by the maintainer on 2026-12-16 (decisions.md, Q-1): `os.system` stays unguarded during the budget exercise, against criterion 3; `scripts/stage2.py` and `scripts/verify_run.py` start no process through it (read 2026-12-16); the gap is tracked in bead coding-harness-bxxt.26 and named in pull request #568 | — |
 
 Reviewed commit: 89eda1699258fe2d331079366cae19706a76fff2
 

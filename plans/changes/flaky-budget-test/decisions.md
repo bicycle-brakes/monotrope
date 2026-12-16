@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-12
 created: 2026-12-12
 last_reviewed: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-q0l5
@@ -45,4 +45,19 @@ The Opus call failed twice and `deepseek-v4.1-flash` reviewed in its place. Thre
 
 - **FS-6 · the exercise and where a timeout is seen (O2-1, O2-2):** the test drives the verification scheduler's own entry, not the implement route, so the starting-tree preflight and the model stand-ins are no part of it; a timeout is observed as the scheduler's own timeout exception.
 - **FS-7 · a fault check must fail for its reason (O2-3, MAJOR):** each of the two fault checks expects exactly the failure of the allowance comparison it plants, recognised by that assertion's message; any other failure, the guard's included, fails the check.
+
+## Q-1 · Finish the change with the unguarded os.system as a known limit
+
+asked: 2026-12-16
+answer: "fertig machen und bead dazu erstellen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how this change goes on after its third phase-6 review found one more way past the test's process guard (`findings.md`, last phase-6 block, row P6-1).
+  Intention: the change's pull request (#568) stood as a draft with one open MAJOR row and could not reach the merge queue; each of the three phase-6 rounds found a further process-start path (a direct gate start and `dash -c`, then the `env` intermediary, now `os.system`).
+  Today (read-only assessment, 2026-12-16, head de25c246c): the guard in `tests/test_stage2.py` (`_forbid_real_waits_and_processes`) replaces `subprocess.Popen` but leaves `os.system` available, so a scheduler that started a gate through `os.system` would run it for real during the budget exercise instead of raising an error, against criterion 3 of `spec.md`. The scheduler under test does not start gates that way today; the pull request conflicted with main only in the generated `plans/INDEX.md`.
+  Repository change: the options shown were "Fertig machen, Grenze annehmen (Empfohlen)" (finish the change, accept the gap as a known limit), "Erst os.system sperren" (guard `os.system` first, which needs another repair and phase-6 re-check) and "Liegen lassen" (leave the pull request as it is). With the answer, row P6-1 is rejected as a known limit, the test code stays as reviewed at 89eda1699, and the gap is tracked in its own bead (coding-harness-bxxt.26, "Step-budget test: the process guard leaves os.system unguarded"), which the orchestrating session created; the pull request names the limit and that bead.
+  Architecture change: none.
+
+In the context of a test rewrite whose process guard a third phase-6 review found open to `os.system`, facing a further repair and review round for a path the scheduler does not use today, we decided to finish the change and accept the unguarded `os.system` as a known limit of criterion 3, tracked in bead coding-harness-bxxt.26, to achieve a deterministic step-budget test on main now, accepting that a scheduler which started a gate through `os.system` would not be stopped by this test's guard. — 2026-12-16
 
