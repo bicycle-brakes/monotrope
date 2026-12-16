@@ -30,7 +30,8 @@ Every review-loop prompt whose rows the runner admits only with a `path:line` lo
 
 ## Terms
 
-- **Location sentence**: the one sentence this change adds to the review requirements, stating the Where form the admission accepts.
+- **Location sentence**: the text this change adds to the review requirements, stating the Where form the admission accepts.
+- **Location example**: a backticked token in the location sentence that ends in a colon and decimal digits; the `path:line` placeholder and the `path::function` form are not location examples.
 
 ## Acceptance criteria
 
@@ -38,8 +39,12 @@ Every review-loop prompt whose rows the runner admits only with a `path:line` lo
    *Refuted by:* a focused seat's prompt, as the runner sends it, without the location sentence.
 2. When the runner builds the prompt of a focused run's free round, the prompt carries the location sentence.
    *Refuted by:* a free-round prompt of a focused run, as the runner sends it, without the location sentence.
-3. The location sentence states that the Where cell names a `path:line` location, gives one example with a line above 0 and one with line 0 for an absent item, names `path::function` as not a location, and says that a row without a location is not admitted; each example it gives is read by the admission with the path and line it shows and admitted, and the `path::function` form it names is refused for having no file and line.
-   *Refuted by:* a sentence without one of these parts, an example the admission refuses or reads with another path or line, or a named non-location the admission admits.
+3. The location sentence states four things: that the Where cell begins with a `path:line` location and further places may follow it; that line 0 names an item that is absent; that the form written literally as `path::function` is not a location; and that a row whose Where cell holds no `path:line` is not admitted. It carries at least two location examples, one with a line above 0 and one with line 0.
+   *Refuted by:* a location sentence without one of the four statements, or without either location example.
+4. Every location example of the location sentence is admitted with the path and line it shows, and a Where cell of the `path::function` form with a concrete path is refused for having no file and line.
+   *Refuted by:* a location example the admission refuses or reads with another path or line, or a `path::function` cell the admission admits.
+5. If the admission rule or the location sentence changes so that criterion 4 no longer holds, a test that `make verify` runs goes red.
+   *Refuted by:* `LOCATION` changed to refuse line 0 or to admit `path::function`, or a location example removed from the sentence, with `make verify` still green.
 
 ## Non-goals
 
