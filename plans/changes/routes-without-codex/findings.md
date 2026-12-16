@@ -344,3 +344,5 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > 2 failed, 202 passed in 40.30s
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T222000741348Z-7c56e9b8.md
 > ```
+
+Loop restarted: 2026-12-16 after round 0 — superseded record routes-without-codex@509d394e (rounds 0, archived at ${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2-superseded/routes-without-codex@ce04225b@2026-12-16T10-10-55Z/routes-without-codex@509d394e), audit calls 0 — decisions.md#Q-7: slice 1 is cut into three pull requests; the run over the whole slice-1 diff is archived, and 1a's loop starts fresh
