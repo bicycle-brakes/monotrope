@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -111,3 +111,18 @@ context: |
   Options shown: restart per slice with phase 6 counting from the restart; one change folder per slice; only slices 1 and 2 in this change.
 
 In the context of four slices in one change folder, facing a runner that would take a later slice's first review for a re-check of the slice before, we decided to restart the loop before each further slice and to let phase 6 count from the restart, to achieve a full first review and an own re-check per slice without three more change folders, accepting a runner rule that from now on holds for every change. — 2026-12-15
+
+## Q-7 · Slice 1 in three pull requests
+
+asked: 2026-12-16
+answer: "In drei PRs schneiden"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how slice 1 (phase 6 on Opus 5.5) reaches review and merge after its three implement runs A, B and C (`plan.md`, "The cut").
+  Intention: the review loop (phase 4b) could not read slice 1 as one change, so slice 1 had no loop round and could not reach phase 6.
+  Today (measured on 1d57b17f2, 2026-12-16): the loop read slice 1 as 4661 lines in two parts (2367 and 2293 lines). Its fixed seat 1, deepseek-v4.1-flash, lost its stream on part 1 in the first round and on part 2 in the second (jobs 20261216T001230Z-3697a4 and 20261216T010652Z-1f7a68; 95 minutes, no row). Run A alone (through 2825a4605) is 3932 lines, one part.
+  Repository change: six pull requests instead of four (`#Q-3`): 1a (run A with slice 1's held inputs, a decision pull request), 1b (run B) and 1c (run C), then slices 2 to 4. Each has its own loop and its own phase 6 by the `reviewer` agent (`#Q-4`); 1b and 1c are cut from origin/main in fresh worktrees after the one before has merged and start with a loop restart, as the later slices do (`#Q-6`); 1a starts by archiving the loop record of the whole slice (`release-loop --restart --supersedes`). The maintainer was asked about the cut (options shown: "In drei PRs schneiden (Empfohlen)", "Ein PR, später erneut versuchen", "Ersten Sitz für diese Änderung anders besetzen"), not about the two commands; the orchestrating session runs them as the consequence of his answer and of `#Q-6`, and names them to him. Where `spec.md` counts slice 1 as one pull request (Terms, "Slice"; S-10; O4-4), slice 1 has merged when 1c has merged.
+  Architecture change: none.
+
+In the context of a slice whose diff the review loop could not read in two failed rounds, facing 95 minutes without a row, we decided to cut slice 1 into three pull requests, one per implement run, to achieve a loop input per pull request that is a third of the slice, accepting six pull requests instead of four and three phase-6 reviews by hand. — 2026-12-16
