@@ -73,3 +73,29 @@ Spec review commit: a3dc0818f8a207d869b311019f333ba89819f36d
 | S3-2 | MINOR | SPEC | base | plans/changes/review-loop-where-form/spec.md:38-41 (Acceptance criteria 1 and 2), scripts/stage2.py:18817-18818 | Criterion 5 requires a test only for criteria 3 and 4. The spec does not say whether criteria 1 and 2 need a test of the prompt as the runner sends it. The only existing check on a sent prompt (`tests/test_stage2.py:2491`, the self-check sentence) builds a focused seat's prompt. No test builds the free-round prompt of a focused run or checks that `focused_review_requirements` reaches it. If the free-round branch of `prompt_for` stopped adding the requirements, that prompt would lose the location sentence while `admit_loop_rows` still judges its rows, and `make verify` would stay green. That is exactly the drift between prompt and admission that the summary says a test prevents. The builder has to decide alone whether a sent-prompt test for both stage kinds is required, or whether checking that the sentence is in `focused_review_requirements` is enough. | Opus | in spec — [DETAIL] S3-2 in the spec's Open decisions | — |
 
 Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8299 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1731 files, 8300 commits, 12 rules.
