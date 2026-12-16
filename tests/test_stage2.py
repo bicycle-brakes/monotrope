@@ -4187,45 +4187,6 @@ def test_scripted_process_names_an_unserved_member(monkeypatch: pytest.MonkeyPat
         subprocess.Popen(["doubled"]).wait()
 
 
-def _real_holder(ready: Path, seconds: float = 30.0) -> subprocess.Popen[bytes]:
-    """A genuine admission holder on the world's state root: a supervised probe child.
-
-    The world fixture pins the shared state root and a floor of zero, so the
-    holder queues exactly where the runner's own checks queue — never on this
-    machine's real lock.
-    """
-    return subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "scripts.verify_lock",
-            "--",
-            sys.executable,
-            "-c",
-            "import os, pathlib, time; "
-            "pathlib.Path(os.environ['HOLDER_READY']).write_text(str(os.getpid())); "
-            f"time.sleep({seconds})",
-        ],
-        cwd=REPO_ROOT,
-        # The holder runs alone (setting 1), so the runner's own check must queue behind it even
-        # where a free second slot would otherwise admit it (verify-two-slots).
-        env={**os.environ, "HOLDER_READY": str(ready), stage2.verify_lock.SLOTS_ENV: "1"},
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-
-
-def _holder_acquired(ready: Path, seconds: float = 10.0) -> int:
-    """Wait until the holder owns its admission and answer the holder pid it published."""
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if ready.exists():
-            return int(ready.read_text(encoding="utf-8"))
-        time.sleep(0.05)
-    raise AssertionError("the holder never acquired its admission")
-
-
 def test_verification_admission_is_outside_execution_timeout(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     # Criterion 4 of the machine lock. Planted fault: the admission wait counted against the
     # step limit — a short passing check times out after queueing — or the limit dropped, so
@@ -4437,92 +4398,198 @@ def test_full_and_draft_checks_share_before_admission_scheduler(world: World, mo
     assert not marker.exists(), "the draft ran the verify selection instead of the docs subset"
 
 
-def test_before_admission_execution_budget_is_shared_and_wait_free(
-    world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Criterion 10 of the cheap-before-admission change. Planted fault: the per-gate callback resets
-    # the runner's step allowance for every gate, or the queue wait is charged to it — a slow cheap
-    # gate plus a real queue wait would starve the protected check either way.
-    marker = world.state / "cheap-done"
+BUDGET_RESET_MESSAGE = "the protected gate was handed more than the allowance left after the cheap work"
+BUDGET_CHARGED_MESSAGE = "the protected gate was handed less than the allowance left after the cheap work"
+
+
+class _ForbiddenInBudgetExercise(AssertionError):
+    """A real wait, gate or holder process, or admission lock entry during the budget exercise."""
+
+
+def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch) -> None:
+    """Make real sleeps, gate and holder process starts and the real admission lock raise.
+
+    The scheduler's own git and tool processes still run. The standard library polls such a
+    child with `time.sleep` inside `subprocess`, so a sleep called from that module passes.
+    """
+    real_sleep, real_popen = time.sleep, subprocess.Popen
+    scheduler_commands = {
+        ("git", "rev-parse", "HEAD"),
+        ("git", "rev-parse", "--git-common-dir"),
+        ("git", "status", "--porcelain"),
+        ("git", "merge-base", "origin/main", "HEAD"),
+        ("git", "ls-files", "-z", "--stage"),
+        ("git", "ls-files", "-z", "--others", "--exclude-standard"),
+        ("uname", "-s"),
+        ("sysctl", "-n", "hw.logicalcpu"),
+        ("sysctl", "-n", "hw.memsize"),
+        ("nproc",),
+        ("memory_pressure",),
+        ("awk", "/^MemTotal:/ { print $2; exit }", "/proc/meminfo"),
+    }
+
+    def sleep(seconds):
+        if sys._getframe(1).f_code.co_filename != subprocess.__file__:
+            raise _ForbiddenInBudgetExercise(f"a real sleep of {seconds} s")
+        real_sleep(seconds)
+
+    class Popen(real_popen):
+        def __init__(self, command, *args, **kwargs):
+            words = shlex.split(str(command)) if isinstance(command, str | os.PathLike) else list(command)
+            words = [str(word) for word in words]
+            if tuple(words) not in scheduler_commands:
+                raise _ForbiddenInBudgetExercise(f"a non-scheduler process: {words}")
+            super().__init__(command, *args, **kwargs)
+
+    def enter(_admission):
+        raise _ForbiddenInBudgetExercise("the real admission lock")
+
+    patch.setattr(time, "sleep", sleep)
+    patch.setattr(subprocess, "Popen", Popen)
+    patch.setattr(stage2.verify_lock._Admission, "enter", enter)
+
+
+def _budget_exercise(world: World, monkeypatch: pytest.MonkeyPatch, plant=None) -> None:
+    """One run of the runner's scheduler on a controlled clock, with every budget check on it.
+
+    `plant`, when given, substitutes a fault in front of the real scheduler before the run.
+    """
     datei = world.root / "decisions" / "gates.yaml"
     doc = yaml.safe_load(datei.read_text(encoding="utf-8"))
     doc["gates"].insert(
         0,
         {
-            "id": "slow-check",
-            "title": "The slow cheap gate",
+            "id": "quick-check",
+            "title": "The first cheap gate",
             "job": "verify",
-            # The world's PATH holds only the stand-ins and git, so `sleep` is named by its path.
-            "command": f"/bin/sleep 1.5 && echo done > {marker}",
+            "command": "echo quick",
             "enforcement": "block",
             "cost": "seconds",
             "floor": True,
             "needs_tracker": False,
             "needs_history": False,
             "placement": "both",
-            "reason": "The cheap gate whose active seconds the shared allowance must survive.",
+            "reason": "A second cheap gate, so the allowance must survive from one cheap gate to the next.",
         },
     )
     datei.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
     git(world.root, "add", "-A")
-    git(world.root, "commit", "--quiet", "-m", "a slow cheap gate joins the verify job")
+    git(world.root, "commit", "--quiet", "-m", "a second cheap gate joins the verify job")
 
-    ready = world.state / "holder-ready-budget"
-    holder = _real_holder(ready, seconds=30.0)
-    deadlines: list[float] = []
-    waits: list[float] = []
-    real_launch = stage2.launch
-    real_hold = stage2.verify_lock.hold_admission
+    allowance, admission_wait = 100.0, 7.0
+    quick, docs, full = "echo quick", WORLD_GATE_COMMANDS[1], WORLD_GATE_COMMANDS[0]
+    # The protected duration exceeds what is left (70) and fits a fresh allowance (100).
+    durations = {quick: 20.0, docs: 10.0, full: 80.0}
+    events: list[str] = []
+    handed: dict[str, tuple[float, float]] = {}
+    stopped: stage2.StepTimedOut | None = None
 
-    def launch(command, root, env, *rest, **kwargs):
-        # The starting-tree check runs before the allowance this test measures.
-        if stage2.STAGE2_ENTRY_PREFLIGHT not in env and _gate_launch(command) is not None:
-            deadlines.append(kwargs.get("deadline"))
-        return real_launch(command, root, env, *rest, **kwargs)
+    with monkeypatch.context() as patch:
+        clock = FakeClock(patch, UTC_START)
+        start = clock.mono()
+        real_hold = stage2.verify_lock.hold_admission
 
-    @contextlib.contextmanager
-    def hold_admission(command):
-        # The wait happens when the admission is entered, not when it is requested.
-        entered = time.monotonic()
-        with real_hold(command) as owned:
-            waits.append(time.monotonic() - entered)
-            yield owned
+        def launch(command, *_args, **kwargs):
+            gate = _gate_launch(command)
+            assert gate in durations, f"the scheduler launched something else: {command}"
+            events.append(f"gate: {gate}")
+            handed[gate] = (kwargs["timeout"], kwargs["deadline"])
+            if durations[gate] > kwargs["timeout"]:
+                clock.advance(kwargs["timeout"])
+                raise stage2.StepTimedOut(f"{command[0]} was stopped by {kwargs['limit']}")
+            clock.advance(durations[gate])
+            return subprocess.CompletedProcess(command, 0, "", "")
 
-    def release_when_queued() -> None:
-        # The queue entry proves the scheduler is past the cheap phase and waiting; it stays there
-        # for a real second before the holder lets go.
-        queue = world.state / "coding-harness" / verify_lock.QUEUE_DIR
-        deadline = time.monotonic() + 60
-        while time.monotonic() < deadline and not (queue.is_dir() and any(queue.iterdir())):
-            time.sleep(0.02)
-        time.sleep(1.0)
-        holder.terminate()
+        @contextlib.contextmanager
+        def hold_admission(_command):
+            events.append("admission")
+            clock.advance(admission_wait)
+            yield None
 
-    monkeypatch.setattr(stage2, "VERIFY_SECONDS", 30.0)
-    monkeypatch.setattr(stage2, "launch", launch)
-    _real_gate_shell(monkeypatch)
-    monkeypatch.setattr(stage2.verify_lock, "hold_admission", hold_admission)
-    releaser = threading.Thread(target=release_when_queued)
-    releaser.start()
-    try:
-        _holder_acquired(ready)
-        uncovered_implementation(world)
-        assert world.run("implement") == 0, "the queue wait starved the shared allowance"
-        assert marker.read_text(encoding="utf-8").strip() == "done"
-    finally:
-        releaser.join(timeout=90)
-        if holder.poll() is None:
-            holder.kill()
-            holder.wait(timeout=10)
+        patch.setattr(stage2, "VERIFY_SECONDS", allowance)
+        patch.setattr(stage2, "launch", launch)
+        patch.setattr(stage2.verify_lock, "hold_admission", hold_admission)
+        if plant is not None:
+            plant(patch, clock)
+        _forbid_real_waits_and_processes(patch)
 
-    # Three gate launches: the slow cheap gate, the document subset, then the protected full check.
-    assert len(deadlines) == 3, deadlines
-    assert len(waits) == 1 and waits[0] > 0.8, waits
-    # One allowance: the cheap gates share one deadline, and it moves once, by exactly the measured
-    # admission wait. A per-gate reset would move it by the slow gate's seconds too; a charged wait
-    # would not move it at all.
-    assert deadlines[0] == deadlines[1], deadlines
-    assert abs((deadlines[2] - deadlines[1]) - waits[0]) < 0.5, (deadlines, waits)
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            time.sleep(0)
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(stage2.verify_run.shell_argv("true"))
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(shlex.split(full))
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(["dash", "-c", full])
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(["env", "echo", "quick"])
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen([sys.executable, "-m", "scripts.verify_lock"])
+        with pytest.raises(_ForbiddenInBudgetExercise), real_hold(["probe"]):
+            pass
+
+        try:
+            stage2._scheduled_verify(world.root, dict(os.environ), "verify")
+        except stage2.StepTimedOut as error:
+            stopped = error
+
+    assert events == [f"gate: {quick}", f"gate: {docs}", "admission", f"gate: {full}"], events
+    # The protected gate first, one side each: a reset fails only the first comparison and a
+    # charged admission wait only the second.
+    left = allowance - durations[quick] - durations[docs]
+    assert handed[full][0] <= left, BUDGET_RESET_MESSAGE
+    assert handed[full][0] >= left, BUDGET_CHARGED_MESSAGE
+    assert handed[quick] == (allowance, start + allowance), handed
+    assert handed[docs] == (allowance - durations[quick], start + allowance), handed
+    assert handed[full] == (left, start + allowance + admission_wait), handed
+    assert stopped is not None, "a protected gate over its remaining allowance succeeded"
+
+
+def _plant_reset_allowance(patch: pytest.MonkeyPatch, clock: FakeClock) -> None:
+    """Give every gate a fresh deadline before the real scheduler computes what it hands on."""
+    real_run = stage2.verify_run.run_verification
+
+    def run_verification(*args, **kwargs):
+        executor, budget = kwargs["executor"], kwargs["budget"]
+
+        def resetting(gate, command, gate_env):
+            budget["deadline"] = clock.mono() + stage2.VERIFY_SECONDS
+            return executor(gate, command, gate_env)
+
+        return real_run(*args, **{**kwargs, "executor": resetting})
+
+    patch.setattr(stage2.verify_run, "run_verification", run_verification)
+
+
+def _plant_charged_admission_wait(patch: pytest.MonkeyPatch, _clock: FakeClock) -> None:
+    """Withhold the runner's budget from the scheduler, so the admission wait never extends it."""
+    real_run = stage2.verify_run.run_verification
+
+    def run_verification(*args, **kwargs):
+        return real_run(*args, **{**kwargs, "budget": None})
+
+    patch.setattr(stage2.verify_run, "run_verification", run_verification)
+
+
+def test_before_admission_execution_budget_is_shared_and_wait_free(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Criterion 10 of the cheap-before-admission change. Planted fault: the per-gate callback resets
+    # the runner's step allowance for every gate, or the queue wait is charged to it — a slow cheap
+    # gate plus a queue wait would starve the protected check either way.
+    _budget_exercise(world, monkeypatch)
+
+
+def test_budget_check_rejects_reset_allowance(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Planted fault: a fresh allowance for every gate; the whole exercise must fail at that comparison.
+    with pytest.raises(AssertionError, match=BUDGET_RESET_MESSAGE):
+        _budget_exercise(world, monkeypatch, _plant_reset_allowance)
+
+
+def test_budget_check_rejects_charged_admission_wait(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Planted fault: the admission wait counted against the allowance.
+    with pytest.raises(AssertionError, match=BUDGET_CHARGED_MESSAGE):
+        _budget_exercise(world, monkeypatch, _plant_charged_admission_wait)
 
 
 def test_implement_requires_spec_plan_time_heading_and_no_preexisting_work(world: World) -> None:
