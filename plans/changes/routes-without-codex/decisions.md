@@ -126,3 +126,33 @@ context: |
   Architecture change: none.
 
 In the context of a slice whose diff the review loop could not read in two failed rounds, facing 95 minutes without a row, we decided to cut slice 1 into three pull requests, one per implement run, to achieve a loop input per pull request that is a third of the slice, accepting six pull requests instead of four and three phase-6 reviews by hand. — 2026-12-16
+
+## Q-8 · Taken loop rows get Origin `base` by hand until reviewers write it
+
+asked: 2026-12-16
+answer: "Ja"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who corrects the Origin cell of a taken loop row when a reviewer wrote a value the runner does not accept (bead coding-harness-mwzv.14, reviewers write an invalid Origin).
+  Intention: the loop and the repair go on without one question per cell while reviewers still write an invalid Origin.
+  Today (read on 1736bef24, 2026-12-16): `review-loop`, `repair` and `release-loop` refuse while a taken row carries an Origin other than `base` or `fix-r<N>` (`origin_refusal` in `scripts/stage2.py`), and the refusal says the orchestrator sets the cell. In 1a's round 2, deepseek-v4.1-flash wrote `diff` on L2-1, L2-2 and L2-3, which were taken. The night before, the permission check had refused an agent's edit of a loop record, and the maintainer granted one cell by hand.
+  Repository change: none. Until bead coding-harness-mwzv.14 has merged, the orchestrating session may set the Origin of a taken loop row to `base` by hand in the local loop record, and only while no repair round has run in that loop. `fix-r<N>`, Status cells and rows not taken are still asked one by one. The three cells of 2026-12-16 (L2-1, L2-2 and L2-3 in routes-without-codex@ce04225b, `diff` to `base`) were set this way by the orchestrating session.
+  Architecture change: none.
+
+In the context of reviewers that write an Origin the runner refuses, facing a loop that stops at every such row until someone sets the cell by hand, we decided that the orchestrating session sets a taken row's Origin to `base` by hand while no repair round has run in that loop, until bead coding-harness-mwzv.14 has merged, to achieve a loop that goes on without one question per cell, accepting a hand edit of the local loop record that no runner check records. — 2026-12-16
+
+## Q-9 · Loop row L1-2 is repaired by hand
+
+asked: 2026-12-16
+answer: "Ja"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: loop row L1-2 (MINOR) of 1a's round 1: `prompts/06-review.md` line 111 still sets the runner against "the Claude path", although the runner's phase-6 call is now a Claude Code call (criterion 17).
+  Intention: close the row before phase 6, although the repair may not write the file.
+  Today (read on 1736bef24, 2026-12-16): `prompts/` is a path the runner holds (`RUNNER_HELD` in `scripts/stage2.py`), so `repair` hands the row to the orchestrator; the hand step owes the sentence and the row's Status in the loop record (`docs/WORKFLOW.md`, "Hand repairs by the orchestrator").
+  Repository change: the sentence reads "By hand you write the table of the change's `findings.md` yourself, in the columns that file has.", like the sister sentence this change already renamed. The orchestrating session sets the row's Status to fixed in the loop record.
+  Architecture change: none.
+
+In the context of a stale route sentence in a prompt the runner may not write, facing a taken row that the repair hands back, we decided to change the sentence by hand and to book the row by hand, to achieve a phase-6 prompt with one name for the by-hand path, accepting one hand edit of a held prompt and of the loop record. — 2026-12-16
