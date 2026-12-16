@@ -211,3 +211,15 @@ Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model minimax-m
 Stage-2 call, 2026-12-16: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8306 commits, 12 rules.
 
 Runner restoration, 2026-12-16: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/review-loop-where-form/plan.md, plans/changes/review-loop-where-form/spec.md — unchanged
+
+## Phase 6 — Opus 5.5 reviewer agent, 2026-12-16
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, in a fresh context without the author's reasoning and without a session id, in place of the runner's Codex review (the Codex subscription ended on 2026-12-15), by the maintainer's answer of 2026-12-16 (`decisions.md`, Q-2); recorded here by hand by the orchestrating sub-agent. Scope: the whole change against `spec.md`, at the head named below, after the full `make verify` of job 20261216T072000Z-a4dc2d on that head (green: 9741 passed, 17 skipped, 18 min). The agent formed its verdict before it read any loop row.
+
+What it checked, by reading: criteria 1 and 2 at `scripts/stage2.py:3423` (`focused_review_requirements`), `:18807` and `:18819` (`prompt_for`, focused seat and focused run's free round), `:7300-7309` (the free-round stage) and `:19232` (where `admit_loop_rows` judges those two stage kinds); criteria 3 and 4 at `scripts/stage2_review_lenses.py:54-60` and `tests/test_stage2_review_lenses.py:694-755`; criteria 1 and 2's sent-prompt assertions at `tests/test_stage2.py:2483-2556`; criterion 5 by reasoning its red cases from the code. What it did not do: it ran no tests, planted no mutation for criterion 5, and had no git access. The change adds or changes no guard test (no test names `STAGE2_PLANT_FAULT`).
+
+Opus 5.5 reviewer agent reported no finding.
+
+Reviewed commit: 0f5bea658fc9f18880e1932619cb34a08190cf29
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-16

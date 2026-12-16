@@ -39,6 +39,21 @@ In the context of loop row L2-2 of change review-loop-where-form, taken in revie
 
 Hand correction: the orchestrating session changed the Origin of L2-2 from `impl` to `base` (line 44 of `~/.local/state/coding-harness/stage2/review-loop-where-form@33f6a036/loop.md`) and touched nothing else, on 2026-12-16. The rejected rows L2-1, L2-3, L2-5 and L2-6 keep their reviewers' Origins; a rejected row needs no provenance.
 
+## Q-2 · Phase 6 through the Opus reviewer agent
+
+asked: 2026-12-16
+answer: "Ja, reviewer-Agent (Empfohlen)" (dialog answer, verbatim label; relayed by the orchestrating session)
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who reviews this change in phase 6.
+  Intention: the change had passed its review loop and its full `make verify`, and phase 6 was next; the runner's `review` verb on origin/main can only start Codex, whose subscription ended on 2026-12-15.
+  Today: phase 6 of a bounded change runs through `scripts/stage2.py review` with Codex; for slice 1 of change routes-without-codex the maintainer had already let the read-only Opus `reviewer` agent of Claude Code review, recorded by hand.
+  Repository change: none beyond this change's `findings.md`, where the orchestrating session records the agent's verdict by hand in the phase-6 form of `prompts/06-review.md`.
+  Architecture change: none; the runner's phase-6 route is unchanged, and change routes-without-codex rebuilds it separately.
+
+In the context of phase 6 of change review-loop-where-form, facing a runner `review` verb that can only start Codex after the Codex subscription ended, we decided that phase 6 runs through Claude Code's read-only Opus `reviewer` agent in a fresh context, with the verdict recorded by hand in `findings.md`, to achieve a phase-6 review before the pull request, accepting a review outside the runner that has no session id, runs no tests and leaves no runner call record. — 2026-12-16
+
 ## Decided by the agent
 
 [DETAIL] Scope: only the prompt states the form the admission requires; the admission rule, the asked-again path the maintainer chose on 2026-12-11 and the round line's count of refused rows stay for follow-ups. Reason: the smallest change that removes the measured cause (no prompt asks for `path:line`, `research.md`), with a diff that does not collide with change routes-without-codex in `scripts/stage2.py`.
