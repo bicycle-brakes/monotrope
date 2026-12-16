@@ -1334,15 +1334,41 @@ def test_wait_keeps_waiting_when_ps_fails(capsys, monkeypatch, named: bool, name
 
 
 @pytest.mark.usefixtures("state")
-@pytest.mark.parametrize("kind", ["absolute", "traversal", "nul", "fifo"])
+@pytest.mark.parametrize(("name", "broken"), [("_run", lambda *_a, **_k: None), ("SYSTEM_PS", None)])
+def test_list_and_effective_state_under_a_failing_ps_stay_as_before(capsys, monkeypatch, name: str, broken) -> None:
+    """Fault: the ps-failure probe of `wait` changes what `list`, the run report and the lane driver derive."""
+    job_id = synthetic("running")
+    monkeypatch.setattr(job_containment, name, broken)
+    assert jobs.effective_state(jobs.read_record(record_path(job_id))) == "lost"
+    assert jobs.main(["list"]) == 0
+    assert capsys.readouterr().out.startswith(f"{job_id}  lost  ")
+    assert [row["state"] for row in jobs.report_jobs()] == ["lost"]
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("word", ["nonsense", "x" * 50])
+def test_stop_refusal_text_of_a_bad_id_stays_as_before(capsys, word: str) -> None:
+    """Fault: the refusal text of `stop` changes along with that of `wait`."""
+    assert jobs.main(["stop", word]) == 2
+    assert capsys.readouterr().err == f"jobs: not a job id: {word[:40]}\n"
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("kind", ["absolute", "traversal", "nul", "fifo", "sibling-log", "sibling-env"])
 def test_wait_reads_only_its_own_log(tmp_path: Path, capsys, kind: str) -> None:
-    """Fault: wait prints a file outside the jobs directory, raises or blocks on the record's log path
+    """Fault: wait prints a file other than the job's own log, raises or blocks on the record's log path
     (criterion 8)."""
     job_id = ended_job()
     secret = tmp_path / "secret"
     secret.write_text("do not print\n", encoding="utf-8")
     fifo = jobs.state_dir() / f"{job_id}.log"
+    sibling_log = jobs.state_dir() / "20260101T000000Z-cccccc.log"
+    sibling_env = jobs.state_dir() / f"{job_id}.env"
+    for sibling in (sibling_log, sibling_env):
+        sibling.write_text("do not print\n", encoding="utf-8")
     log = {
+        "sibling-log": str(sibling_log),
+        "sibling-env": str(sibling_env),
         "absolute": str(secret),
         "traversal": str(jobs.state_dir() / os.path.relpath(secret, jobs.state_dir())),
         "nul": str(jobs.state_dir() / "a\0b"),

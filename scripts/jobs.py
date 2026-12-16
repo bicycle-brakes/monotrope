@@ -30,8 +30,8 @@ restarts nothing.
 
 `wait` prints the ended job's state, its recorded exit and the end of its log. Without an id it waits for the
 jobs active at the call and reports the first one found ended. It reads only: it prunes and writes nothing.
-A record that turns unreadable during the wait is named in one line and no longer awaited. The log is read only
-as a regular file inside the jobs directory.
+A record that turns unreadable during the wait is named in one line and no longer awaited. Only the job's own
+`<id>.log` in the jobs directory is read, as a regular file.
 
 Exit status per verb:
     start  0 started; 1 the start failed; 2 a refusal (usage, missing tmux or ps)
@@ -377,18 +377,21 @@ def effective_state(record: dict, now: float | None = None) -> str:
         return state
     if state == "running":
         pid = record["wrapper_pid"]
-        return "running" if alive(pid, record["wrapper_start"]) or _unprobed(pid) else "lost"
+        return "running" if alive(pid, record["wrapper_start"]) else "lost"
     current = _now() if now is None else now
     return "starting" if current - record["started_epoch"] <= STALE_START_SECONDS else "lost"
 
 
 def confirmed_state(path: Path, record: dict) -> tuple[dict, str]:
-    """The record and its effective state, where `lost` holds only when a second reading derives it too: the
-    wrapper may have recorded its start or its end between the first reading and the process check."""
+    """The record and its effective state as `wait` judges it: `lost` holds only when a second reading derives it
+    too (the wrapper may have recorded its start or its end between the first reading and the process check), and
+    a running record stays running when the process probe itself failed."""
     state = effective_state(record)
     if state == "lost":
         record = read_record(path)
         state = effective_state(record)
+    if state == "lost" and record["state"] == "running" and _unprobed(record["wrapper_pid"]):
+        state = "running"
     return record, state
 
 
@@ -789,7 +792,9 @@ def _no_record(job_id: str, error: JobError) -> Refused:
 def stop(job_id: str, out: Callable[[str], None] = print) -> int:
     """End a running job's processes through `job_containment.end`: record the request first, then signal;
     every process still alive afterwards is written into the record as a survivor and named."""
-    path = _named_path(job_id)
+    if not ID_RE.fullmatch(job_id):
+        raise Refused(f"not a job id: {job_id[:40]}")
+    path = state_dir() / f"{job_id}.json"
     try:
         record = read_record(path)
     except JobError as error:
@@ -838,14 +843,14 @@ def stop(job_id: str, out: Callable[[str], None] = print) -> int:
 # ---------------------------------------------------------------------------
 
 
-def log_end(path: Path) -> list[str]:
+def log_end(path: Path, job_id: str) -> list[str]:
     """The last lines of a job's log: at most 20 lines and 4,000 characters, the end kept.
 
-    Only a regular file inside the jobs directory is read; anything else, and every failed read, raises
-    OSError, ValueError or RuntimeError."""
+    Only the job's own `<id>.log` in the jobs directory is read, as a regular file; anything else, and every
+    failed read, raises OSError, ValueError or RuntimeError."""
     target = path.resolve()
-    if target.parent != state_dir().resolve():
-        raise PermissionError("the log lies outside the jobs directory")
+    if target != state_dir().resolve() / f"{job_id}.log":
+        raise PermissionError("the log is not this job's own log in the jobs directory")
     descriptor = os.open(target, os.O_RDONLY | os.O_NONBLOCK)  # a FIFO must not block the open
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
@@ -883,7 +888,7 @@ def _report(job_id: str, record: dict, state: str, out: Callable[[str], None]) -
     finished = state == "finished"
     out(f"{job_id}  {state}" + (f"  exit {record['exit']}" if finished else ""))
     try:
-        lines = log_end(Path(record["log"]))
+        lines = log_end(Path(record["log"]), job_id)
     except (OSError, ValueError, RuntimeError) as error:
         lines = [f"(log not readable: {type(error).__name__})"]
     for line in lines:

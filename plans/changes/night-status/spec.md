@@ -159,4 +159,6 @@ Slice 2 — the status command.
 
 [DETAIL] L3-4: The answer to Q-2 (`decisions.md#Q-2`, 2026-12-16: one heartbeat file written by both sessions, silent after 30 minutes without an entry) supersedes criteria 17 and 18, the 60-minute threshold, the liveness non-goal and the closing line below that calls Q-2 open, until slice 2 reworks them.
 
+[DETAIL] P6-3: A record that turns unreadable during a `wait` is named in one line and no longer awaited; when no awaited job is left, `wait` exits 1 (the resolution of review finding L5-3; a record unreadable at the call stays the refusal of criterion 5, exit 2).
+
 Q-2 (`decisions.md`) is open for the maintainer and touches criterion 18 only; slice 1 does not depend on it.
