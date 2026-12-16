@@ -1,7 +1,7 @@
 ---
 title: "Spec — night-status"
 status: draft
-implementation_status: none
+implementation_status: partial
 date: 2026-12-15
 last_reviewed: 2026-12-15
 updated: 2026-12-16

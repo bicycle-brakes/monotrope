@@ -2,7 +2,7 @@
 title: "Plan — night-status"
 category: plan
 status: draft
-implementation_status: none
+implementation_status: partial
 date: 2026-12-15
 created: 2026-12-15
 last_reviewed: 2026-12-15
