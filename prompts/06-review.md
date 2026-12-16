@@ -108,8 +108,8 @@ Your answer **is** a table: one row per finding, `SPEC` and `MAINT` in the
 dimension column. Through the runner you answer in rows of six cells — `| ID |
 Severity | Dimension | Origin | Where | Finding |` — and the runner adds the
 reviewer, the status and the verdict line; write a `|` inside a cell as `\|`.
-On the Claude path you write the table of the change's `findings.md` yourself,
-in the columns that file has. Two markers override everything: a finding that
+By hand you write the table of the change's `findings.md` yourself, in the
+columns that file has. Two markers override everything: a finding that
 reveals two plausible readings of spec or plan is `[AMBIGUITY]` and is never
 decided locally; two places answering the same question in opposite ways are
 `[DIVERGENT]` and a `BLOCKER`, however harmless each line looks alone.
