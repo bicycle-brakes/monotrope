@@ -1103,6 +1103,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/review-loop-where-form/decisions.md`](changes/review-loop-where-form/decisions.md) | draft | none | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/findings.md`](changes/review-loop-where-form/findings.md) | draft | partial | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/plan.md`](changes/review-loop-where-form/plan.md) | draft | partial | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/research.md`](changes/review-loop-where-form/research.md) | draft | none | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/spec.md`](changes/review-loop-where-form/spec.md) | draft | partial | 2026-12-16 | coding-harness-76os |
 | [`changes/ruff-cache-ignored/decisions.md`](changes/ruff-cache-ignored/decisions.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/findings.md`](changes/ruff-cache-ignored/findings.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/plan.md`](changes/ruff-cache-ignored/plan.md) | draft | done | 2026-12-14 | coding-harness-dt11 |
