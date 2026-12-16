@@ -31,18 +31,20 @@ The test that a setup step over its time limit is stopped and reported keeps pro
 
 ## Terms
 
-**Simulated slow machine** — a run of the timeout case in which the `make` stub stalls longer than the limit, either before its first record (it then writes nothing) or after its process ids and before its start record, and the `bd` stub sleeps 4 s, so that `git worktree add` lasts at least 7 s (2 s limit, 1 s grace, 4 s) whatever the machine's speed.
+**Simulated slow machine** — a run of the timeout case in which the `make` stub stalls 60 s before its first record, so it writes nothing before the limit runs out, and the `bd` stub sleeps 4 s, so that `git worktree add` lasts at least 7 s (2 s limit, 1 s grace, 4 s) whatever the machine's speed.
+
+**Test pipe** — a pipe whose write end the test hands to `git worktree add` alone and then closes on its own side, so that every process started under the hook inherits it and a writer is left exactly while such a process runs.
 
 ## Acceptance criteria
 
 1. When a setup step outlasts `HARNESS_LANE_SETUP_TIMEOUT`, `git worktree add` returns before the step reaches its end.
    *Refuted by:* the stub's end marker (`make-woke`) exists when `git worktree add` has returned.
-2. When a setup step outlasts the limit, no process the step's stub recorded — its own shell and the long `sleep` it waits on — still runs once `git worktree add` has returned; a process that is gone or a zombie does not run, and an id the stub never wrote is not checked.
-   *Refuted by:* a recorded process id that is still a running, non-zombie process after the return.
-3. When a setup step outlasts the limit, the one failure line names the step (`make venv timed out`), the limit (`2s`) and the log, and no later setup step runs.
-   *Refuted by:* no or more than one failure line, a line without the step, the limit or the log, a "not started" report, or a record of `install`, `python` or `pi`.
-4. If the machine is slow, every check of criteria 1 to 3 gives the same verdict as on a fast machine, and no check of the fast case requires a record the stub writes.
-   *Refuted by:* the slow-machine test fails in either of its two stalls while carrying every check of criteria 1 to 3, or it passes without showing that the simulation took effect (a start record from the stub, or `git worktree add` lasting under 6 s), or the fast case requires the start record or a number of process ids.
+2. When a setup step outlasts the limit, no process started for the step still runs once `git worktree add` has returned, however far the step got.
+   *Refuted by:* the test pipe still has a writer after the return (a hook that leaves the step, or a process the step started, running).
+3. When a setup step outlasts the limit, `git worktree add` exits 0, the one failure line names the step (`make venv timed out`), the limit (`2s`) and the log, no later setup step runs, and one summary line follows.
+   *Refuted by:* a non-zero exit, no or more than one failure line, a line without the step, the limit or the log, a "not started" report, a record of `install`, `python` or `pi`, or no or more than one summary line.
+4. If the machine is slow, every check of criteria 1 to 3 gives the same verdict as on a fast machine, and no check of either timeout test requires a record the stub writes.
+   *Refuted by:* the slow-machine test fails while carrying every check of criteria 1 to 3, or passes without showing that the simulation took effect (a start record from the stub, or `git worktree add` lasting under 6 s), or a check requires the stub's start record.
 5. When either timeout test runs, it bounds the elapsed time of `git worktree add` from above nowhere and waits for no fixed time.
    *Refuted by:* an upper bound on elapsed time, or a `time.sleep`, in either test.
 
@@ -67,7 +69,7 @@ The test that a setup step over its time limit is stopped and reported keeps pro
 
 ## Open decisions
 
-[DETAIL] The two timeout tests are the rewritten `test_setup_timeout_stops_and_reports_step_and_limit` (fast case) and one new slow-machine test with its two stalls, both run by `make verify`; only their assertion messages carry the hook's stderr.
-[DETAIL] The stub writes its shell's id into a record of its own (`make-pid`) before the stall after its ids, and its long sleep's id when it starts that sleep, so criterion 2 is also checked when the stub stalls after its ids; test layout, reversible.
+[DETAIL] The two timeout tests are the rewritten `test_setup_timeout_stops_and_reports_step_and_limit` (fast case) and one new slow-machine test, both run by `make verify`; only their assertion messages carry the hook's stderr.
+[DETAIL] Criterion 2 is held by the test pipe rather than by process ids the stub writes, because a record needs the stub to make progress within the limit and the pipe does not; `Lane` passes the write end through `pass_fds`; test layout, reversible.
 [DETAIL] The slow machine is simulated by the stubs (a 60 s stall, `bd` sleep 4 s), since real load did not reproduce the failure on 2026-12-16; its at-least-7 s rests on fixed sleeps, not on a measured baseline; test values, reversible.
 [DETAIL] An overdue stub sleeps 60 s in both tests, so a hook that never stops it costs one minute and fails; a shorter sleep would race the Perl parent's alarm again, and the alarm's value is held by `test_trust_check_does_not_consume_setup_budget`; reversible.

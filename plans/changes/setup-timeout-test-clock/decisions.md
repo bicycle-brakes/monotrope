@@ -38,3 +38,10 @@ Four Opus rows, all taken; each changes the spec, so a second round reviews the 
 
 - **R1-1 · no check waits on the stub's progress (S-1):** the fast case requires neither the stub's start record nor a number of process ids; an id the stub never wrote is not checked. The slow-machine test runs in two stalls, one before the stub's first record (the window of the bead's "make venv never started") and one after its ids, so both windows are exercised on every run.
 - **R1-2 · the overdue sleep (S-3):** reading B. The overdue stub sleeps 60 s in both tests. With 6 s, a correct hook would turn the test red whenever the Perl parent handled its own alarm more than 4 s late, which is again a race with the scheduler; a hook that arms a wrong alarm value is caught by `test_trust_check_does_not_consume_setup_budget`, which asserts the value the Perl call receives. A stop late inside the Perl script itself is no longer detected in seconds; that is the accepted cost of dropping the time bound.
+
+## Spec review round 2 — settled by the orchestrator (2026-12-16)
+
+Four Opus rows, all taken; S-6 is MAJOR and changes the spec, so a third round reviews the redraft.
+
+- **R2-1 · the stopping proof without records (S-5, S-6, S-7):** process ids written by the stub can prove a stop only when the stub got far enough to write them, which is again a race with the limit. The redraft hands a pipe's write end to `git worktree add` alone; every process started under the hook inherits it, and once all of them are gone, a read on the other end returns end-of-file. A scratch probe on 2026-12-16 (not committed) showed: with the hook as it is, no writer was left after the return, both for a stub that ran and for one stalled before its first record; with an alarm handler that exits without signalling or reaping the step, a writer was left in both cases. The stub's process-id records and the stall after them are dropped; the slow-machine test keeps the one stall before the first record.
+- **R2-2 · exit status and summary (S-8):** both checks stay in the timeout tests and are named in criterion 3.
