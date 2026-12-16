@@ -692,8 +692,31 @@ def test_prompt_requires_self_check() -> None:
 
 
 def location_examples() -> list[str]:
-    """Every backticked `path:digits` token of the location sentence."""
-    return re.findall(r"`([^`\s]*:\d+)`", lenses.LOCATION_SENTENCE)
+    """Every backticked token of the location sentence that ends in a colon and digits."""
+    tokens = re.findall(r"`([^`]*)`", lenses.LOCATION_SENTENCE)
+    return [token for token in tokens if re.search(r":\d+\Z", token)]
+
+
+def excluded_path_characters() -> set[str]:
+    """The names of the characters the path class of `LOCATION` excludes."""
+    names = {
+        r"\s": "whitespace",
+        "`": "backtick",
+        ":": "colon",
+        ",": "comma",
+        ";": "semicolon",
+        "(": "parenthesis",
+        ")": "parenthesis",
+        r"\[": "bracket",
+        r"\]": "bracket",
+        "|": "pipe",
+    }
+    path_class = re.search(r"\[\^((?:\\.|[^\\\]])+)\]", lenses.LOCATION.pattern)
+    assert path_class, "LOCATION has no excluding character class for the path"
+    tokens = re.findall(r"\\.|.", path_class.group(1))
+    unnamed = [token for token in tokens if token not in names]
+    assert not unnamed, f"LOCATION excludes characters this test cannot name: {unnamed}"
+    return {names[token] for token in tokens}
 
 
 def test_the_location_sentence_states_the_admitted_form() -> None:
@@ -701,15 +724,16 @@ def test_the_location_sentence_states_the_admitted_form() -> None:
     import stage2
 
     assert lenses.LOCATION_SENTENCE in stage2.focused_review_requirements({"finding_cap": 3})
-    for statement in (
-        "Begin the Where cell with `path:line`",
-        "further places may follow",
-        "line 0",
-        "absent",
-        "`path::function`",
-        "not admitted",
-    ):
-        assert statement in lenses.LOCATION_SENTENCE, f"the location sentence lost: {statement}"
+    listed = re.search(r"The path has no (.+?) in it", lenses.LOCATION_SENTENCE)
+    assert listed, "the location sentence lost its list of characters a path cannot hold"
+    assert set(re.split(r", | or ", listed.group(1))) == excluded_path_characters()
+    assert (
+        "Begin the Where cell with `path:line`, for example `scripts/example.py:42`; further places may follow it. "
+        f"The path has no {listed.group(1)} in it, and the line is a number; "
+        "line 0, as in `docs/example.md:0`, names an item that is absent. "
+        "The form `path::function`, a section name or a line range in words is not a location, "
+        "and a row whose Where cell holds no `path:line` is not admitted."
+    ) == lenses.LOCATION_SENTENCE, "a statement of the location sentence changed"
     lines = [int(example.rsplit(":", 1)[1]) for example in location_examples()]
     assert any(line > 0 for line in lines), "no location example with a line above 0"
     assert 0 in lines, "no location example with line 0"

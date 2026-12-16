@@ -31,11 +31,11 @@ Starts unless you say stop.
 ## Files
 
 1. `scripts/stage2_review_lenses.py`: below `LOCATION`, add the constant `LOCATION_SENTENCE`, exactly:
-   ``"Begin the Where cell with `path:line`, for example `scripts/example.py:42`; further places may follow it. The path has no space, comma, semicolon, colon, bracket or parenthesis in it, and the line is a number; line 0, as in `docs/example.md:0`, names an item that is absent. The form `path::function`, a section name or a line range in words is not a location, and a row whose Where cell holds no `path:line` is not admitted."``
+   ``"Begin the Where cell with `path:line`, for example `scripts/example.py:42`; further places may follow it. The path has no whitespace, backtick, colon, comma, semicolon, parenthesis, bracket or pipe in it, and the line is a number; line 0, as in `docs/example.md:0`, names an item that is absent. The form `path::function`, a section name or a line range in words is not a location, and a row whose Where cell holds no `path:line` is not admitted."``
    with a one-line comment that it states the form `LOCATION` accepts and that the two tests of step 3 hold the two together.
 2. `scripts/stage2.py`, `focused_review_requirements`: add `f"{stage2_review_lenses.LOCATION_SENTENCE}\n"` after the line that adds `SELF_CHECK_SENTENCE`. Nothing else in `scripts/stage2.py` changes.
-3. `tests/test_stage2_review_lenses.py`, after `test_prompt_requires_self_check`, two tests. A location example is every match of ``r"`([^`\s]*:\d+)`"`` in `lenses.LOCATION_SENTENCE` (spec, Terms).
-   - `test_the_location_sentence_states_the_admitted_form` (criteria 3 and 5): `lenses.LOCATION_SENTENCE` is in `stage2.focused_review_requirements({"finding_cap": 3})`; the sentence contains "Begin the Where cell with `path:line`", "further places may follow", "line 0", "absent", "`path::function`" and "not admitted"; it has at least one location example with a line above 0 and one with line 0.
+3. `tests/test_stage2_review_lenses.py`, after `test_prompt_requires_self_check`, two tests. A location example is every backticked token of `lenses.LOCATION_SENTENCE` that ends in a colon and digits (spec, Terms).
+   - `test_the_location_sentence_states_the_admitted_form` (criteria 3 and 5): `lenses.LOCATION_SENTENCE` is in `stage2.focused_review_requirements({"finding_cap": 3})`; the sentence equals its fixed wording, statement by statement, and the path characters it names are exactly those the path class of `LOCATION` excludes; it has at least one location example with a line above 0 and one with line 0.
    - `test_the_location_examples_are_admitted` (criteria 4 and 5): for each location example, `lenses.location_of` returns its path and its line as an int, and `lenses.admit_loop_rows` admits a MAJOR six-cell row whose Where cell is the example; a MAJOR row whose Where cell is `scripts/example.py::test_name` is not admitted, with the reason `no file and line (line 0 names an absent item)`; the examples list is not empty.
 4. `tests/test_stage2.py`: in `test_focused_calls_keep_admission_and_leak_checks`, beside the assertion on `SELF_CHECK_SENTENCE`, assert `stage2_review_lenses.LOCATION_SENTENCE in prompt`; in `test_the_free_round_reads_the_whole_diff_without_lens_questions`, inside the loop over the free calls, the same assertion. No other line of this file changes.
 5. `plan.md`: turn the "not yet written" ledger lines into test entries once the tests exist.
@@ -69,6 +69,11 @@ On 2026-12-16 exploration ran through the runner's route `haiku`, model `claude-
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
+## Runner route — 2026-12-16
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
 
 2026-12-16 01:01:18–01:26:44 UTC, 1527 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-16 07:17:38–07:19:05 UTC, 86 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_stage2_review_lenses.py`, `tests/test_stage2_review_policy.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
