@@ -85,6 +85,8 @@ May the review loop of the wait-and-status change restart, because its first two
 
 In the context of a review loop whose first two lens rounds refused every row for a missing `path:line`, facing two lenses consumed on no evidence, we decided to restart the loop as a fresh run, and neglected going on with rounds 3 to 5 only, to achieve five lens rounds that can admit their rows, accepting two more rounds of calls. — 2026-12-16
 
+How the restart was done is the orchestrating session's choice of mechanism, not the maintainer's words: because the runner has no restart for a paused loop in its own worktree (`release-loop --restart` refused with "a loop record exists; release the running loop first, after its phase-6 verdict."), the loop restarted by supersession from a second worktree on branch `feat/night-status-r2` (job 20261216T174931Z-9bc96d, 2026-12-16), which archived record `night-status@3da9ff51` with its rounds 1–2 and wrote the `Loop restarted:` line in `findings.md`.
+
 ## Decided by the agent
 
 [DETAIL] The change runs in two slices with a pull request each: slice 1 `jobs.py wait`, slice 2 the status command. Reason: the measured estimate of `plan.md` is about 900 changed lines of code, tests and prose together, above the repository's ~800-line cut (`docs/WORKFLOW.md`, "Pull requests stay mergeable"), and the two parts share no code; slice 1 alone removes the sleep-and-tail polling, and slice 2 can wait for Q-2.

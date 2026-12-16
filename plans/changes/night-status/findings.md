@@ -411,3 +411,5 @@ Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1731 files, 8288 commits, 12 rules.
 
 Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1731 files, 8288 commits, 12 rules.
+
+Loop restarted: 2026-12-16 after round 2 — superseded record night-status@3da9ff51 (rounds 1–2, archived at ${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2-superseded/night-status@b955c3e2@2026-12-16T17-49-32Z/night-status@3da9ff51), audit calls 5 — decisions.md#Q-3: rounds 1 and 2 ran before PR #588 and refused 19 of 19 rows for a missing path:line; the maintainer released a fresh run
