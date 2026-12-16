@@ -38,7 +38,10 @@ The same comment records a second answer, "Gebündelt, zweimal am Tag", to how q
 
 ## Q-2 · What records the watch session's liveness
 
-status: open
+asked: 2026-12-15
+answer: neither option as shown — a heartbeat file of its own, written by both the night session and the watch session; a session counts as silent after 30 minutes without an entry; the file's path and form stay open for slice 2's spec work (dialog answer of 2026-12-16, relayed by the orchestrating session; the dialog's own wording was not read)
+answered_by: maintainer
+status: answered
 recommendation: the status command reads the watch session's notes file in the run's state directory as its record, as it reads `lane-watch.log` for the night session, and `docs/WORKFLOW.md` names that file
 context: |
   Topic: how the status command can say whether the watch session is alive.
@@ -56,6 +59,31 @@ Options:
 Until it is answered, the spec builds option 2's behaviour for the watch session, which either answer keeps valid for the night session; the plan starts slice 2 only after the answer (`plan.md`).
 
 Shall the status command read the watch session's notes file as its record, and `docs/WORKFLOW.md` name it?
+
+In the context of a status command that must say whether the night session and the watch session are alive by reading files only, facing a watch session whose notes file no document names, we decided that both sessions write one heartbeat file of their own and that a session is silent after 30 minutes without an entry, and neglected the notes file and the harness transcripts, to achieve one liveness record that is the same for both sessions and for every harness, accepting that slice 2 still has to fix the file's path and form and that the spec's `not recorded` behaviour for the watch session gives way to it. — 2026-12-16
+
+## Q-3 · Whether the review loop of slice 1 restarts
+
+asked: 2026-12-16
+answer: "Ja, neu starten (Empfohlen)" (dialog answer, verbatim label, relayed by the orchestrating session)
+answered_by: maintainer
+status: answered
+recommendation: restart the loop as a fresh run
+context: |
+  Topic: whether phase 4b of slice 1 restarts from a fresh run or goes on with lens rounds 3 to 5.
+  Intention: rounds 1 and 2 of five lenses ran before PR #588 told focused reviewers the `path:line` Where form; they refused all 19 of 19 rows for a missing file and line, among them the `--timeout inf` defect confirmed in `scripts/jobs.py`, so their two lenses count as consumed on no evidence.
+  Today: the loop record holds two clean rounds with no admitted row and is paused (the `[DETAIL]` below of 2026-12-16); only `release-loop --restart` by the maintainer's leave starts a fresh run.
+  Repository change: one restart line in `findings.md` and five fresh lens rounds over the branch merged with origin/main; no file of the change's code changes by the restart itself.
+  Architecture change: none.
+
+Options:
+
+1. Recommended — restart: all five lenses run again with the fixed prompt. Downside: two more rounds of paid calls.
+2. Only rounds 3 to 5. Downside: the lenses spec-fidelity-and-scope and hostile-input-and-failure-paths stay consumed without one admitted row.
+
+May the review loop of the wait-and-status change restart, because its first two of five rounds ran blind before the fix?
+
+In the context of a review loop whose first two lens rounds refused every row for a missing `path:line`, facing two lenses consumed on no evidence, we decided to restart the loop as a fresh run, and neglected going on with rounds 3 to 5 only, to achieve five lens rounds that can admit their rows, accepting two more rounds of calls. — 2026-12-16
 
 ## Decided by the agent
 
