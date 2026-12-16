@@ -171,3 +171,20 @@ context: |
   Architecture change: none.
 
 In the context of a piece whose route switch and test rewrite cannot be split, facing a rule that cuts pull requests above about 800 changed lines, we decided that piece 1a goes as one pull request above that rule, with the reason in its body, to achieve one green, reviewable step for the phase-6 route, accepting one larger review for the reviewer and the maintainer. — 2026-12-16
+
+## Q-11 · Loop rows L3-1 and L3-3 are rejected after the failed repair
+
+asked: 2026-12-16
+answer: 'reject L3-1 and L3-3 as decided by plan.md, and run the repair again through the runner with the remaining 13 taken rows'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: loop rows L3-1 and L3-3 (MAJOR) of 1a's round 3: a phase-6 re-check booked before its verdict call stays spent when no verdict follows, although the `review` docstring and `docs/WORKFLOW.md` say the booking is released.
+  Intention: the repair of 1a changes nothing that this change decided to keep.
+  Today (measured 2026-12-16): the subagent had taken both rows. The repair (job 20261216T204038Z-6e2227, Sonnet 5.5 under `--stage2-off`, 1584 s) released the booking, and its full `make verify` ran 1 failed, 9767 passed, 17 skipped. The red test was `tests/test_stage2.py::test_lost_phase6_verdict_spends_recheck` from origin/main, which pins that a re-check without a verdict stays spent. `plan.md` ("A failed phase-6 re-check spends its booking"; findings.md O4-1; `#Q-5`) had decided that this change builds no release of the booking, and it names a follow-up bead for it; the triage missed that paragraph.
+  Repository change: none. Both rows are re-triaged `rejected — decided: plan.md …` through `stage2.py triage` (job 20261216T210954Z-520918). The attempt's edits to `scripts/stage2.py`, `tests/test_stage2.py` and two lines of `plan.md` are reverted; the runner's records of the failed attempt stay, and its answer stays saved in the worktree's git directory (`stage2/attempts/routes-without-codex/`).
+  Architecture change: none.
+
+Not asked of the maintainer: the rows contradicted a decision `plan.md` already records, and the runner books every remaining row itself.
+
+In the context of a repair that went red on a pinned test, facing two taken rows that `plan.md` had already decided against, we decided to reject both rows and run the repair again through the runner, to achieve a repair that keeps the decided booking rule and books its rows itself, accepting one more Sonnet call and one more full verification. — 2026-12-16
