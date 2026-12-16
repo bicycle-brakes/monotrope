@@ -112,12 +112,17 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription e
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
+## Runner route — 2026-12-17
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
 
 2026-12-15 21:59:49–22:00:38 UTC, 49 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-15 22:35:38–23:10:37 UTC, 2099 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/ci_gates.py` is shared execution infrastructure · measured by the runner
 2026-12-16 20:14:17–20:40:19 UTC, 1561 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_archive_closed_changes.py`, `tests/test_check_review_formalities.py`, `tests/test_enqueue_pr.py`, `tests/test_frontmatter_current.py`, `tests/test_job_record_isolation.py`, `tests/test_jobs.py`, `tests/test_lanes.py`, `tests/test_machine_facts.py`, `tests/test_plans_registry_branches.py`, `tests/test_pr_sync.py`, `tests/test_research_synthesis.py`, `tests/test_run_report.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_swarm.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
 2026-12-16 22:16:54–22:24:06 UTC, 432 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_check_review_formalities.py`, `tests/test_job_record_isolation.py`, `tests/test_jobs.py`, `tests/test_lanes.py`, `tests/test_machine_facts.py`, `tests/test_run_report.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
+2026-12-16 23:45:54–23:48:53 UTC, 179 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 
 ## Verification on the final head
 

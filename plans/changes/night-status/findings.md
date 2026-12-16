@@ -695,8 +695,26 @@ What it checked, by reading: the recorded disposition of each released loop row 
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-6 | MAJOR | SPEC | base | scripts/jobs.py:917, scripts/jobs.py:931, scripts/jobs.py:393, scripts/job_containment.py:70, plans/changes/night-status/spec.md:64, plans/changes/night-status/spec.md:154 | Criterion 7 refutes a call that blocks past the timeout by more than 5 seconds, and `[DETAIL] O2-5` names that 5-second upper bound; but each `ps` call that `wait` makes through `confirmed_state` may take up to 10 seconds (`job_containment._run`, `timeout: float = 10.0`), and `confirmed_state` can call `ps` up to three times per awaited job before the deadline is checked, so a slow or hanging `ps` carries `wait --timeout` far past its bound (the reviewer agent's answer on loop row L4-2, whose round-4 rejection reason was wrong). Mechanism: liveness-probe-outlasts-deadline; Choke point: scripts/jobs.py:917 | opus-5.5-reviewer-agent | taken — logic: the ps probes inside wait are bounded by the time left to the deadline, and a probe that has not ended at the deadline leaves the job still running, so the call reports it with exit 3 within 5 seconds of the timeout; a new test in tests/test_jobs.py with a hanging ps stub fails without the fix; effective_state, list and stop do not change (criterion 7, O2-5) |  |
+| P6-6 | MAJOR | SPEC | base | scripts/jobs.py:899, plans/changes/night-status/spec.md:64, plans/changes/night-status/spec.md:154 | Criterion 7 refutes a call that blocks past the timeout by more than 5 seconds, and `[DETAIL] O2-5` names that 5-second upper bound; but each `ps` call that `wait` makes through `confirmed_state` may take up to 10 seconds (`job_containment._run`, `timeout: float = 10.0`), and `confirmed_state` can call `ps` up to three times per awaited job before the deadline is checked, so a slow or hanging `ps` carries `wait --timeout` far past its bound (the reviewer agent's answer on loop row L4-2, whose round-4 rejection reason was wrong). Mechanism: liveness-probe-outlasts-deadline; Choke point: scripts/jobs.py:917 | opus-5.5-reviewer-agent | taken — logic: the ps probes inside wait are bounded by the time left to the deadline, and a probe that has not ended at the deadline leaves the job still running, so the call reports it with exit 3 within 5 seconds of the timeout; a new test in tests/test_jobs.py with a hanging ps stub fails without the fix; effective_state, list and stop do not change (criterion 7, O2-5) |  |
 
 Reviewed commit: 93dd12d914ce52b7798217a03bd0405ab8600b05
 
 Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
+
+Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1741 files, 8369 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/job_containment.py` +21 -0
+> - `scripts/jobs.py` +7 -1
+> - `tests/test_jobs.py` +17 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/night-status/plan.md, plans/changes/night-status/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_atomic_test_log.py`, `tests/test_check_review_formalities.py`, `tests/test_job_record_isolation.py`, `tests/test_jobs.py`, `tests/test_lanes.py`, `tests/test_machine_facts.py`, `tests/test_run_report.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - P6-6: the anchors' runs show 2 distinct failing case(s), but the Where cell lists 4 places; every place needs its own failing case on the baseline or planted run
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-status/attempt-1-20261216T234526282951Z-6ac84d3c.md
+> ```
