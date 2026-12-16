@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-17
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -209,9 +209,14 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription e
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
+## Runner route — 2026-12-17
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
 
 2026-12-15 22:20:37–22:34:05 UTC, 808 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-15 22:36:36–23:00:40 UTC, 1444 s — implement · attempt 2 · route orchestrator · model claude-opus-5-5 · accepted · measured by the runner
 2026-12-16 20:42:18–21:08:42 UTC, 1584 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-16 21:38:14–22:14:47 UTC, 2193 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-16 23:18:43–23:44:12 UTC, 1529 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
