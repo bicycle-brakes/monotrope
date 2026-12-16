@@ -87,6 +87,33 @@ In the context of a review loop whose first two lens rounds refused every row fo
 
 How the restart was done is the orchestrating session's choice of mechanism, not the maintainer's words: because the runner has no restart for a paused loop in its own worktree (`release-loop --restart` refused with "a loop record exists; release the running loop first, after its phase-6 verdict."), the loop restarted by supersession from a second worktree on branch `feat/night-status-r2` (job 20261216T174931Z-9bc96d, 2026-12-16), which archived record `night-status@3da9ff51` with its rounds 1–2 and wrote the `Loop restarted:` line in `findings.md`.
 
+## Q-4 · Who sets the Origin of a taken loop row the reviewer wrote wrong
+
+asked: 2026-12-16
+answer: "Ja" (dialog answer, verbatim label, relayed by the orchestrating session)
+answered_by: maintainer
+status: answered
+recommendation: the orchestrating session sets the Origin of a taken row to `base` by hand while no repair round has run, until bead coding-harness-mwzv.14 is merged
+context: |
+  Topic: the Origin cell of taken rows in the local loop record of night-status.
+  Intention: after the restart, the reviewers of round 3 wrote `diff` and `change` into the Origin cell of all seven rows; `review-loop` and `repair` refuse while a taken row carries anything but `base` or `fix-r<N>`, and the runner has no verb that sets the cell.
+  Today: the refusal of round 4 (job 20261216T180719Z-1db97e) named L3-1 to L3-7; bead coding-harness-mwzv.14 tracks that reviewers write an invalid Origin and is not merged.
+  Repository change: none; the edit is to the local loop record outside the repository, and each correction is recorded in this file.
+  Architecture change: none.
+
+Options:
+
+1. Recommended — until bead coding-harness-mwzv.14 is merged, the orchestrating session may set a taken row's Origin to `base` by hand, only while no repair round has run in that loop; `fix-r<N>`, Status cells and rows not taken are still asked one by one. Downside: a hand edit of the loop record that the runner does not audit.
+2. Ask each correction one by one. Downside: the loop waits on every round.
+
+May the orchestrating session set the Origin of a taken loop row to `base` by hand while no repair round has run, until bead coding-harness-mwzv.14 is merged?
+
+In the context of a review loop whose reviewers write an invalid Origin into every row, facing a runner that refuses every round and repair until the cell reads `base` or `fix-r<N>` and offers no verb to set it, we decided that the orchestrating session sets the Origin of a taken row to `base` by hand while no repair round has run in the loop, until bead coding-harness-mwzv.14 is merged, and neglected asking each correction one by one, to achieve a loop that goes on without a question per round, accepting an unaudited hand edit of the local loop record, recorded in this file each time. — 2026-12-16
+
+Corrections under Q-4:
+
+- 2026-12-16, round 3, by the orchestrating session in `night-status@b955c3e2/loop.md`: L3-1, L3-2 and L3-3 from `diff` to `base`; L3-4, L3-5, L3-6 and L3-7 from `change` to `base`; no repair round had run.
+
 ## Decided by the agent
 
 [DETAIL] The change runs in two slices with a pull request each: slice 1 `jobs.py wait`, slice 2 the status command. Reason: the measured estimate of `plan.md` is about 900 changed lines of code, tests and prose together, above the repository's ~800-line cut (`docs/WORKFLOW.md`, "Pull requests stay mergeable"), and the two parts share no code; slice 1 alone removes the sleep-and-tail polling, and slice 2 can wait for Q-2.
