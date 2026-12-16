@@ -394,3 +394,75 @@ Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-
 Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
 
 Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8339 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8341 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Loop attempt: 2026-12-16 — no round was written; the review-loop calls above consumed no stage; audit calls: 4
+
+deepseek-v4.1-flash failed: pi call failed: exit 1 (terminated: read ETIMEDOUT); retried once on the same input
+
+mimo-v2.6-pro failed: pi call failed: exit 1 (terminated: read ETIMEDOUT); retried once on the same input
+
+mimo-v2.6-pro failed: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex-1a/tools/pi/pi was stopped by the round time limit of 45 minutes (728 seconds were left for this call); the round time limit expired; no substitute starts
+
+mimo-v2.6-pro failed: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex-1a/tools/pi/pi was stopped by the round time limit of 45 minutes (728 seconds were left for this call); no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-2: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+The answers of deepseek-v4.1-flash are saved with the run; the next call resumes this round on the same input without calling them again.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1736 files, 8342 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8342 commits, 12 rules.
