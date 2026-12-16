@@ -1066,9 +1066,19 @@ def test_stop_reports_survivors_even_after_wrapper_finishes(monkeypatch, capsys)
 def bounded_wait(*argv: str, limit: float = 30.0) -> int:
     """`jobs.py wait` in a thread of its own, so a call that never returns fails the test instead of hanging it."""
     result: list[int] = []
-    thread = threading.Thread(target=lambda: result.append(jobs.main(["wait", *argv])), daemon=True)
+    raised: list[BaseException] = []
+
+    def call() -> None:
+        try:
+            result.append(jobs.main(["wait", *argv]))
+        except BaseException as error:  # handed to the test's thread, traceback and all
+            raised.append(error)
+
+    thread = threading.Thread(target=call, daemon=True)
     thread.start()
     thread.join(limit)
+    if raised:
+        raise raised[0]
     if thread.is_alive() or not result:
         pytest.fail(f"wait {' '.join(argv)} did not return")
     return result[0]
@@ -1099,7 +1109,7 @@ def on_each_poll(monkeypatch: pytest.MonkeyPatch, steps: list) -> None:
             steps.pop(0)()
         time.sleep(0.01)
 
-    monkeypatch.setattr(jobs, "time", SimpleNamespace(sleep=pause, monotonic=time.monotonic, time=time.time))
+    monkeypatch.setattr(jobs, "time", SimpleNamespace(**{**vars(time), "sleep": pause}))
 
 
 @pytest.mark.usefixtures("detached")
@@ -1123,9 +1133,31 @@ def test_wait_blocks_until_the_named_job_ends(capsys, monkeypatch) -> None:
         end_record(late, time.time())
         return False
 
-    monkeypatch.setattr(jobs, "alive", gone_after_recording_its_end)
-    assert bounded_wait(late) == 0
+    with monkeypatch.context() as patch:  # only `alive`: the isolated state root stays in place
+        patch.setattr(jobs, "alive", gone_after_recording_its_end)
+        assert bounded_wait(late) == 0
     assert capsys.readouterr().out.splitlines()[0] == f"{late}  finished  exit 0"
+
+    wrapper = subprocess.Popen(SLEEPER)
+    killed: list[float] = []
+
+    def vanish() -> None:
+        killed.append(time.monotonic())
+        wrapper.kill()
+        wrapper.wait()
+
+    timer = threading.Timer(1.0, vanish)
+    try:
+        orphan = synthetic("running", wrapper_pid=wrapper.pid, wrapper_start=jobs.process_start(wrapper.pid))
+        timer.start()
+        assert bounded_wait(orphan, "--timeout", "20") == 1
+        assert killed, "lost was reported while the wrapper was alive"
+        assert time.monotonic() - killed[0] <= 5
+        assert capsys.readouterr().out.splitlines()[0] == f"{orphan}  lost"
+    finally:
+        timer.cancel()
+        wrapper.kill()
+        wrapper.wait()
 
 
 @pytest.mark.usefixtures("state")
@@ -1143,7 +1175,15 @@ def test_wait_without_id_reports_the_first_job_to_end(capsys, monkeypatch) -> No
     """Fault: wait returns on a job started after the call, waits for every job, or picks the later end time of
     two jobs found ended in one reading (criterion 3)."""
     first, second = synthetic("running", started_ago=20), synthetic("running", started_ago=10)
-    on_each_poll(monkeypatch, [lambda: ended_job("1"), lambda: end_record(second, time.time())])
+    late: list[str] = []
+    on_each_poll(
+        monkeypatch,
+        [
+            lambda: late.append(synthetic("running")),
+            lambda: end_record(late[0], time.time(), "1"),
+            lambda: end_record(second, time.time()),
+        ],
+    )
     assert bounded_wait("--timeout", "20") == 0
     assert capsys.readouterr().out.splitlines()[0] == f"{second}  finished  exit 0"
     assert jobs.read_record(record_path(first))["state"] == "running"
@@ -1173,6 +1213,11 @@ def test_wait_without_id_reports_the_first_job_to_end(capsys, monkeypatch) -> No
     assert bounded_wait("--timeout", "20") == 0
     assert capsys.readouterr().out.splitlines()[0] == f"{smaller}  finished  exit 0"
 
+    starting = synthetic("starting")  # active as well: it is awaited until it ends
+    on_each_poll(monkeypatch, [lambda: end_record(starting, time.time())])
+    assert bounded_wait("--timeout", "20") == 0
+    assert capsys.readouterr().out.splitlines()[0] == f"{starting}  finished  exit 0"
+
 
 def test_wait_without_id_and_no_active_job_refuses(state: Path, capsys) -> None:
     """Fault: wait blocks or exits other than 2 when nothing is active (criterion 4)."""
@@ -1186,29 +1231,137 @@ def test_wait_without_id_and_no_active_job_refuses(state: Path, capsys) -> None:
     assert len(captured.err.splitlines()) == 1 and "no job is active" in captured.err
 
 
-def test_wait_refuses_an_unknown_or_unreadable_job(state: Path, capsys) -> None:
+@pytest.mark.parametrize(
+    "words",
+    [
+        ["nonsense"],
+        ["bad\nid"],
+        ["20260101T000000Z-abcdef"],
+        ["BROKEN"],
+        ["DONE", "--timeout"],
+        ["DONE", "--timeout", "0"],
+        ["DONE", "--timeout", "-5"],
+        ["DONE", "--timeout", "abc"],
+        ["DONE", "--timeout", "nan"],
+        ["DONE", "--timeout", "inf"],
+        ["DONE", "--timeout", "Infinity"],
+        ["DONE", "--timeout", "1e999"],
+        ["DONE", "--timeout", "1e400"],
+        ["DONE", "DONE"],
+    ],
+)
+def test_wait_refuses_an_unknown_or_unreadable_job(state: Path, capsys, words: list[str]) -> None:
     """Fault: wait blocks, raises or exits other than 2 on a bad id, record or timeout (criterion 5)."""
     done = ended_job()
     broken = "20260101T000000Z-bbbbbb"
     (state / f"{broken}.json").write_text("{", encoding="utf-8")
-    cases = [
-        ["nonsense"],
-        ["20260101T000000Z-abcdef"],
-        [broken],
-        [done, "--timeout"],
-        [done, "--timeout", "0"],
-        [done, "--timeout", "-5"],
-        [done, "--timeout", "abc"],
-        [done, "--timeout", "nan"],
-        [done, done],
-    ]
-    for argv in cases:
-        began = time.monotonic()
-        assert bounded_wait(*argv) == 2, argv
-        assert time.monotonic() - began < 5, argv
-        captured = capsys.readouterr()
-        assert captured.out == "", argv
-        assert len(captured.err.splitlines()) == 1 and captured.err.startswith("jobs: "), argv
+    argv = [{"DONE": done, "BROKEN": broken}.get(word, word) for word in words]
+    began = time.monotonic()
+    assert bounded_wait(*argv) == 2, argv
+    assert time.monotonic() - began < 5, argv
+    captured = capsys.readouterr()
+    assert captured.out == "", argv
+    assert len(captured.err.splitlines()) == 1 and captured.err.startswith("jobs: "), argv
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("named", [True, False])
+def test_wait_drops_a_record_that_turns_unreadable(capsys, monkeypatch, named: bool) -> None:
+    """Fault: a record lost during the wait ends the call like a refusal at the start (criteria 3 and 5)."""
+    gone = synthetic("running", started_ago=20)
+    other = None if named else synthetic("running", started_ago=10)
+    steps = [lambda: record_path(gone).unlink()]
+    if other is not None:
+        steps.append(lambda: end_record(other, time.time()))
+    on_each_poll(monkeypatch, steps)
+    argv = [gone] if named else []
+    assert bounded_wait(*argv, "--timeout", "20") == (1 if named else 0)
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    expected = [f"{gone}  unreadable record; no longer awaited"]
+    if other is not None:
+        expected.append(f"{other}  finished  exit 0")
+    assert captured.out.splitlines()[: len(expected)] == expected
+
+
+def change_after_first_reading(monkeypatch: pytest.MonkeyPatch, job_id: str, **changes) -> None:
+    """Hand out the job's record as it is once and publish `changes` right after, as its wrapper would."""
+    real = jobs.read_record
+    done: list[bool] = []
+
+    def read(path: Path) -> dict:
+        record = real(path)
+        if not done and path == record_path(job_id):
+            done.append(True)
+            jobs.write_record(path, {**record, **changes})
+        return record
+
+    monkeypatch.setattr(jobs, "read_record", read)
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("named", [True, False])
+@pytest.mark.parametrize("age", [31, 100, 3600, 86400])
+def test_wait_keeps_a_stale_start_that_turned_running(capsys, monkeypatch, named: bool, age: int) -> None:
+    """Fault: a stale `starting` record that reads `running` the second time is reported lost (criterion 1)."""
+    job_id = synthetic("starting", started_ago=age)
+    change_after_first_reading(monkeypatch, job_id, state="running")
+    argv = [job_id] if named else []
+    assert bounded_wait(*argv, "--timeout", "1") == 3
+    assert capsys.readouterr().out.splitlines() == [f"{job_id}  still active"]
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("first_state", ["running", "starting"])
+def test_wait_without_id_reports_a_job_that_ends_during_selection(capsys, monkeypatch, first_state: str) -> None:
+    """Fault: a job ending between the reading of all records and the process check is dropped (criteria 3, 4)."""
+    job_id = synthetic(first_state, started_ago=100, wrapper_start=OLD_START)
+    change_after_first_reading(monkeypatch, job_id, state="finished", exit="0", ended_epoch=time.time())
+    assert bounded_wait("--timeout", "20") == 0
+    assert capsys.readouterr().out.splitlines()[0] == f"{job_id}  finished  exit 0"
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("named", [True, False])
+@pytest.mark.parametrize(("name", "broken"), [("_run", lambda *_a, **_k: None), ("SYSTEM_PS", None)])
+def test_wait_keeps_waiting_when_ps_fails(capsys, monkeypatch, named: bool, name: str, broken) -> None:
+    """Fault: a failing `ps` is read as a vanished wrapper and a live job is reported lost (criterion 1)."""
+    job_id = synthetic("running")
+    monkeypatch.setattr(job_containment, name, broken)
+    argv = [job_id] if named else []
+    assert bounded_wait(*argv, "--timeout", "1") == 3
+    assert capsys.readouterr().out.splitlines() == [f"{job_id}  still active"]
+
+
+@pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("kind", ["absolute", "traversal", "nul", "fifo"])
+def test_wait_reads_only_its_own_log(tmp_path: Path, capsys, kind: str) -> None:
+    """Fault: wait prints a file outside the jobs directory, raises or blocks on the record's log path
+    (criterion 8)."""
+    job_id = ended_job()
+    secret = tmp_path / "secret"
+    secret.write_text("do not print\n", encoding="utf-8")
+    fifo = jobs.state_dir() / f"{job_id}.log"
+    log = {
+        "absolute": str(secret),
+        "traversal": str(jobs.state_dir() / os.path.relpath(secret, jobs.state_dir())),
+        "nul": str(jobs.state_dir() / "a\0b"),
+        "fifo": str(fifo),
+    }[kind]
+    if kind == "fifo":
+        os.mkfifo(fifo)
+    jobs.update_record(record_path(job_id), lambda rec: rec.update(log=log))
+    try:
+        code = bounded_wait(job_id, limit=5)
+    except ValueError as error:
+        pytest.fail(f"wait raised on the log path: {error}")
+    finally:
+        if kind == "fifo":
+            with contextlib.suppress(OSError):
+                os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))  # releases a reader stuck in open
+    assert code == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2 and "log not readable" in lines[1], lines
 
 
 @pytest.mark.usefixtures("state")

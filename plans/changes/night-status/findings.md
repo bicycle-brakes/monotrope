@@ -555,3 +555,7 @@ Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-
 Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8349 commits, 12 rules.
 
 Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1736 files, 8349 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1736 files, 8352 commits, 12 rules.
+
+Runner restoration, 2026-12-16: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/night-status/plan.md, plans/changes/night-status/spec.md — unchanged

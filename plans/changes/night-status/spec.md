@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.16
@@ -156,5 +156,7 @@ Slice 2 — the status command.
 [DETAIL] O2-6: The draft flag is the string `draft` in the pull request's `flags` array, absent for a pull request that is not a draft; the same array carries `in merge queue`.
 
 [DETAIL] O2-7: The query reads the open pull requests newest first by creation time and the queue entries by position; when GitHub reports more than were read, the text prints one line naming each reported total.
+
+[DETAIL] L3-4: The answer to Q-2 (`decisions.md#Q-2`, 2026-12-16: one heartbeat file written by both sessions, silent after 30 minutes without an entry) supersedes criteria 17 and 18, the 60-minute threshold, the liveness non-goal and the closing line below that calls Q-2 open, until slice 2 reworks them.
 
 Q-2 (`decisions.md`) is open for the maintainer and touches criterion 18 only; slice 1 does not depend on it.
