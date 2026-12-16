@@ -64,3 +64,5 @@ python3 scripts/jobs.py start -- make verify
 ## Explore route
 
 On 2026-12-16 exploration ran through the runner's route `haiku`, model `claude-haiku-5-5` (job `20261216T000748Z-b5bac5`, exit 0), the class route for a `bounded` change, not a Stage-1 fallback; it returned no exploration, and the orchestrating sub-agent (Opus 5.5) wrote it by hand (`research.md`). Phases 2 and 3 were written by hand with Opus 5.5 because the runner's `draft` verb has no working route since the Codex and GLM subscriptions ended (2026-12-15 and 2026-12-08; `prompts/02-spec.md`, Stage 2 off).
+
+## Time used
