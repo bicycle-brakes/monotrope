@@ -346,3 +346,27 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 > ```
 
 Loop restarted: 2026-12-16 after round 0 — superseded record routes-without-codex@509d394e (rounds 0, archived at ${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2-superseded/routes-without-codex@ce04225b@2026-12-16T10-10-55Z/routes-without-codex@509d394e), audit calls 0 — decisions.md#Q-7: slice 1 is cut into three pull requests; the run over the whole slice-1 diff is archived, and 1a's loop starts fresh
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8319 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1736 files, 8320 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8320 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1736 files, 8320 commits, 12 rules.
