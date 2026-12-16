@@ -104,7 +104,8 @@ A fresh run under the central
 loop**: each of the five approved lenses is reviewed by two seats
 (the fixed DeepSeek Flash seat and a seeded drawn challenger), each prompt
 asks only that lens's check questions, and an eligible full change then gets
-one free second round over the whole diff by up to three distinct-family
+one free second round over the whole diff (research evidence sidecars left
+out, as in the lens stages) by up to three distinct-family
 models — unless round 1 found only repair-repaired MINORs (the minor-only
 early end). A `bounded` change and a text-only change skip the free round;
 text-only skips the loop entirely. Phase 6 bounds its re-checks: initially one ordinary
@@ -181,7 +182,7 @@ These are operator details; you can skip them on a first read.
   the two-slot change (bead coding-harness-u1ha) — `HARNESS_VERIFY_SLOTS`, default `2`; a run's cheap gates —
   every unmarked `seconds` gate — execute before any wait, so a lint failure
   appears in seconds even while another check holds a slot; the queue and
-  the memory floor (`scripts/verify_lock.py`) are entered once, by the
+  the memory and disk floors (`scripts/verify_lock.py`) are entered once, by the
   shared scheduler (`scripts/verify_run.py`), only when no cheap gate failed
   blocking, for the `minutes` gates and the `seconds` gates marked
   `needs_admission: true`.

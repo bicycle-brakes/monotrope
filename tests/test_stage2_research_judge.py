@@ -230,6 +230,99 @@ def test_judge_binds_a_substitute_report_to_its_own_seat_with_the_original_link(
     assert row["seat"] == outcome["seat"] and row["unique"]["count"] == 1, "scores credit the substitute seat"
 
 
+def decision_reports(*texts: str) -> list[dict]:
+    """One report per text, each asking it as a decision with its own claim."""
+    return [
+        {
+            "questions": [
+                {"id": f"r/1/seat-{n}/Q1", "question": text, "classification": "[DECISION]", "claims": [f"c{n}"]}
+            ]
+        }
+        for n, text in enumerate(texts, 1)
+    ]
+
+
+def rated(*numbers: int, rating: str = "blocking", **extra: object) -> dict:
+    return {"questions": [f"r/1/seat-{n}/Q1" for n in numbers], "rating": rating, **extra}
+
+
+def inventory_items(reports: list[dict], decision_items: list, disagreements=()) -> list[dict]:
+    import research_handoff
+
+    return research_handoff.derive_inventory(
+        run_id="r",
+        declared_class="feature",
+        packet=[],
+        reports=reports,
+        disagreements=list(disagreements),
+        blocking_rule=True,
+        decision_items=decision_items,
+    )["items"]
+
+
+def refused(reports: list[dict], items: object) -> None:
+    with pytest.raises(module().ResearchJudgeError):
+        module().check_decision_items(reports=reports, decision_items=items)
+
+
+def test_every_candidate_has_valid_rating() -> None:
+    # Criterion 1. Planted fault: an item without a rating, with an unknown one, or a left-out source passes.
+    reports = decision_reports("Which store?", "Which queue?")
+    module().check_decision_items(reports=reports, decision_items=[rated(1), rated(2)])
+    refused(reports, [rated(1), {"questions": ["r/1/seat-2/Q1"]}])
+    refused(reports, [rated(1), rated(2, rating="maybe")])
+    refused(reports, [rated(1)])
+    refused(reports, [rated(1), rated(1, 2)])
+
+
+def test_recommended_item_requires_recommendation() -> None:
+    # Criterion 2. Planted fault: an empty recommendation, or one that only repeats a question, is accepted.
+    reports = decision_reports("Which store?", "Which queue?")
+    good = [rated(1, 2, rating="recommended", recommendation="Keep the file store.")]
+    module().check_decision_items(reports=reports, decision_items=good)
+    for recommendation in ("", "  ", None, "which   QUEUE?", ["a", "b"]):
+        refused(reports, [rated(1, 2, rating="recommended", recommendation=recommendation)])
+    refused(reports, [rated(1, 2, rating="recommended")])
+    # On a blocking item an empty or question-equal recommendation counts as none.
+    module().check_decision_items(reports=reports, decision_items=[rated(1, 2, recommendation="Which store?")])
+    (item,) = inventory_items(reports, [rated(1, 2, recommendation="Which store?")])
+    assert "recommendation" not in item
+
+
+def test_folded_group_lists_all_sources() -> None:
+    # Criterion 7. Planted fault: the judge's fold is ignored, or a member's source, claim or summary is lost.
+    reports = decision_reports("Which store?", "Where is the data kept?", "which store?")
+    items = [rated(2, 1, 3, rating="recommended", recommendation="Keep the file store.")]
+    module().check_decision_items(reports=reports, decision_items=items)
+    (item,) = inventory_items(reports, items)
+    assert item["summary"] == "Which store?", "the first member's question is the summary line"
+    assert item["questions"] == [f"r/1/seat-{n}/Q1" for n in (1, 2, 3)]
+    assert item["claims"] == ["c1", "c2", "c3"]
+    assert [(m["question"], m["claims"], m["summary"]) for m in item["members"]] == [
+        ("r/1/seat-1/Q1", ["c1"], "Which store?"),
+        ("r/1/seat-2/Q1", ["c2"], "Where is the data kept?"),
+        ("r/1/seat-3/Q1", ["c3"], "which store?"),
+    ]
+    assert item["rating"] == "recommended" and item["recommendation"] == "Keep the file store."
+    refused(reports, [rated(1, 2)])
+    refused(reports, [rated(1), rated(2), rated(3)])
+
+
+def test_group_preserves_disagreement() -> None:
+    # Criterion 8. Planted fault: one claim set yields two items, loses a distinct summary or repeats one.
+    disagreements = [
+        {"claims": ["a", "b"], "summary": "seats differ"},
+        {"claims": ["b", "a"], "summary": "the dates differ"},
+        {"claims": ["a", "b"], "summary": "Seats  differ"},
+        {"claims": ["a", "c"], "summary": "another pair"},
+    ]
+    items = inventory_items([], [], disagreements)
+    assert [item["claims"] for item in items] == [["a", "b"], ["a", "c"]]
+    assert items[0]["summaries"] == ["seats differ", "the dates differ"]
+    assert "summaries" not in items[1]
+    assert all(item["rating"] == "blocking" for item in items)
+
+
 @pytest.mark.parametrize("link", ["", 5])
 def test_judge_refuses_a_substitute_report_whose_original_seat_link_is_not_text(link):
     # Planted fault: a nameless or non-text link enters the packet and the logical seat is lost.

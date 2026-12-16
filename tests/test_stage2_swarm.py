@@ -470,6 +470,12 @@ if stdout.startswith("AUTO") and kind == "judge":
         "neighbour_comparison": "no neighbour given or found",
         "disagreements": [],
     }
+    asked = {}
+    for r in packet["reports"]:
+        for q in r.get("questions", []):
+            if q["classification"] == "[DECISION]":
+                asked.setdefault(" ".join(q["question"].casefold().split()), []).append(q["id"])
+    body["decision_items"] = [{"questions": ids, "rating": "blocking"} for ids in asked.values()]
     if variant.startswith("drop-"):
         body.pop(variant[5:])
     if variant == "dissent":
@@ -876,11 +882,11 @@ def test_an_unreadable_header_or_empty_class_refuses(sworld: SwarmWorld, header:
 def test_finders_use_the_repository_seat_selection(sworld: SwarmWorld) -> None:
     # Criteria 6 and 43. Planted fault: a finder runs a model other than its repository seat's selection.
     sworld.selection = selection_for()
-    sworld.selection["seats"]["repository"][1] = {"endpoint": "opencode-go", "model": "longcat-2.0"}
+    sworld.selection["seats"]["repository"][1] = {"endpoint": "opencode-go", "model": "glm-5.3-flash"}
     sworld.complete()
     assert sworld.run() == 0
     finders = sworld.calls("finder")
-    assert sorted(c["model"] for c in finders) == sorted(["deepseek-v4.1-flash", "longcat-2.0", "claude-haiku-5-5"])
+    assert sorted(c["model"] for c in finders) == sorted(["deepseek-v4.1-flash", "glm-5.3-flash", "claude-haiku-5-5"])
     assert {c["name"] for c in finders} == {"pi", "claude"}
     assert len({c["prompt"] for c in finders}) == 1, "the trio receives the same packet and template"
 
@@ -2288,6 +2294,41 @@ def test_a_complete_run_clears_the_store_and_a_second_lock_refuses(sworld: Swarm
         holder.release_lock()
 
 
+def test_a_new_run_is_rated_and_an_old_stored_run_keeps_the_old_contract(sworld: SwarmWorld) -> None:
+    # research-blocking-items criteria 10, 11. Planted fault: a judge answer without decision items completes a
+    # rated run, or resuming a run stored before the rule rates it.
+    sworld.complete(judge=[{"stdout": "AUTO:drop-decision_items"}])
+    assert sworld.run() == 1
+    first = manifest_of(sworld)
+    assert first["handoff_rule"] == "blocking-v1" and first["status"].startswith("incomplete")
+    assert "decision_items" in sworld.calls("judge")[0]["system_prompt"]
+    # The stored run as the runner wrote it before the rule: no marker in its binding.
+    record = store_dir(sworld) / first["run_id"] / "run.json"
+    stored = json.loads(record.read_text(encoding="utf-8"))
+    del stored["sha256"], stored["binding"]["handoff_rule"]
+    record.write_text(json.dumps(stage2_research_store._seal(stored)), encoding="utf-8")
+    (sworld.bin / "calls.jsonl").unlink()
+    sworld.complete()
+    assert sworld.run() == 0
+    assert "handoff_rule" not in manifest_of(sworld)
+    assert "decision_items" not in sworld.calls("judge")[0]["system_prompt"]
+
+
+def test_a_stored_run_with_an_unknown_handoff_rule_is_refused_before_any_call(sworld: SwarmWorld) -> None:
+    # Review row L2-2. Planted fault: a resume spends its calls on a marker the gate cannot read.
+    sworld.complete(judge=[{"stdout": "AUTO:drop-decision_items"}])
+    assert sworld.run() == 1
+    record = store_dir(sworld) / manifest_of(sworld)["run_id"] / "run.json"
+    stored = json.loads(record.read_text(encoding="utf-8"))
+    del stored["sha256"]
+    stored["binding"]["handoff_rule"] = "blocking-v0"
+    record.write_text(json.dumps(stage2_research_store._seal(stored)), encoding="utf-8")
+    (sworld.bin / "calls.jsonl").unlink()
+    sworld.complete()
+    assert sworld.run() != 0
+    assert not (sworld.bin / "calls.jsonl").exists()
+
+
 def test_a_resumed_run_is_a_new_run_within_its_slot_budget(sworld: SwarmWorld) -> None:
     # Criteria 53, 54, 55. Planted fault: a failed or invalid result is reused, a discarded result is
     # unnamed, a resumed run exceeds its budget or loses the source run and times of a reused slot.
@@ -2599,12 +2640,12 @@ def test_online_topics_use_the_three_online_seat_selections(sworld: SwarmWorld) 
     # Criterion 37. Planted fault: a free model, Claude Code or a model other than the seat's selection
     # supplies one of the nine required online contributions.
     sworld.selection = selection_for(
-        free=FREE, online=[*ONLINE_SEATS[:2], {"endpoint": "opencode-go", "model": "longcat-2.0"}]
+        free=FREE, online=[*ONLINE_SEATS[:2], {"endpoint": "opencode-go", "model": "glm-5.3-flash"}]
     )
     sworld.complete()
     assert sworld.run() == 0
     for topic in (9, 10, 11):
-        assert set(models(sworld, "online", topic)) == {"deepseek-v4.1-flash", "mimo-v2.6-pro", "longcat-2.0", *FREE}
+        assert set(models(sworld, "online", topic)) == {"deepseek-v4.1-flash", "mimo-v2.6-pro", "glm-5.3-flash", *FREE}
     required = [c for c in sworld.calls("online") if c["model"] not in FREE]
     assert len(required) == 9 and all(c["name"] == "pi" for c in required)
 
@@ -2615,17 +2656,17 @@ def test_selection_is_frozen_for_the_run_and_recorded(sworld: SwarmWorld) -> Non
     sworld.selection = selection_for()
     sworld.selection["seats"]["online"][2] = {
         "endpoint": "opencode-go",
-        "model": "longcat-2.0",
+        "model": "glm-5.3-flash",
         "mark": "substitute for online seat 3",
     }
-    sworld.complete(**{"online:11:longcat-2.0": [{"exit": 1}]})
+    sworld.complete(**{"online:11:glm-5.3-flash": [{"exit": 1}]})
     assert sworld.run() == 1
     assert len(sworld.calls()) == 39 - 1, "the failing model is neither retried nor replaced; only the judge waits"
     manifest = manifest_of(sworld)
     assert manifest["receipt_id"] == "r" * 64
     assert manifest["selection"]["online"][2]["mark"] == "substitute for online seat 3"
     assert manifest["selection"]["repository"] == REPOSITORY_SEATS
-    assert [c["model"] for c in sworld.calls("online") if c["topic"] == 11].count("longcat-2.0") == 1
+    assert [c["model"] for c in sworld.calls("online") if c["topic"] == 11].count("glm-5.3-flash") == 1
 
 
 @pytest.mark.parametrize(
@@ -3462,7 +3503,7 @@ def _selection(substitute: bool = False) -> dict:
     online = [
         {"endpoint": "opencode-go", "model": "deepseek-v4.1-flash"},
         {"endpoint": "opencode-go", "model": "mimo-v2.6-pro"},
-        {"endpoint": "opencode-go", "model": "longcat-2.0" if substitute else "qwen3.8-flash"},
+        {"endpoint": "opencode-go", "model": "glm-5.3-flash" if substitute else "qwen3.8-flash"},
     ]
     repository = [
         {"endpoint": "opencode-go", "model": "deepseek-v4.1-flash"},

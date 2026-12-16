@@ -69,6 +69,7 @@ from stage2_research_history import ResearchHistoryError, build_research_history
 from stage2_research_judge import (
     ResearchJudgeError,
     build_research_judge_packet,
+    check_decision_items,
     research_claim_scores,
     research_judge_allowance,
 )
@@ -156,6 +157,15 @@ EMPTY_PACKET_GAP = "no neighbour given or found"  # criterion 7, decisions.md S-
 JUDGE_RUNNER_RULES = (
     "Runner rule: every claim you judge `unresolved` appears in at least one entry of `disagreements`, together "
     "with the claim or claims it conflicts with."
+)
+# The shape the runner requires of a run started under the blocking rule; a historical run is not asked for it.
+JUDGE_RATING_RULES = (
+    "Runner rule: add the field `decision_items`, a list covering every report question classified `[DECISION]`. "
+    'Each entry is `{"questions": ["<question id>", ...], "rating": "blocking" or "recommended", '
+    '"recommendation": "<one option>"}`; `recommendation` may be left out of a `blocking` entry. Questions with the '
+    "same text stand in one entry, only equivalent questions are folded together, and every question id stands in "
+    "exactly one entry. A `recommended` entry names a recommendation that differs from its questions by more than "
+    "letter case and spacing."
 )
 PREPARATION_SECONDS = 60.0  # freezing and history each get this much
 
@@ -410,18 +420,28 @@ def render_synthesis(judge: dict, reports: list[dict], inventory: dict, run_id: 
         disagreements.append("  claims: " + ", ".join(item["claims"]))
     sections.append(("Disagreements", disagreements or [_NONE_ROW]))
     items: list[str] = []
+    recommended: list[str] = []
     for entry in inventory.get("items", ()):
+        rows = recommended if entry.get("rating") == research_handoff.RECOMMENDED else items
         kind = f" {entry['kind']}" if entry.get("kind") else ""
         head = inert(f"{run_id}/{entry['id']} ({entry['reason']}{kind}): {entry['summary']}").split("\n")
-        items.append("- " + head[0])
-        items.extend(("  " + line) if line else "" for line in head[1:])
+        rows.append("- " + head[0])
+        rows.extend(("  " + line) if line else "" for line in head[1:])
+        extras = [f"also: {other}" for other in research_handoff.other_summaries(entry)]
+        if entry.get("recommendation"):
+            extras.append(f"recommendation: {entry['recommendation']}")
+        for extra in extras:
+            rows.extend(("  " + line) if line else "" for line in inert(extra).split("\n"))
         if entry.get("path"):
-            items.append(f"  path: {entry['path']}")
+            rows.append(f"  path: {entry['path']}")
         if entry.get("claims"):
-            items.append("  claims: " + ", ".join(entry["claims"]))
+            rows.append("  claims: " + ", ".join(entry["claims"]))
     # The open inventory is always stated: an empty one says so, so a reader never mistakes a
     # missing section for an unread one.
     sections.append(("Open handoff items", items or ["- none: the run derived no open handoff item"]))
+    if inventory.get("blocking_rule"):
+        nothing = ["- none: the run derived no recommended item"]
+        sections.append(("Recommended items for review", recommended or nothing))
     comparisons: list[str] = []
     for label, key in (
         ("practice", "practice_comparison"),
@@ -700,6 +720,7 @@ class Run:
         self.reports: list[dict] = []
         self.outcomes: list[dict] = []
         self.judge: dict | None = None
+        self.handoff_rule: str | None = None  # frozen at run start; None keeps the historical answer requirement
         self.judge_packet: dict | None = None
         self.scores: list | None = None
         self.security: str | None = None
@@ -837,6 +858,13 @@ class Run:
             if origin is None:
                 origin = (self.manifest["head"], self.research_bytes)
             self.origin_head, self.origin_research = origin
+            # A resume keeps its source's rule, so a run stored before the rule stays under the old one.
+            self.handoff_rule = research_records.HANDOFF_RULE if previous is None else previous.get("handoff_rule")
+            if self.handoff_rule not in (None, research_records.HANDOFF_RULE):
+                raise self.runner.Refused(
+                    f"the stored run carries the unknown handoff rule {self.handoff_rule!r}; the gate could not "
+                    "read its result, so no call is started."
+                )
             if previous is not None:
                 self.origin_run_id = previous.get("origin_run_id") or self.source.run_id
             self.origin_sources = {**self.sources, self.research_rel: self.origin_research}
@@ -1112,6 +1140,7 @@ class Run:
             "origin_run_id": getattr(self, "origin_run_id", None),
             "history_commits": getattr(self, "history_commits", {}),
             "launch_research": getattr(self, "launch_research", {}),
+            **({"handoff_rule": self.handoff_rule} if getattr(self, "handoff_rule", None) else {}),
         }
 
     @property
@@ -2583,7 +2612,10 @@ class Run:
         )
 
     def judge_instructions(self) -> str:
-        return self.prompt_file("judge.md").rstrip() + "\n\n" + JUDGE_RUNNER_RULES
+        rules = [self.prompt_file("judge.md").rstrip(), JUDGE_RUNNER_RULES]
+        if getattr(self, "handoff_rule", None):
+            rules.append(JUDGE_RATING_RULES)
+        return "\n\n".join(rules)
 
     def warn_judge_allowance(self, entries: list[dict]) -> None:
         """Before any topic call: what the judge packet limit leaves per report (deep review RS-1-6).
@@ -2804,7 +2836,12 @@ class Run:
     def validate_judge(self, record: dict) -> dict:
         text = payload_text(record["stdout"])
         value = _load(text)
-        _keys(value, JUDGE_KEYS)
+        rated = getattr(self, "handoff_rule", None) is not None
+        if not rated and isinstance(value, dict):
+            value.pop("decision_items", None)  # a historical run has no ratings, whatever the prompt asked for
+        _keys(value, JUDGE_KEYS | {"decision_items"} if rated else JUDGE_KEYS)
+        if rated:
+            check_decision_items(reports=self.reports, decision_items=value["decision_items"])
         for name in ("supported_facts", "assumptions", "applicability", "gaps", "human_questions"):
             if not isinstance(value[name], list) or any(not isinstance(item, str) for item in value[name]):
                 raise ResearchReportError(f"judge field {name} must be a list of strings")
@@ -3024,19 +3061,23 @@ class Run:
                 "not_reused": [list(item) for item in self.not_reused],
             },
             "given_neighbours": self.given,
+            **({"handoff_rule": self.handoff_rule} if getattr(self, "handoff_rule", None) else {}),
             "slots": slots,
         }
 
     def inventory(self) -> dict:
         """The runner-derived obligation inventory: raw reports and the judge's structured disagreements only."""
         assert self.map is not None
-        disagreements = self.judge["reconciliation"]["disagreements"] if self.judge is not None else []
+        reconciliation = self.judge["reconciliation"] if self.judge is not None else {}
+        rated = getattr(self, "handoff_rule", None) is not None
         return research_handoff.derive_inventory(
             run_id=self.run_id,
             declared_class=self.klass,
             packet=self.map["neighbours"],
             reports=self.reports,
-            disagreements=disagreements,
+            disagreements=reconciliation.get("disagreements", []),
+            blocking_rule=rated,
+            decision_items=reconciliation.get("decision_items") if rated else None,
         )
 
     def publish(self, status: str, *, clear: bool = False) -> str:

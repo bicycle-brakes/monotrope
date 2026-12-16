@@ -305,6 +305,51 @@ def test_a_file_is_read_whatever_its_suffix(repo: Path, denylist: Path) -> None:
     assert "picture.png:" in rendered(result)
 
 
+def test_ruff_cache_excluded_from_leak_check(repo: Path, denylist: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A match in Ruff's cache does not block (spec ruff-cache-ignored, criterion 3, bead coding-harness-dt11).
+
+    The only ignore rules are this repository's root `.gitignore`. Planted faults: the same
+    match in an unignored file, and the rules without their `.ruff_cache/` line, both block.
+    """
+    source = REPO_ROOT / ".gitignore"
+    if not source.is_file():
+        pytest.skip("this tree has no root .gitignore")
+    rules = source.read_bytes()
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text("", encoding="utf-8")
+    (repo / ".gitignore").write_bytes(rules)
+    env = {name: value for name, value in os.environ.items() if name not in ("RUFF_CACHE_DIR", "RUFF_NO_CACHE")}
+    caches = []
+    for place in (".", "scripts"):
+        write(repo, f"{place}/code.py", "VALUE = 1\n")
+        subprocess.run(
+            [sys.executable, "-m", "ruff", "check", "--isolated", "."],
+            cwd=repo / place,
+            check=True,
+            capture_output=True,
+            env=env,
+        )
+        cache = repo / place / ".ruff_cache"
+        (cache / ".gitignore").unlink()
+        write(cache, "planted", f"{SECRET}\n")
+        caches.append(cache)
+    result = run_check(repo, denylist)
+    assert result.verdict.exit_code() == CLEAN, rendered(result)
+
+    unignored = write(repo, "scripts/planted", f"{SECRET}\n")
+    blocked = run_check(repo, denylist)
+    assert blocked.verdict.exit_code() == BLOCKED and "scripts/planted:1" in rendered(blocked)
+    unignored.unlink()
+
+    assert b"\n.ruff_cache/\n" in rules, "the fault has no line to take out"
+    (repo / ".gitignore").write_bytes(rules.replace(b"\n.ruff_cache/\n", b"\n"))
+    blocked = run_check(repo, denylist)
+    assert blocked.verdict.exit_code() == BLOCKED
+    for cache in caches:
+        assert f"{(cache / 'planted').relative_to(repo).as_posix()}:1" in rendered(blocked)
+
+
 # ---------------------------------------------------------------------------
 # A check that cannot measure refuses
 # ---------------------------------------------------------------------------

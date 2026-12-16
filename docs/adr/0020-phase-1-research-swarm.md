@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-10-15
 last_reviewed: 2026-10-18
-updated: 2026-12-02
+updated: 2026-12-13
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-10-18"}
@@ -27,6 +27,13 @@ tags: [adr, research, swarm, stage-2]
   report): the maintainer's answer in the orchestrating conversation of that
   day, for the change swarm-report-format; the amendment takes effect on the
   merge of its pull request.
+* Amended 2026-12-01/02 (point 9, one substitute per failed required seat and
+  the invocation ceiling): the maintainer's answers Q-1–Q-9 of the change
+  research-seat-substitute.
+* Amended 2026-12-13 (points 7 and 8, which items need a maintainer answer):
+  the maintainer's answers of 2026-12-12 in the change
+  research-blocking-items; takes effect on the merge of its pull request. The
+  rule sentences stand in the note under decision 7.
 
 ## Context
 
@@ -228,6 +235,26 @@ checkable.
    when the header keeps the path. Runtime instruction auto-loading
    is disabled; finders/topic author share the frozen research/decisions/spec
    brief and repository seats receive identical embedded AGENTS.md.
+   Amended 2026-12-13 (`research-blocking-items`, bead `coding-harness-6swr`):
+   for a run that carries the new-rule marker the judge rates each item as
+   blocking or recommended in its reconciliation answer and folds equivalent
+   items of one run with every source kept.
+   Releasable items: only an item of reason `decision` may be rated
+   `recommended`; class, neighbour, disagreement and cross-run items always
+   block.
+   Blocking rule: an item is blocking if its answer changes what the change
+   delivers, a rule or gate, or irreversible data or money, or if no option is
+   clearly better; in doubt the judge blocks, and it recommends only where one
+   option is clearly better and a wrong choice is cheap to undo within the
+   change.
+   Earlier runs: a run without the new-rule marker the runner records at its
+   start keeps its stored evidence, its identifiers and the answer requirement
+   for every item.
+   Raising: the maintainer raises a recommended item through `research_raise`
+   in a maintainer-answered record, and it then needs an answer.
+   The archived criteria 31 and 32
+   (`plans/changes/archive/2026-11-06-research-swarm/spec.md`) stay as the
+   text of the earlier rule.
 8. A blocking `research-handoff` gate checks v2 inventory coverage, answered
    human links, neighbours and criterion bases in live/archive changes.
    Only complete runs support interview/spec and carry obligations; prior
@@ -237,6 +264,13 @@ checkable.
    Older unstructured evidence is exempt; unread/ambiguous inputs are not
    success. The gate and tests travel with the kit. Review still checks
    semantic fidelity and source applicability.
+   Amended 2026-12-13 (`research-blocking-items`): for a run with the new-rule
+   marker the gate requires linked answers for blocking and raised items only;
+   recommended items stand with their recommendation in the report and in the
+   handover's review list. Malformed or incomplete classification releases
+   nothing. Archived criteria 31 and 32
+   (`plans/changes/archive/2026-11-06-research-swarm/spec.md`) stay unchanged.
+   The rule sentences stand in the note under decision 7.
 9. Queues permit at most four calls per provider across roles, and a security
    refusal cancels queued work and stops/reaps active children, retaining
    available partial evidence as cancelled; exit 2 takes precedence. Freeze `N`

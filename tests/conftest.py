@@ -23,7 +23,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import jobs  # noqa: E402
 import runner_clock_guard  # noqa: E402
 import stand_in_log_guard  # noqa: E402
 
@@ -122,7 +124,28 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_inherited_claude_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_disk_floor(_no_inherited_job_record: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Autouse fixtures are set up in name order, and this one sorts first: without the dependency it would
+    # set `monkeypatch` up before `_no_inherited_job_record` and so reverse the teardown order named below.
+    """No admission of the suite depends on the free disk of the machine that runs it: the disk floor
+    is zero unless a test sets its own (a test with a hand-built child environment names it there)."""
+    monkeypatch.setenv("HARNESS_VERIFY_DISK_FLOOR", "0")
+
+
+@pytest.fixture(autouse=True)
+def _no_inherited_job_record() -> Iterator[None]:
+    """No test registers its subprocesses in the detached job that runs the suite: `scripts/stage2.py`
+    adds every process group to the record named by `HARNESS_JOB_RECORD`. The patch is private, so a
+    test's `monkeypatch.undo()` does not bring the suite's value back."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.delenv(jobs.RECORD_ENV, raising=False)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_inherited_claude_profile(_no_inherited_job_record: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    # `_no_inherited_job_record` comes before `monkeypatch`, so it is torn down after it: a test's own
+    # `setenv` of the record is undone first, and the suite's value is restored last.
     """No test writes into the profile of the session that runs the suite: `tools/claude-code/install.sh`
     installs into `$CLAUDE_CONFIG_DIR`, and a test that builds its environment from `os.environ` would
     otherwise inherit the real one."""

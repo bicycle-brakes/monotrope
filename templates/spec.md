@@ -66,7 +66,9 @@ One condition per criterion, beginning the sentence with When, While or If, is
 recommended, not required: it becomes the rule once pull request #60 merges,
 and until then the rule is `prompts/02-spec.md`. After a research swarm
 (`docs/WORKFLOW.md`, phase 1) every criterion also carries a `*Basis:*` line
-and the header `neighbours:` is kept in step with the interview.
+and the header `neighbours:` is kept in step with the interview. A recommended
+research item without an answer is followed, or the departure and its reason
+stand under Open decisions.
 
 1. When `<trigger>`, `<what holds>`.
    *Refuted by:* `<the result that shows it does not hold>`.

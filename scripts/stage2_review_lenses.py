@@ -50,6 +50,14 @@ LINKS_STORE = "mechanism-links.json"
 LINKS_SCHEMA = "mechanism-links/v1"
 # A loop row's Where cell: the first `path:line` in it; line 0 names an absent item.
 LOCATION = re.compile(r"([^\s`:,;()\[\]|]+):(\d+)")
+# States the form `LOCATION` accepts; two tests in tests/test_stage2_review_lenses.py hold the two together.
+LOCATION_SENTENCE = (
+    "Begin the Where cell with `path:line`, for example `scripts/example.py:42`; further places may follow it. "
+    "The path has no whitespace, backtick, colon, comma, semicolon, parenthesis, bracket or pipe in it, "
+    "and the line is a number; line 0, as in `docs/example.md:0`, names an item that is absent. "
+    "The form `path::function`, a section name or a line range in words is not a location, "
+    "and a row whose Where cell holds no `path:line` is not admitted."
+)
 # The established form of a duplicate: `rejected — duplicate of L1-2`.
 DUPLICATE_STATUS = re.compile(r"^rejected\s*[—–-]+\s*duplicate of\s+([A-Za-z0-9]+-\d+)", re.I)
 ROUND2_ORIGINS = ("pre-existing", "repair-introduced", "unknown")

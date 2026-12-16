@@ -14,6 +14,10 @@ handoff of every *complete* run to the maintainer's answers:
   Q-record in the change's `decisions.md` whose `research_items` links it, with an actual answer and
   its context. A neighbour item also needs its path in that record's `research_neighbours` keep
   or drop list; no agent waiver and no prose reading counts;
+- ratings: a run marked `handoff_rule` at its start rates each decision item `blocking` or
+  `recommended` (the judge's `decision_items`, checked here again); every other item is blocking.
+  A recommended item needs no answer unless a maintainer-answered record names it in
+  `research_raise`. A run without the marker asks for every item, as before;
 - neighbours: once `spec.md` exists its `neighbours:` header must equal the paths given or confirmed
   in any complete run, plus the keep and add paths of maintainer-answered records, minus their drop
   paths. A split path is not required until a structured keep;
@@ -94,6 +98,11 @@ class ParsedRun:
     @property
     def complete(self) -> bool:
         return str(self.manifest.get("status", "")).startswith("complete")
+
+    @property
+    def rated(self) -> bool:
+        """Whether the run was started under the blocking rule; a record without the marker is historical."""
+        return self.manifest.get("handoff_rule") == research_records.HANDOFF_RULE
 
     @property
     def given(self) -> list[str]:
@@ -328,12 +337,18 @@ def _complete_shape(parsed: ParsedRun, where: str) -> None:
             raise CannotMeasure(f"{where}: the inventory record has malformed items")
         if "neighbours" in stored and not isinstance(stored["neighbours"], list | dict):
             raise CannotMeasure(f"{where}: the inventory record has malformed neighbours")
+    if parsed.rated:
+        problem = research_handoff.decision_items_problem(judge.get("decision_items"), parsed.reports)
+        if problem is not None:
+            raise CannotMeasure(f"{where}: {problem}")
     parsed.derived = research_handoff.derive_inventory(
         run_id=parsed.run_id,
         declared_class=parsed.manifest["class"],
         packet=packet,
         reports=parsed.reports,
         disagreements=judge["disagreements"],
+        blocking_rule=parsed.rated,
+        decision_items=judge.get("decision_items") if parsed.rated else None,
     )
 
 
@@ -416,6 +431,7 @@ class QRecord:
     keep: list[str] = field(default_factory=list)
     drop: list[str] = field(default_factory=list)
     add: list[str] = field(default_factory=list)
+    raised: list[str] = field(default_factory=list)
 
     def directive_paths(self) -> set[str]:
         return {*self.keep, *self.drop, *self.add}
@@ -529,7 +545,7 @@ def parse_decisions(text: str, label: str) -> dict[str, QRecord]:
 
         answered = value("status") == "answered" and value("answered_by") == "maintainer" and bool(value("answer"))
         record = QRecord(ident, answered, bool(value("context")))
-        for name in ("research_items", "research_claims", "research_neighbours"):
+        for name in ("research_items", "research_claims", "research_neighbours", "research_raise"):
             if name not in found:
                 continue
             try:
@@ -542,6 +558,8 @@ def parse_decisions(text: str, label: str) -> dict[str, QRecord]:
                 record.items = _string_list(content, where)
             elif name == "research_claims":
                 record.claims = _string_list(content, where)
+            elif name == "research_raise":
+                record.raised = _string_list(content, where)
             else:
                 if not isinstance(content, dict) or not set(content) <= {"keep", "drop", "add"}:
                     raise CannotMeasure(f"{where} must be a mapping of keep, drop and add lists")
@@ -584,6 +602,9 @@ class Item:
     path: str | None = None
     kind: str | None = None
     claims: list[str] = field(default_factory=list)
+    rating: str | None = None
+    recommendation: str | None = None
+    others: list[str] = field(default_factory=list)
 
     @property
     def needs_path(self) -> bool:
@@ -602,6 +623,9 @@ def _items_of(runs: list[ParsedRun]) -> dict[str, Item]:
                 entry.get("path"),
                 entry.get("kind"),
                 list(entry.get("claims", ())),
+                entry.get("rating"),
+                entry.get("recommendation"),
+                research_handoff.other_summaries(entry),
             )
     statuses = [{n["path"]: n["status"] for n in (run.derived or {})["neighbours"]} for run in runs]
     claims = [
@@ -811,6 +835,20 @@ def check_change(folder: Path, label: str) -> Outcome:
         for link in record.claims:
             if link not in all_claims:
                 raise CannotMeasure(f"{label} {record.ident}: research_claims names {link}, which no run holds")
+    # a raise adds an obligation; only a maintainer's answered record can raise
+    rated = {run.run_id for run in complete if run.rated}
+    raised: set[str] = set()
+    for record in records.values():
+        if not record.answered:
+            continue
+        for link in record.raised:
+            if link not in items:
+                raise CannotMeasure(f"{label} {record.ident}: research_raise names {link}, which no complete run holds")
+            if link.split("/", 1)[0] not in rated:
+                raise CannotMeasure(
+                    f"{label} {record.ident}: research_raise names {link}, whose run has no rated items"
+                )
+            raised.add(link)
     # directives of maintainer-answered records
     directive_records = [r for r in records.values() if r.answered and r.context]
     for record in directive_records:
@@ -854,6 +892,8 @@ def check_change(folder: Path, label: str) -> Outcome:
     # obligations
     open_items = []
     for ident, item in items.items():
+        if item.rating == research_handoff.RECOMMENDED and ident not in raised:
+            continue  # presented for review only; a missing answer alone never blocks
         closing = [
             r
             for r in directive_records
@@ -862,16 +902,21 @@ def check_change(folder: Path, label: str) -> Outcome:
         if not closing:
             open_items.append(item)
     for item in open_items:
-        text = f"{item.ident} ({item.reason}{' ' + item.kind if item.kind else ''}): {item.summary}"
+        text = f"{item.ident} ({item.reason}{' ' + item.kind if item.kind else ''}): {' '.join(_lines(item.summary))}"
         if item.claims:
             text += f" [claims: {', '.join(item.claims)}]"
+        extras = [f"also: {other}" for other in item.others]
+        if item.recommendation:
+            extras.append(f"recommendation: {item.recommendation}")
+        # Indented, so no line of model text can read as a finding of its own.
+        below = "".join(f"\n    {line}" for extra in extras for line in _lines(extra))
         if spec_exists:
             hint = " - link it in a maintainer-answered Q-record's research_items" + (
                 " and name its path in research_neighbours keep or drop" if item.needs_path else ""
             )
-            out.findings.append(f"{label}: open research item {text}{hint}")
+            out.findings.append(f"{label}: open research item {text}{hint}{below}")
         else:
-            out.pending.append(f"{label}: pending: {text}")
+            out.pending.append(f"{label}: pending: {text}{below}")
     if not spec_exists:
         return out
     if not complete:
