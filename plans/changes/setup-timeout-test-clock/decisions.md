@@ -45,3 +45,7 @@ Four Opus rows, all taken; S-6 is MAJOR and changes the spec, so a third round r
 
 - **R2-1 · the stopping proof without records (S-5, S-6, S-7):** process ids written by the stub can prove a stop only when the stub got far enough to write them, which is again a race with the limit. The redraft hands a pipe's write end to `git worktree add` alone; every process started under the hook inherits it, and once all of them are gone, a read on the other end returns end-of-file. A scratch probe on 2026-12-16 (not committed) showed: with the hook as it is, no writer was left after the return, both for a stub that ran and for one stalled before its first record; with an alarm handler that exits without signalling or reaping the step, a writer was left in both cases. The stub's process-id records and the stall after them are dropped; the slow-machine test keeps the one stall before the first record.
 - **R2-2 · exit status and summary (S-8):** both checks stay in the timeout tests and are named in criterion 3.
+
+## Spec review round 3 — settled by the orchestrator (2026-12-16)
+
+The third and last reviewed round: three Opus rows, none a BLOCKER. S-9 and S-10 (`[AMBIGUITY]`) are answered by one `[DETAIL]` line each in the spec's Open decisions, which keeps this review current; S-11 (MAJOR) needs no spec edit and is held by the plan, which makes both timeout tests share one helper carrying every check, and named there as a limit. No further round is needed, so none is asked of the maintainer.
