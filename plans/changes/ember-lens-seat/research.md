@@ -13,20 +13,20 @@ provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "2026-12-16", model: "claude-opus-5-5"}
 review: {status: pending, approved_by: null, approved_at: null}
 tags: [research]
-class: feature
-neighbours: []
+class: bounded
 ---
 
 # ember lens seat — Research
 
-Phase 1 by hand, on the orchestrator's instruction of 2026-12-16 (the runner's
-Haiku explore of a bounded change produced nothing the night before). No
-research swarm ran, although the class this research arrives at (`feature`,
-see "Class" below) routes phase 1 through the swarm (ADR 0020); that departure
-is an open point for the maintainer, not settled here. Everything below was
-read on `origin/main` 28bcc4735 on 2026-12-16 unless a line says otherwise.
-"Measured" means run in a scratch copy of the declaration; "read" means the
-code or file was opened.
+Phase 1 by hand, on the orchestrator's instruction of 2026-12-16. Code and
+declaration read on `origin/main` 28bcc4735; job logs and receipts read under
+`~/.local/state/coding-harness/` on 2026-12-16 around 18:20 UTC. "Measured"
+means run against a scratch copy of the declaration; "read" means opened.
+
+This file was first written for the free id `muse-ember-1.1-free` (commit
+b0cce43dd). The provider replaced that id with the paid `muse-ember-1.1` the
+same day; the research below is for the paid id, and the free-id findings that
+no longer apply are kept short at the end.
 
 ## Topic (bead coding-harness-mwzv.10)
 
@@ -42,209 +42,160 @@ code or file was opened.
 
 ## Result in one paragraph
 
-The configuration-only way does not work as the bead describes it. Four
-places refuse or silently drop Ember on a fixed lens seat: the review policy
-validator refuses lens substitutes outside a one-member challenger pool
-(measured); `prepare-loop` names a declared `-free` id skipped as a free drop
-and never probes it (read); `prepare-loop` also skips a paid candidate without
-`anfragen_5h`, and no cost value for Ember is recorded anywhere in the
-repository (read); and two tests of the Pi 1.9.0 change expect the free rule to
-admit Ember (read). Declaring Ember also takes it out of the free class
-everywhere, so it leaves the research swarm's free online seats (measured),
-which the maintainer asked to keep on 2026-12-11. Seat 2 call itself already
-gets the read tools (read).
+Ember is now the paid id `muse-ember-1.1`. Of the four obstacles found for
+the free id, one remains: the review policy validator refuses lens substitutes
+outside a one-member challenger pool (measured again for the paid id). That
+needs one small code change in the validator; the rest is declaration lines.
+The cost value is the maintainer's console reading (165,000 requests per five
+hours). **The data terms of the paid id are not read anywhere in the
+repository**: the held Go page reading of 2026-12-10 names only "Muse Ember
+1.1 Free". Until a reading of the paid id is recorded, admission refuses it.
+
+## The catalog change of 2026-12-16 (read)
+
+- Job logs (`~/.local/state/coding-harness/jobs/`): every log up to
+  `20261216T070803Z-413200` (a `review-loop`) names `muse-ember-1.1-free` in
+  the fresh Go overlay; from `20261216T165425Z-0c15d5` (a `spec-review`) on,
+  every log names `muse-ember-1.1` and none the `-free` id.
+  `20261216T170213Z-30f784` (`prepare-loop routes-without-codex`) prints
+  "Skipped: muse-ember-1.1: not admitted; data terms have not been read".
+- The newest receipt, `~/.local/state/coding-harness/stage2/night-status@b955c3e2/availability.json`
+  (checked 2026-12-16T18:07:09Z): the overlay row is `id muse-ember-1.1`,
+  name "Muse Ember 1.1", `api openai-responses`, `baseUrl
+  https://opencode.ai/inference/go/openai/v1` (the admitted
+  `openai-responses` base of the `adresse` record), cost per million tokens
+  input 0.07, output 0.35; skipped as above; the free selection holds only
+  `subq-savant-1.4-free`.
+- The pinned Pi bundle (`tools/pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-IFCSNATE.js`)
+  knows `muse-ember-1.0`, `muse-ember-1.1` and `muse-ember-1.1-free`. Its
+  `muse-ember-1.1` row is under provider `meta` (`https://api.meta.ai/v1`),
+  not `opencode-go`; its `-free` rows are under `opencode` and `opencode-go`.
+  The runner seats only ids of the fresh overlay, so the bundle's rows do not
+  decide anything here.
 
 ## What exists today
 
-### Seat selection of a fresh focused run
+### Seat selection
 
-- **The declaration.** `model-endpoints.yaml`, section `review_loop`:
-  `lens_seats: 2`, `seat1_model: deepseek-v4.1-flash`, a `challenger_pool` of
-  17 paid Go ids (`glm-5.3-flash` … `hy4-flash`), five lenses each with a
-  `substitutes` list equal to the pool in the same order, `model_families`
-  (no entry for `muse-ember-1.1-free`), `finding_cap: 5`, `mode: shadow`.
-  `qwen3.7-plus` stands in `challenger_pool`, `free_pool`, `free_substitutes`
-  and every lens's `substitutes`.
-- **The validator** (`scripts/stage2_review_policy.py`, `validate_policy` and
-  `_lens_problems`): every referenced model (seat 1 and the three pools, not
-  the lens substitutes) needs a family and must be a key of the Go entry's
-  `modelle_terms`; every lens substitute must be a member of
-  `challenger_pool` and keep the pool's order; `lens_seats - 1` may not exceed
-  the pool's size; `free_substitutes` must be in cost order by `anfragen_5h`.
-- **The draw** (`scripts/stage2_review_lenses.py`, `draw_challenger` and
-  `focused_roster`): seat 2 is one seeded random pick from
-  `challenger_pool ∩ reachable` minus seat 1; the lens's substitute ladder is
-  its `substitutes` minus the pick. A one-member pool makes the pick fixed.
-- **Filling and waiting** (`scripts/stage2.py`, `_seat_lens`): a missing seat
-  is filled with the first eligible lens substitute (reachable, not seated,
-  with a family); an unreachable seat 1 falls to a substitute; a lens that
-  still lacks a seat makes the run persist a waiting state and refuse
-  (`_focused_snapshot`), stopping five hours later.
-- **Reachable** (`scripts/stage2.py`, `_reachable_models`): the policy's
-  models that `model_admission_problem` admits, i.e. members of the
-  `review_ladder` purpose (`model_admission.members`) whose terms pass
-  `paid_problem`; intersected with the `reachable` list of the
-  `prepare-loop` receipt when the endpoint declares `availability_preflight`
-  (`_fresh_run_state`, `stage2_availability.consume`). `opencode-go` declares
-  it, so a fresh run always uses the receipt.
+- `model-endpoints.yaml`, `review_loop`: `seat1_model: deepseek-v4.1-flash`,
+  `lens_seats: 2`, a 17-model `challenger_pool`, five lenses whose
+  `substitutes` equal the pool in its order, `finding_cap: 5`, `mode: shadow`.
+  No Ember id stands anywhere in the file, neither the free nor the paid one,
+  so no pool names the vanished id.
+- `scripts/stage2_review_lenses.py`, `draw_challenger`: seat 2 is a seeded
+  random pick from `challenger_pool ∩ reachable` minus seat 1. A one-member
+  pool makes the pick fixed.
+- `scripts/stage2.py`, `_seat_lens`: a missing seat is filled with the first
+  reachable lens substitute that has a family; a lens still short of a seat
+  makes the run wait and refuse.
+- `scripts/stage2_review_policy.py`, `_lens_problems`: every lens substitute
+  must be a member of `challenger_pool` and keep its order. **Measured with
+  the paid id:** `challenger_pool: [muse-ember-1.1]` with the 17 substitutes
+  is refused ("glm-5.3-flash is not in the challenger pool", …); with each
+  lens's substitutes reduced to `[muse-ember-1.1]` it passes, but then nothing
+  stands behind Ember and an unreachable Ember makes every lens wait.
+- `validate_policy` checks family and Go declaration for seat 1 and the three
+  pools, not for lens substitutes; today the pool rule covers them indirectly.
 
-### The lens-seat call and its tools
+### Admission, tools and cost
 
-- `scripts/stage2.py`, `call_seat` inside the round runner: a focused seat is
-  called with `measured_swarm(..., free=False)`, and its admission is the
-  strict declaration (`_free_admission(legacy_free=False)` returns None, so
-  `checked_prompt` uses `declaration_problem` with purpose `review_ladder`).
-- `scripts/stage2.py`, `run_reviewer`: `free=False` passes
-  `--tools read,grep,find,ls` (`PI_TOOLS`); only `free=True` passes
-  `--no-tools`. Nothing in the call path looks at the `-free` suffix. Ember on
-  a lens seat therefore reads the worktree with the read tools once it is
-  admitted — the departure from ADR 0021 decision 3 the maintainer accepted
-  on 2026-12-15.
+- `scripts/model_admission.py`, `decide`: a paid Go call needs membership in
+  the purpose (`review_ladder` for a lens seat, through
+  `stage2.model_admission_problem`) and a terms record with an ISO `gelesen`,
+  a `quelle`, `aufbewahrung`, `training: "Not used"` and a future
+  `valid_until`; `flash` and `review_ladder` stand together. Measured with a
+  planted record: admitted.
+- `scripts/stage2.py`, `call_seat` and `run_reviewer`: a lens seat runs with
+  `free=False`, i.e. `--tools read,grep,find,ls`, like every paid call.
+- `scripts/stage2_availability.py`, `prepare`: a paid candidate without
+  `anfragen_5h` is skipped as "no admitted cost value". With the
+  maintainer's 165,000 the planted record orders first among all
+  `review_ladder` models (measured: `muse-ember-1.1`, `hy4-flash`,
+  `deepseek-v4.1-flash`, …), so a legacy run (started before the focused
+  loop) would put it first in its Flash swarm. A fresh focused run uses the
+  receipt only for reachability.
 
-### Admission of a declared `-free` id
+### Tests that see the change
 
-- `scripts/model_admission.py`, `decide`: membership `paid` needs the id among
-  the purpose's members; terms need `gelesen` (ISO date), `quelle`,
-  `aufbewahrung`, `training: "Not used"`, a future `valid_until`. Nothing
-  refuses a `-free` id there (measured: `decide(..., purpose="review_ladder")`
-  returns None for a planted Ember record).
-- `_record_purpose_problem`: `flash` and `review_ladder` must stand together,
-  so a lens-seat model is also a Flash and paid-ladder member of a legacy run
-  (a run started before the focused loop).
-- `decide(..., membership="free")` refuses every declared id: "the model … is
-  a paid model; the free class does not admit it" (measured).
-- **Precedent:** `beam-free` is a declared `-free` id with all four purposes,
-  marked `uebersprungen` since 2026-12-10.
-
-### The free class drops a declared id everywhere (bead coding-harness-wb40)
-
-- `scripts/stage2_free.py`, `select` and `model_veto`: an id that is a key of
-  `modelle_terms` is vetoed as paid and lands in `dropped`, whatever its
-  suffix. Measured with a planted Ember record: the free rule selects only
-  `subq-savant-1.4-free`; Ember is dropped with the paid reason.
-- Callers: the review loop's discovery (`scripts/stage2.py`, `free_selection`,
-  `discover_free`) and the research swarm's preparation
-  (`scripts/stage2_availability.py`, `prepare_explore`, `paid=declared_ids`).
-  So a declared Ember also leaves the research swarm's free online seats
-  (topics 9 to 11).
-- The research swarm cannot seat it as paid either: its probe set skips every
-  `-free` id (`stage2_availability.py`, the `_Selection` constructor, `if
-  model.endswith("-free"): continue`), its seat list leaves them out
-  (`stage2_swarm.py`, `seat_models`), and a pinned seat with a `-free` model
-  is refused (`stage2_swarm.py`, `seat_problems`: "a -free model never fills a
-  seat").
-
-### prepare-loop (`scripts/stage2_availability.py`, `prepare`)
-
-- `skipped.update(free.get("dropped") or {})` copies every free drop into the
-  report's skips, the paid veto included; the probe loop then passes over any
-  candidate in `skipped`. A declared Ember is therefore named "a paid model;
-  the free class does not admit it" and is never probed, never reachable and
-  never seated. `tests/test_pi_contract.py` (`run_offline_contract`) pins this
-  for a collision id that carries only the `research` purpose
-  (`iceman-contributor-free`): "review probed a paid id as a free candidate".
-- A paid candidate with no `anfragen_5h` is skipped as "no admitted cost
-  value" before probing. ADR 0021, Q-16 amendment (2026-10-17): "Unknown terms
-  or costs confer no admission" in the preparation. Decision 4 of the same ADR
-  says that in the ladder's order "a model without the value goes last and is
-  named".
+- `tests/test_pi_pin_1_9_0.py`, `test_pi_1_9_0_new_free_models_follow_suffix_policy`
+  and `test_shared_free_policy_guard`: they hand the free rule an offline
+  catalog with `muse-ember-1.1-free` and `subq-savant-1.4-free` and the real
+  declaration's paid ids. A paid record for `muse-ember-1.1` does not veto
+  the `-free` id (measured: both still selected). They stay green; they now
+  witness the Pi 1.9.0 change's rule, not a live catalog.
+- `tests/test_stage2_terms_expiry.py::test_non_deepseek_records_receive_reading_plus_thirty_days`:
+  every non-DeepSeek record must expire `gelesen` plus 30 days (or a stated
+  end date) — the new record must follow it.
+- `tests/test_stage2_review_policy.py`: holds the validator; the relaxed rule
+  needs its own cases there. Not read in full.
 
 ### Ember's data terms, as the repository holds them
 
-- `plans/changes/archive/2026-12-13-go-terms-renewal/research.md`, section
-  "Verbatim text of the pages — 2026-12-10T11:36:11Z": the privacy table of
-  `https://opencode.ai/v2/docs/console/go/` (final address
-  `https://opencode.ai/docs/console/go/`, sha256
-  `76f277e0ef06e81d45993be87c50961e499452122c0e9f70a6e922e4ef03c3b5`) has the
-  row "Muse Ember 1.1 Free | 30 days" and the note "Muse Ember 1.1 Free: Free
-  for a limited time. No data training: your prompts and completions are not
-  used to train models. Data is retained for 30 days." Loaded by the watch
-  session with curl. No end date is stated, so ADR 0022 gives reading plus
-  30 days: 2027-01-09.
-- `plans/changes/archive/2026-12-13-pi-pin-1-8-0/research.md` and its
-  `decisions.md`: on 2026-12-09 the maintainer accepted the Zen page's line
-  ("Not used for model training. Data is retained for 30 days.",
-  `https://opencode.ai/docs/zen`) as the source of Ember's terms, for the free
-  class.
-- Not found in the repository: a reading dated 2026-12-15 (the bead's date),
-  and any "Est. requests / 5 hr" value for Ember. The 2026-12-10 list of
-  request values names none of the free models, and the console catalog
-  script's `go` block was reported for other ids, not for Ember.
-- Family: the bead says Meta. The Go page's note on Muse Spark 1.3
-  Contributor names "future Meta models"; no page in the repository names
-  Ember's maker.
+- `plans/changes/archive/2026-12-13-go-terms-renewal/research.md`, "Verbatim
+  text of the pages — 2026-12-10T11:36:11Z": the privacy table lists "Muse
+  Ember 1.1 Free | 30 days" and the note "Muse Ember 1.1 Free: Free for a
+  limited time. No data training: …". **No row or note names the paid Muse
+  Ember 1.1.** The console catalog script read the same day reports no `go`
+  block for any Ember id.
+- The Go page's notes tie the Muse line to Meta only through "Muse Spark 1.3
+  Contributor: … permission to use your prompts and completions to train
+  future Meta models". Whether the paid Ember trains on requests is therefore
+  not read, and the free id's "No data training" cannot be carried over.
 
-### Earlier maintainer decisions that touch Ember
+### ADR text the change touches
 
-- 2026-12-09 (pi-pin-1-8-0): Ember belongs in the free swarm; the Pi pin moved
-  to 1.9.0 for it (Q-7).
-- 2026-12-11 (`plans/changes/admit-hy4-flash/decisions.md` Q-2): "nutze ember
-  1.1 immer auf den free seats". Recorded effect: the research swarm already
-  seats it through `free_stage`; the review loop's free round needs runner code
-  (bead coding-harness-gvgw).
-- 2026-12-15 (bead coding-harness-mwzv.10 and its comment): "Ja" to Ember
-  reading the repository on a fixed seat; "Maßstab: gelesene Bedingungen";
-  "Erst messen".
-
-### Tests and gates that see the new seat
-
-| Where | What it holds today | With Ember declared |
-|---|---|---|
-| `scripts/stage2_review_policy.py --check` (gate run before any call) | substitutes ⊂ challenger pool | refuses `challenger_pool: [muse-ember-1.1-free]` with the 17 substitutes (measured) |
-| `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_new_free_models_follow_suffix_policy` | free rule admits exactly Ember and SubQ Savant against the real declaration | red: Ember is vetoed as paid (measured on the selection; the test not run) |
-| `tests/test_pi_pin_1_9_0.py::test_shared_free_policy_guard` (3 cases) | same expectation | red, same reason (not run) |
-| `tests/test_pi_contract.py::run_offline_contract` | a paid `-free` collision with only `research` is skipped, not probed | unchanged if the repair keeps a `research`-only collision skipped |
-| `tests/test_stage2_terms_expiry.py::test_non_deepseek_records_receive_reading_plus_thirty_days` | every non-DeepSeek record expires reading plus 30 days | holds with `gelesen 2026-12-10`, `valid_until 2027-01-09` |
-| `tests/test_stage2_research_availability.py` (`nocost-model` case) | prepare-explore skips a paid model without cost | untouched: Ember gets no `research` purpose |
-
-Not read: `tests/test_stage2.py` and `tests/test_stage2_review_policy.py` in
-full (only searched for the strings above); the census and
-findings-per-model readers for any suffix rule (searched, none found in
-`scripts/`).
+- **ADR 0021** (`docs/adr/0021-review-swarms-until-clean.md`): decision 3
+  confines the free class; decision 4 ends "all paid calls retain the
+  existing read tools"; decision 5 and the Q-16 amendment admit a paid model
+  only with read terms and a cost value. A paid Ember with a read record and
+  `anfragen_5h`, called with the read tools, is exactly what those decisions
+  describe. **No departure from ADR 0021.**
+- **ADR 0030** (`docs/adr/0030-focused-review-with-a-shadow-period.md`),
+  decision 2: each lens seats "the fixed `deepseek-v4.1-flash` and one
+  challenger drawn at random, with a recorded seed, from the reachable models
+  (Q-30)". A one-member pool keeps the mechanism (a seeded pick from the
+  reachable pool) but no longer draws at random among models. Decision 7 puts
+  seating in the declaration. Whether this is a departure that needs ADR text
+  is a question for the maintainer.
 
 ## What is unclear
 
-1. **Cost value.** Without `anfragen_5h` Ember is skipped by `prepare-loop`;
-   with an invented one the record would claim a reading nobody made. Whether
-   the Go console lists an allowance for a free model is not read.
-2. **The research swarm's free seat.** Declaring Ember removes it from the
-   free class, against the maintainer's wish of 2026-12-11; the 2026-12-15
-   decision does not say whether that loss is accepted.
-3. **Reading date.** The bead says the terms were read on 2026-12-15; the
-   repository holds the 2026-12-10 reading only.
-4. **qwen3.7-plus.** The 403 "Model access is disabled" of 2026-12-15/16 is
-   the orchestrator's report; no committed findings line or receipt with it
-   was found (searched `findings.md` files on the 15 most recently committed
-   origin branches).
-5. **ADR 0030 decision 2** says the challenger is "drawn at random … from the
-   reachable models". A one-member pool keeps the mechanism (a seeded pick
-   from the reachable pool) but fixes the model; whether that needs an ADR
-   0030 note is not decided here.
+1. **Terms of the paid id** — not read (see above). Blocking: without a
+   record the runner refuses it.
+2. **The console row.** The maintainer pasted "Muse Ember 1.1 Neu 41.200
+   165.000 60 $ 240 $" and stated 165,000 requests per five hours. The
+   2026-12-10 reading described the limits table as `Model | Relative request
+   allowances | Est. requests / 5 hr | Monthly limit`; which column is which in
+   today's row is not read. Recorded as he stated it.
+3. **qwen3.7-plus.** The 403 "Model access is disabled" of 2026-12-15/16 is
+   the orchestrator's report; no committed line with it was found.
 
 ## Which files a change would have to touch
 
-- `model-endpoints.yaml` (human-decided; decision pull request): an Ember
-  record in `opencode-go.modelle_terms`; `review_loop.model_families`;
-  `review_loop.challenger_pool`; `qwen3.7-plus`'s record gets `uebersprungen`
-  and `grund`.
+- `model-endpoints.yaml` (human-decided): a `muse-ember-1.1` record with
+  purposes, terms and cost; `model_families`; `challenger_pool`; the
+  `qwen3.7-plus` skip.
 - `scripts/stage2_review_policy.py`: lens substitutes no longer bound to the
-  challenger pool (each still declared on Go and with a family).
-- `scripts/stage2_availability.py` (`prepare`): a free drop with the paid
-  veto does not skip a declared `review_ladder` candidate; it is probed as a
-  paid model.
-- `tests/test_pi_pin_1_9_0.py`: the expectation for Ember changes from "free
-  member" to "vetoed as paid".
-- Tests for the two code changes (`tests/test_stage2_review_policy.py`,
-  `tests/test_stage2_free.py` or `tests/test_pi_contract.py`).
-- Not touched: `docs/adr/0021-*.md` (the edit is a later change, maintainer
-  2026-12-15), `model-registry.yaml` (holds no lens seat), `AGENTS.md`.
+  challenger pool; each still a declared Go model with a family.
+- `tests/test_stage2_review_policy.py`: cases for the relaxed rule; a test of
+  the repository's own declaration.
+- `docs/WORKFLOW.md`, "The review loop (phase 4b)": one sentence on a
+  one-member pool.
+- Only if the maintainer says so: `docs/adr/0030-…` (human-decided).
+- Not touched: `tests/test_pi_pin_1_9_0.py`, `scripts/stage2_availability.py`,
+  `scripts/stage2_free.py`, `model-registry.yaml`.
 
 ## Class
 
-`feature`, not `bounded`: the change alters what the system must do — a
-`-free` id runs with read tools on a fixed seat, `prepare-loop` probes a
-declared `-free` id, and the policy validator checks lens substitutes
-differently — and it needs code, not only the declaration
-(`docs/WORKFLOW.md`, "Change classes": bounded "changes an existing, readable
-flow without deciding anything new"). It edits no ADR, so it is not
-`architectural` and owes no ADR-edit interview minimum.
+`bounded`: declaration lines plus one validator rule and its tests; it changes
+an existing, readable flow (seat 2 from a pool) to carry what the maintainer
+decided (`docs/WORKFLOW.md`, "Change classes"). If the maintainer wants ADR
+0030 amended in this change, the class stays bounded and the ADR edit raises
+the interview minimum to five.
+
+## Superseded findings for the free id (2026-12-16 morning)
+
+For `muse-ember-1.1-free` three more obstacles stood: `prepare-loop` named a
+declared `-free` id skipped as a free drop and never probed it; no cost value
+existed; declaring it removed it from the free class and the research swarm's
+free seats. A paid id is outside the free rule, so none of these applies now.
