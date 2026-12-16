@@ -40143,6 +40143,151 @@ def test_phase6_scoped_recheck_prompt_carries_the_repair_patches(world: World, m
     assert "git log" not in instruction and "git show" not in instruction and "git diff" not in instruction
 
 
+def whole_review_diff(world: World) -> str:
+    """Run a whole-change `review` and return the diff section of its prompt."""
+    world.script(claude=[opus("No finding.")])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    _, separator, diff = prompt_of(world.calls("claude")[0]).partition("\n## The diff\n")
+    assert separator, "the prompt carries no diff section"
+    return diff
+
+
+@pytest.mark.parametrize(
+    "folder",
+    ["de mo", "dëmo", 'de"mo', "archive/2026-01-01-de mo", None],
+    ids=["space", "non-ascii", "quote", "archive-space", "ordinary-file-after-sidecar-name"],
+)
+def test_phase6_diff_filter_reads_whole_header_paths(world: World, folder: str | None) -> None:
+    """Criteria 8 and 9. Planted fault: a header path is cut at a space or a quoted header names no path."""
+    if folder is None:
+        name = f"plans/changes/demo/research-evidence/{'a' * 32}.md extra.py"
+        scope_commit(world, name, "ORDINARY = 1\n")
+        assert "+ORDINARY = 1" in whole_review_diff(world), "an ordinary file was dropped as a sidecar"
+    else:
+        name = f"plans/changes/{folder}/research-evidence/{'a' * 32}.md"
+        scope_commit(world, name, "SIDECARBODY\n")
+        assert "SIDECARBODY" not in whole_review_diff(world), "the sidecar stayed in the prompt"
+
+
+@pytest.mark.parametrize("name", ["src/umläut.py", "src/with space.py"], ids=["non-ascii", "space"])
+def test_phase6_scoped_file_list_names_every_touched_file(world: World, name: str) -> None:
+    """Criterion 9. Planted fault: a quoted or spaced path is missing from or cut in the whole-change list."""
+    scope_world(world)
+    scope_commit(world, name, "NAMED = 1\n")
+    prompt, _line = scope_review(world)
+    listing = prompt.partition("Files the whole change touches:\n")[2].partition("\n\n")[0]
+    assert f"- `{name}`" in listing.splitlines(), listing
+
+
+LONG_PATH = "src/" + "d" * 110 + "/" + "e" * 110 + "/" + "f" * 110 + ".py"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [LONG_PATH, "src/two  spaces.py", "src/long  " + "g" * 200 + "/" + "h" * 150 + ".py"],
+    ids=["long", "double-space", "long-and-double-space"],
+)
+def test_phase6_file_lists_carry_paths_uncut(world: World, name: str) -> None:
+    """Criterion 9. Planted fault: a file list collapses spaces or cuts a long path."""
+    scope_world(world)
+    scope_commit(world, name, "NAMED = 1\n")
+    prompt, _line = scope_review(world)
+    repaired = prompt.partition("Files the repair changed: ")[2].partition("\n")[0]
+    assert f"`{name}`" in repaired, repaired
+    listing = prompt.partition("Files the whole change touches:\n")[2].partition("\n\n")[0]
+    assert f"- `{name}`" in listing.splitlines(), listing
+
+
+@pytest.mark.parametrize("direction", ["out-of-sidecar", "into-sidecar"])
+@pytest.mark.parametrize("review_kind", ["whole", "scoped"])
+def test_phase6_rename_with_a_sidecar_keeps_the_ordinary_file(world: World, review_kind: str, direction: str) -> None:
+    """Criteria 8 and 9. Planted fault: a rename section is dropped whole, hiding the ordinary file."""
+    sidecar = f"plans/changes/demo/research-evidence/{'a' * 32}.md"
+    ordinary = "docs/ordinary.md"
+    source, target = (sidecar, ordinary) if direction == "out-of-sidecar" else (ordinary, sidecar)
+    body = "".join(f"kept line {n}\n" for n in range(20))
+    published = scope_commit(world, source, body)
+    git(world.root, "update-ref", "refs/remotes/origin/main", published)
+    if review_kind == "scoped":
+        scope_world(world)
+    (world.root / target).parent.mkdir(parents=True, exist_ok=True)
+    git(world.root, "mv", source, target)
+    git(world.root, "commit", "--quiet", "-m", "move a file")
+    if review_kind == "scoped":
+        prompt, _line = scope_review(world)
+        whole = prompt.partition("Whole-change diff, for the guard-test duty only:")[2]
+        listing = prompt.partition("Files the whole change touches:\n")[2].partition("\n\n")[0]
+        assert f"- `{ordinary}`" in listing.splitlines(), listing
+    else:
+        whole = whole_review_diff(world)
+    assert f"diff --git a/{ordinary} b/{ordinary}" in whole, "the ordinary file's section is gone"
+    assert sidecar not in whole
+
+
+@pytest.mark.parametrize(
+    "folder", ["demo", "other", "archive/2026-01-01-demo"], ids=["active", "other-change", "archive"]
+)
+def test_phase6_whole_review_prompt_drops_sidecars(world: World, monkeypatch: pytest.MonkeyPatch, folder: str) -> None:
+    """Criterion 8. Planted fault (STAGE2_PLANT_FAULT=1): evidence sidecars stay in the whole-change diff."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "drop_evidence_files", lambda diff: diff)
+    name = f"plans/changes/{folder}/research-evidence/{'b' * 32}.md"
+    scope_commit(world, name, "SIDECARBODY\n")
+    scope_commit(world, "src/kept.py", "KEPT = 1\n")
+    diff = whole_review_diff(world)
+    assert "+KEPT = 1" in diff
+    assert "SIDECARBODY" not in diff and name not in diff
+
+
+@pytest.mark.parametrize("line", ["+value = 2", "+SECOND = 1"], ids=["first-repair", "second-repair"])
+def test_phase6_scoped_prompt_carries_the_whole_change_hunks(
+    world: World, monkeypatch: pytest.MonkeyPatch, line: str
+) -> None:
+    """Criterion 9. Planted fault (STAGE2_PLANT_FAULT=1): the whole-change diff under its heading is empty."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "change_diff", lambda _root, **_options: "")
+    scope_world(world)
+    scope_commit(world, "src/second.py", "SECOND = 1\n")
+    prompt, _line = scope_review(world)
+    _, separator, whole = prompt.partition("Whole-change diff, for the guard-test duty only:")
+    assert separator, "the whole-change diff has no heading"
+    assert line in whole, f"the whole-change diff lacks {line}"
+
+
+@pytest.mark.parametrize("block", ["verdict", "replaced", "rejected"])
+def test_phase6_blocks_name_the_id_minted_for_their_call(
+    world: World, monkeypatch: pytest.MonkeyPatch, block: str
+) -> None:
+    """Criteria 12 and 13. Planted fault (STAGE2_PLANT_FAULT=1): a block names another minted id."""
+    minted = iter(f"{n:012x}" for n in range(1, 20))
+
+    def mint() -> str:
+        if plant_requested():
+            next(minted)
+        return next(minted)
+
+    monkeypatch.setattr(stage2, "phase6_call_id", mint)
+    first, second = f"{1:012x}", f"{2:012x}"
+    answers = {
+        "verdict": [opus(rows(1))],
+        "replaced": [opus(GERMAN_ANSWER), opus(ENGLISH_ANSWER)],
+        "rejected": [opus("not a verdict")],
+    }
+    world.script(claude=answers[block])
+    commit_review_findings(world)
+    assert world.run("review") == (1 if block == "rejected" else 0)
+    text = world.text()
+    if block == "rejected":
+        assert f"(call id: {first})" in text
+        return
+    named = second if block == "replaced" else first
+    assert re.search(rf"^Phase 6 verdict: opus {named}, ", text, re.M), "the verdict names another call"
+    assert f"Reviewer session: opus {named} " in text, "the session line names another call"
+    if block == "replaced":
+        assert f"the language retry replaced call {first}" in text
+
+
 def test_phase6_verdict_block_names_opus_and_its_call_id(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 12. Planted fault (STAGE2_PLANT_FAULT=1): two calls get the same id."""
     if plant_requested():

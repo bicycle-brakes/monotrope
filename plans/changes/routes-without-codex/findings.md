@@ -636,3 +636,7 @@ Stage-2 call, 2026-12-16: repair · attempt 1 · route stage-1 · endpoint claud
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261216T204147861346Z-1751f3ef.md
 > ```
+
+Stage-2 call, 2026-12-16: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1736 files, 8356 commits, 12 rules.
+
+Runner restoration, 2026-12-16: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged

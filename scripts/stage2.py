@@ -110,7 +110,7 @@ alone, and `--stage2-off <REASON>` to explore, implement and repair.
    (docs/WORKFLOW.md, "Stage 2").
 
 **Reads: what each call can reach.** The Claude Code calls (explore, the
-draft's GLM attempt, implement, spec-review and the Sonnet 5.5 fallback attempts) start in the worktree
+draft's GLM attempt, implement, spec-review, review and the Sonnet 5.5 fallback attempts) start in the worktree
 with `--restricted` and no `--add-dir`; `claude --help` says `--restricted`
 "confines the file tools to the working directories", so
 `~/.config/cc-routing/secrets.env` is outside what those file tools reach.
@@ -242,8 +242,9 @@ SUBSCRIPTION_TERMS_ENDPOINTS = model_admission.SUBSCRIPTION_TERMS_ENDPOINTS
 FLASH_SIZE = model_admission.FLASH_SIZE
 HAIKU = ("claude-code-plan", "claude-haiku-5-5", None)
 SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
-# Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): draft and
-# review run at `high`, while implement and repair run at `medium`. This mapping is the one place a later adjustment
+# Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): draft runs
+# at `high`, while implement and repair run at `medium`. The `review` entry is unused since 2026-12-15:
+# phase 6 runs through `OPUS_REVIEW` and no Codex route. This mapping is the one place a later adjustment
 # edits - the instructions link its entries and the tests read them. A call's verb selects the
 # entry, retries included: the `codex-repair` route label names a retry of draft and repair and
 # picks no policy of its own. `CODEX` keeps its endpoint identity with an empty effort slot;
@@ -344,8 +345,8 @@ MECHANISM_ROW_INSTRUCTIONS = (
 FORMAT_REMINDER = (
     "Your previous answer was not in the required format, so it could not be read as findings; answer once more."
 )
-# The one asked-again call of phase 6 after a verdict detected as German (bead coding-harness-tscc): one
-# sentence, resumed on the verdict's own thread, which already holds the guard-evidence instructions.
+# The one asked-again call of phase 6 after a verdict detected as German (bead coding-harness-tscc): a fresh
+# call with no session, so its prompt carries this sentence, the first answer and the answer format itself.
 LANGUAGE_REMINDER = (
     "Your previous verdict was not in English, so write the same findings again in English, in the same table form."
 )
@@ -3658,9 +3659,10 @@ def run_codex(
     The reasoning effort is the caller verb's entry of `CODEX_EFFORTS`, passed
     explicitly on every argv, a resumed call included; that a resumed thread
     actually runs at that effort inside Codex is not asserted (bead
-    coding-harness-yzk, Q-6). Only the verbs `CODEX_EFFORTS` names (draft,
-    repair, review, implement) may carry a Codex route; any other verb stops
-    with a `KeyError` before the call.
+    coding-harness-yzk, Q-6). Only the verbs `CODEX_EFFORTS` names may carry
+    a Codex route (draft, repair, implement; phase 6 has none since 2026-12-15
+    and its entry is unused); any other verb stops with a `KeyError` before
+    the call.
     """
     _, model, _ = CODEX
     effort = CODEX_EFFORTS[verb]
@@ -6526,6 +6528,14 @@ def _repair_files(root: Path, change: str, reviewed: str, head: str) -> list[str
     return sorted(files)
 
 
+_UNPRINTABLE_IN_PATH = re.compile(r"[\x00-\x1f\x7f  \ud800-\udfff]")
+
+
+def path_label(path: str) -> str:
+    """A path as a file list carries it: whole and unchanged, only line-breaking or unencodable characters escaped."""
+    return _UNPRINTABLE_IN_PATH.sub(lambda found: found[0].encode("unicode_escape").decode("ascii"), path)
+
+
 def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
     """What this phase-6 call reads; `review` is the one caller (plans/changes/review-scoped-recheck).
 
@@ -6548,9 +6558,12 @@ def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
         why = one_line(neutralize_findings_paths(str(error), root))
         return ReviewScope(note=f"whole change, the re-check could not be narrowed: {why}")
     span = f"{reviewed}..{head}"
-    listed = ", ".join(f"`{one_line(path)}`" for path in files) or "none"
-    # A research evidence sidecar never enters the prompt, by its diff or by its name.
-    shown = ", ".join(f"`{one_line(path)}`" for path in files if not research_records.is_evidence_path(path)) or "none"
+    # The two lists differ on purpose: `listed` goes into the call line, the audit record of every file the
+    # repair changed; `shown` goes into the prompt, where a research evidence sidecar never stands, by its
+    # diff or by its name.
+    listed = ", ".join(f"`{path_label(path)}`" for path in files) or "none"
+    prompted = [path for path in files if not research_records.is_evidence_path(path)]
+    shown = ", ".join(f"`{path_label(path)}`" for path in prompted) or "none"
     addressed = []
     for cells in rows:
         status = findings_reader.normalized_status(findings_reader.status_cell(cells) or "")
@@ -6580,19 +6593,19 @@ def phase6_diff(root: Path, scope: ReviewScope) -> str:
     commit as its id and diff alone (no author, date or message), then the names of the files the whole
     change touches and the whole-change diff the guard-test duty reads.
     """
-    whole = drop_evidence_files(change_diff(root))
+    whole = drop_evidence_files(change_diff(root, renames=False))
     if scope.span is None:
         return whole
     parts = []
     commits = _git_output(root, "rev-list", "--first-parent", "--no-merges", "--reverse", scope.span).split()
-    options = ("-p", "-r", "--no-commit-id", "--no-color", "--no-ext-diff", "--no-textconv")
+    options = ("-p", "-r", "--no-commit-id", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv")
     for commit in commits:
         diff = drop_evidence_files(_git_output(root, "diff-tree", *options, commit))
         parts.append(f"Commit {commit}\n\n{diff}")
     paths: set[str] = set()
     for section in re.split(r"(?m)^diff --git ", whole)[1:]:
         paths.update(_diff_header_paths(section.split("\n", 1)[0]))
-    listing = "\n".join(f"- `{one_line(path)}`" for path in sorted(paths))
+    listing = "\n".join(f"- `{path_label(path)}`" for path in sorted(paths))
     parts.append(f"Files the whole change touches:\n{listing}")
     parts.append(f"Whole-change diff, for the guard-test duty only:\n\n{whole}")
     return "\n\n".join(parts)
@@ -8337,10 +8350,14 @@ def _git_output(
     return os.fsdecode(done.stdout)
 
 
-def change_diff(root: Path) -> str:
-    """The diff against the merge base with origin/main, uncommitted and untracked files included."""
+def change_diff(root: Path, *, renames: bool = True) -> str:
+    """The diff against the merge base with origin/main, uncommitted and untracked files included.
+
+    Without `renames` every file has a section of its own, so a filter that drops one file's section
+    never takes another file's hunks with it.
+    """
     base = _merge_base(root)
-    flags = ["--no-color", "--no-ext-diff", "--no-textconv"]
+    flags = ["--no-color", "--no-ext-diff", "--no-textconv", *([] if renames else ["--no-renames"])]
     parts = [_git_output(root, "diff", *flags, base)]
     untracked = _git_output(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
     for path in filter(None, untracked):
@@ -8348,21 +8365,44 @@ def change_diff(root: Path) -> str:
     return "".join(parts)
 
 
-_DIFF_GIT_HEADER = re.compile(r"a/(.*) b/(.*)")
+_QUOTED_SIDE = r'"(?:\\.|[^"\\])*"'
+_C_ESCAPE = re.compile(rb"\\([0-7]{3}|.)")
+_C_ESCAPES = {b"a": b"\a", b"b": b"\b", b"f": b"\f", b"n": b"\n", b"r": b"\r", b"t": b"\t", b"v": b"\v"}
+
+
+def _unquote_diff_side(side: str) -> str:
+    """One side of a `diff --git` header without the quotes and C escapes git adds (`core.quotePath`)."""
+    if len(side) < 2 or not (side.startswith('"') and side.endswith('"')):
+        return side
+    raw = _C_ESCAPE.sub(
+        lambda found: bytes([int(found[1], 8)]) if len(found[1]) == 3 else _C_ESCAPES.get(found[1], found[1]),
+        side[1:-1].encode("utf-8", "surrogateescape"),
+    )
+    return raw.decode("utf-8", "surrogateescape")
 
 
 def _diff_header_paths(header: str) -> list[str]:
-    """The two paths a `diff --git` header names, without quotes or combined-diff mode metadata."""
-    matched = _DIFF_GIT_HEADER.fullmatch(header)
-    if matched is None:
+    """The two paths a `diff --git` header names, unquoted and uncut.
+
+    Unquoted paths may hold spaces. The same path on both sides splits exactly in the middle; only a
+    rename or copy, which names two paths, falls back to the last ` b/`.
+    """
+    if header.startswith('"'):
+        matched = re.fullmatch(rf"({_QUOTED_SIDE}) (.*)", header)
+        sides = matched.groups() if matched else ()
+    elif header.endswith('"'):
+        matched = re.fullmatch(rf"(.*?) ({_QUOTED_SIDE})", header)
+        sides = matched.groups() if matched else ()
+    else:
+        middle = len(header) // 2
+        sides = (header[:middle], header[middle + 1 :])
+        if header[middle : middle + 1] != " " or sides[0][2:] != sides[1][2:]:
+            matched = re.fullmatch(r"(a/.*) (b/.*)", header)
+            sides = matched.groups() if matched else ()
+    paths = [_unquote_diff_side(side) for side in sides]
+    if len(paths) != 2 or not (paths[0].startswith("a/") and paths[1].startswith("b/")):
         return []
-    paths = []
-    for side in matched.groups():
-        side = side.split(" ", 1)[0]
-        if len(side) > 1 and side.startswith('"') and side.endswith('"'):
-            side = side[1:-1]
-        paths.append(side)
-    return paths
+    return [path[2:] for path in paths]
 
 
 def drop_evidence_files(diff: str) -> str:
