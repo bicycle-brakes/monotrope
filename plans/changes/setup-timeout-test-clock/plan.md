@@ -48,7 +48,13 @@ Do not touch `.beads/hooks/post-checkout`, the `_clock_env` shims, or the other 
 - 1: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a hook that waits for the overdue step: the stub's end marker exists at the return
 - 2: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a hook that leaves the step running: the test pipe keeps a writer
 - 3: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a non-zero exit, a failure line without step, limit or log, a "not started" report, a later step's record, or not one summary line
-- 4: not yet written tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine — a check that demands a record of the stub or bounds the elapsed time from above, or a stub that ignores its stall
+- 4: tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine — a check that demands a record of the stub or bounds the elapsed time from above, or a stub that ignores its stall
 - 5: not a test — the review reads both timeout tests for an upper bound on elapsed time or a `time.sleep`
 
+## Runner route — 2026-12-16
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
+
+2026-12-16 17:34:23–17:36:13 UTC, 109 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_worktree_setup_hook.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

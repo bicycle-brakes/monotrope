@@ -31,6 +31,7 @@ PIN = "1.2.3"
 
 MAKE_STUB = r"""#!/bin/sh
 if [ "$1" = "-C" ]; then cd "$2" || exit 1; shift 2; fi
+if [ -n "${STUB_MAKE_STALL_FIRST:-}" ]; then sleep "$STUB_MAKE_STALL_FIRST"; fi
 printf '%s|%s\n' "$(pwd -P)" "$*" >>"$STUB_RECORD_DIR/make"
 echo "STUB-MAKE-STDOUT"
 echo "STUB-MAKE-STDERR" >&2
@@ -81,6 +82,7 @@ printf '%s\n' "${STUB_PI_VERSION:-1.2.3}"
 
 BD_STUB = r"""#!/bin/sh
 printf '%s\n' "$*" >>"$STUB_RECORD_DIR/bd"
+if [ -n "${STUB_BD_SLEEP:-}" ]; then sleep "$STUB_BD_SLEEP"; fi
 exit "${STUB_BD_EXIT:-0}"
 """
 
@@ -142,18 +144,19 @@ class Lane:
     env: dict[str, str]
     root: Path
 
-    def git(self, *args: str, cwd: Path | None = None, **extra: str):
+    def git(self, *args: str, cwd: Path | None = None, pass_fds: tuple[int, ...] = (), **extra: str):
         return subprocess.run(
             ["git", *args],
             cwd=cwd or self.main,
             env={**self.env, **extra},
             capture_output=True,
             text=True,
+            pass_fds=pass_fds,
         )
 
-    def add_worktree(self, name: str = "lane", **extra: str):
+    def add_worktree(self, name: str = "lane", pass_fds: tuple[int, ...] = (), **extra: str):
         path = self.root / name
-        proc = self.git("worktree", "add", "-q", "-b", name, str(path), **extra)
+        proc = self.git("worktree", "add", "-q", "-b", name, str(path), pass_fds=pass_fds, **extra)
         return proc, path
 
     def quiet_worktree(self, name: str = "lane") -> Path:
@@ -414,26 +417,69 @@ def test_setup_finishes_before_worktree_add_returns(lane: Lane) -> None:
     assert "lane setup: ok" in log or "lane setup: failed (" in log
 
 
-# Criterion 11 (worktree-setup-hook-race, criteria 3 and 4)
-def test_setup_timeout_stops_and_reports_step_and_limit(lane: Lane) -> None:
-    started = time.monotonic()
-    proc, worktree = lane.add_worktree(HARNESS_LANE_SETUP_TIMEOUT="2", STUB_MAKE_SLEEP="6")
-    elapsed = time.monotonic() - started
+def _add_worktree_with_pipe(lane: Lane, **extra: str):
+    """Add a worktree while every process under the hook holds the write end of a test pipe.
+
+    Returns the finished `git worktree add`, the worktree path and whether a writer was still left
+    when it returned, that is, whether a process started under the hook was still running.
+    """
+    read, write = os.pipe()
+    try:
+        try:
+            proc, worktree = lane.add_worktree(pass_fds=(write,), **extra)
+        finally:
+            os.close(write)
+        os.set_blocking(read, False)
+        try:
+            writer_left = os.read(read, 1) != b""
+        except BlockingIOError:
+            writer_left = True
+    finally:
+        os.close(read)
+    return proc, worktree, writer_left
+
+
+def _assert_overdue_make_stopped(
+    lane: Lane, proc: subprocess.CompletedProcess[str], worktree: Path, writer_left: bool
+) -> None:
+    """The overdue `make venv` was stopped and reported; no check needs a record the stub writes."""
     assert proc.returncode == 0, proc.stderr
-    assert elapsed < 6, f"the overdue step ran on for {elapsed:.1f}s"
-    assert lane.record("make") == [f"{worktree}|venv"], "make venv never started"
+    assert lane.record("make-woke") == [], f"git waited for the overdue step: {proc.stderr}"
+    assert not writer_left, f"a process of the overdue step still runs: {proc.stderr}"
+    assert lane.record("make") in ([], [f"{worktree}|venv"]), proc.stderr
     assert "not started" not in proc.stderr, proc.stderr
     failures = _failures(proc.stderr)
     assert len(failures) == 1, proc.stderr
-    assert "make venv timed out" in failures[0], failures[0]
-    assert re.search(r"\b2s\b", failures[0]), failures[0]
-    assert str(lane.log(worktree)) in failures[0]
+    assert "make venv timed out" in failures[0], proc.stderr
+    assert re.search(r"\b2s\b", failures[0]), proc.stderr
+    assert str(lane.log(worktree)) in failures[0], proc.stderr
     for name in ("install", "python", "pi"):
-        assert lane.record(name) == [], f"{name} ran after the limit"
-    assert len(_results(proc.stderr)) == 1
+        assert lane.record(name) == [], f"{name} ran after the limit: {proc.stderr}"
+    assert len(_results(proc.stderr)) == 1, proc.stderr
 
-    time.sleep(max(0.0, 7.5 - (time.monotonic() - started)))
-    assert lane.record("make-woke") == [], "the overdue step was not stopped"
+
+# Criterion 11 (worktree-setup-hook-race, criteria 3 and 4)
+def test_setup_timeout_stops_and_reports_step_and_limit(lane: Lane) -> None:
+    proc, worktree, writer_left = _add_worktree_with_pipe(lane, HARNESS_LANE_SETUP_TIMEOUT="2", STUB_MAKE_SLEEP="60")
+    _assert_overdue_make_stopped(lane, proc, worktree, writer_left)
+
+
+def test_setup_timeout_holds_on_a_slow_machine(lane: Lane) -> None:
+    """setup-timeout-test-clock: the same verdict when `make` starts late and the rest of the hook is slow."""
+    started = time.monotonic()
+    proc, worktree, writer_left = _add_worktree_with_pipe(
+        lane,
+        HARNESS_LANE_SETUP_TIMEOUT="2",
+        STUB_MAKE_SLEEP="60",
+        STUB_MAKE_STALL_FIRST="60",
+        STUB_BD_SLEEP="4",
+    )
+    elapsed = time.monotonic() - started
+    _assert_overdue_make_stopped(lane, proc, worktree, writer_left)
+    # The simulation took effect: the stub wrote nothing, and the fixed sleeps made the call slow.
+    assert lane.record("make") == [], f"the make stub did not stall: {proc.stderr}"
+    assert lane.record("bd"), f"the slow bd stub did not run: {proc.stderr}"
+    assert elapsed >= 6, f"git worktree add took only {elapsed:.1f}s: {proc.stderr}"
 
 
 # Criterion 12
