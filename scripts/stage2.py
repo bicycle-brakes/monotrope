@@ -3956,6 +3956,16 @@ def _last_restart(text: str) -> int:
     return matches[-1].start() if matches else -1
 
 
+def _current_run(text: str) -> int:
+    """Where the current run's part of findings.md starts: the last restart line, 0 without one.
+
+    The readers that ask about the current run's phase 6 read from here on; the readers of
+    the change's history read the whole file. `RESTART_LINE` matches at a line start, so a
+    quoted restart line is no boundary.
+    """
+    return max(_last_restart(text), 0)
+
+
 def record_digest(record: str) -> str:
     """The digest a release block carries of the record it released."""
     return "sha256:" + hashlib.sha256(record.encode("utf-8")).hexdigest()
@@ -6354,8 +6364,8 @@ def save_phase6_budget(root: Path, change: str, run: str, phase6: dict, record: 
 
 
 def unresolved_phase6_ids(text: str) -> list[str]:
-    """The ids of the last phase-6 verdict's rows that are neither fixed nor rejected."""
-    heads = list(PHASE6_HEADING.finditer(text))
+    """The ids of the current run's last phase-6 verdict rows that are neither fixed nor rejected."""
+    heads = list(PHASE6_HEADING.finditer(text, _current_run(text)))
     if not heads:
         return []
     _released, rows = findings_rows(text[heads[-1].start() :])
@@ -6391,7 +6401,7 @@ def record_phase6_exception(
         budget = phase6_budget(root, change, record, text, policy)
         if budget is None:
             raise Refused(f"`{change}` has no focused run whose phase-6 budget an exception could extend.")
-        if not PHASE6_HEADING.search(text):
+        if not PHASE6_HEADING.search(text, _current_run(text)):
             raise Refused("phase 6 has not reviewed this run yet; an exception extends the re-checks after it.")
         try:
             resolved = _git_output(root, "rev-parse", "--verify", "--quiet", f"{repair_revision}^{{commit}}").strip()
@@ -6431,21 +6441,26 @@ class WholeChange(Exception):
 
 
 def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
-    """(reviewed commit, rows, heading line) of the newest phase-6 block, read by the strict grammar.
+    """(reviewed commit, rows, heading line) of the current run's newest phase-6 block, read by the strict grammar.
 
     The heading grammar is the findings reader's. When the newest line that begins `## Phase 6` is
     not that block's heading, or a row or the reviewed commit cannot be read, nothing is narrowed.
+    Blocks before the last restart line belong to an earlier run.
     """
     lines = list(findings_reader.scan(text))
+    since = len(findings_reader.physical_lines(text[: _current_run(text)]))
     headings = [
         line.position
         for line in lines
-        if line.kind == "heading" and not line.setext and findings_reader.heading_kind(line.heading) == "phase6"
+        if line.position > since
+        and line.kind == "heading"
+        and not line.setext
+        and findings_reader.heading_kind(line.heading) == "phase6"
     ]
     by_prefix = [
         number
         for number, raw in enumerate(findings_reader.physical_lines(text), start=1)
-        if raw.startswith("## Phase 6")
+        if number > since and raw.startswith("## Phase 6")
     ]
     if not headings or by_prefix[-1:] != headings[-1:]:
         raise WholeChange("the newest `## Phase 6` line is not a heading of the form `## Phase 6 — <who>, <date>`")
@@ -6546,7 +6561,7 @@ def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
     the repair can be established from the record and the history. Every doubt reads the whole change
     and says why; nothing is refused.
     """
-    if not any(line.startswith("## Phase 6") for line in text.splitlines()):
+    if not any(line.startswith("## Phase 6") for line in text[_current_run(text) :].splitlines()):
         return ReviewScope()
     try:
         reviewed, rows, heading = _preceding_phase6_block(text)
@@ -6620,8 +6635,8 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
 
     The full `make verify` of the current head must pass before the reviewer is called
     (`require_fresh_full_verification`). The first phase-6 review and a re-check after an earlier
-    `## Phase 6` block are each one fresh read-only Opus 5.5 call with Read, Grep and Glob through the
-    Claude route: no phase-6 call resumes a session. The loop marks are one more
+    `## Phase 6` block since the last loop restart line are each one fresh read-only Opus 5.5 call
+    with Read, Grep and Glob through the Claude route: no phase-6 call resumes a session. The loop marks are one more
     fresh call that carries the recorded verdict. A valid verdict detected as German gets one fresh
     replacement call (`language_replacement`). What the call reads, the whole change or the repair
     only, is `review_scope`'s answer; the prompt carries the diff (`phase6_diff`) and the call line
@@ -6646,7 +6661,7 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
     refusal = origin_refusal(record, text) or final_repair_refusal(record, text)
     if refusal:
         raise Refused(refusal)
-    recheck = any(line.startswith("## Phase 6") for line in text.splitlines())
+    recheck = any(line.startswith("## Phase 6") for line in text[_current_run(text) :].splitlines())
     policy = None
     try:
         policy = stage2_review_policy.load_policy(root)
@@ -7145,8 +7160,10 @@ def origin_refusal(
     values the orchestrator may write.
     """
     # A re-check supersedes earlier phase-6 blocks, even when the newest block has no rows.
+    # A block before the last restart line belongs to an earlier run and is not checked.
     # Do not change findings_rows: repair targeting and the brake still read their full history.
-    heads = list(re.finditer(r"^## Phase 6[^\n]*$", findings_text, re.M))
+    since = _current_run(findings_text)
+    heads = [head for head in re.finditer(r"^## Phase 6[^\n]*$", findings_text, re.M) if head.start() >= since]
     if resolved is None:
         _released, phase6 = findings_rows(findings_text[heads[-1].start() :] if heads else "")
         places = (

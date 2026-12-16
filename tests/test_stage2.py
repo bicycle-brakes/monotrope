@@ -2705,12 +2705,15 @@ def test_a_failed_focused_seat_is_retried_then_substituted(world: World, monkeyp
     assert attempt["retried"] is True and attempt["substitute"] == substitute and attempt["outcome"] == "substituted"
 
 
-def _focused_phase6_world(world: World) -> None:
-    """A focused run's record with one taken row, its inputs committed; its first review releases it."""
+def _focused_phase6_world(world: World, number: int = 1) -> None:
+    """A focused run's record with one taken row, its inputs committed; its first review releases it.
+
+    `number` is the record's round: a run started after a restart line continues after the restart's round.
+    """
     pin_review_policy(world.root / "model-endpoints.yaml")
     state = loop_state()
     state["lenses_run"] = {"run_id": "run-1", "phase6": stage2_review_lenses.fresh_phase6()}
-    world.write_record([("L1-1", "taken — test_a", "no")], state=state)
+    world.write_record([(f"L{number}-1", "taken — test_a", "no")], number=number, state=state)
     git(world.root, "add", "-A")
     git(world.root, "commit", "--quiet", "-m", "the focused run's inputs")
 
@@ -40151,6 +40154,111 @@ def test_scoped_recheck_repair_inputs(world: World) -> None:
 
 def plant_requested() -> bool:
     return os.environ.get("STAGE2_PLANT_FAULT") == "1"
+
+
+LOOP_RESTART = "Loop restarted: 2026-12-15 after round 1 — slice 2 starts its own loop run"
+
+
+def test_phase6_after_a_loop_restart_is_a_first_review(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): the readers take the whole file."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "_current_run", lambda _text: 0)
+    base = git(world.root, "rev-parse", "HEAD")
+    world.write_findings(scope_block([scope_row()], base), LOOP_RESTART)
+    _focused_phase6_world(world, number=2)
+    scope_commit(world, "src/app.py", "value = 2\n")
+    prompt, line = scope_review(world, rows(1), "L2-1: agree")
+    assert_whole_change(prompt, line, None)
+    new = world.text().partition(LOOP_RESTART)[2]
+    assert "a fresh session reviewed: no phase-6 call resumes a session" in new
+    assert stage2.PHASE6_ROUTE_KEY not in new, "the first review booked a re-check"
+    store = stage2_review_lenses.load_phase6_store(stage2.record_dir("demo", world.root))
+    assert store["phase6"]["rechecks_used"] == 0
+
+
+def test_phase6_recheck_after_a_restart_reads_only_its_own_blocks(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): a quoted restart line is taken as the boundary."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "RESTART_LINE", re.compile(stage2.RESTART_LINE.pattern.lstrip("^"), re.M))
+    base = git(world.root, "rev-parse", "HEAD")
+    world.write_findings(scope_block([scope_row()], base), LOOP_RESTART)
+    _focused_phase6_world(world, number=2)
+    spent = stage2_review_lenses.fresh_phase6()
+    spent["rechecks_used"], spent["night_used"] = 1, True
+    stage2_review_lenses.save_phase6_store(stage2.record_dir("demo", world.root), "run-0", spent)
+    scope_commit(world, "src/app.py", "value = 2\n")
+    minor = "| E1 | MINOR | MAINT | base | src/app.py:1 | a stale message Mechanism: stale-message |"
+    scope_review(world, minor, "L2-1: agree")
+    new = world.text().partition(LOOP_RESTART)[2]
+    (reviewed,) = re.findall(rf"^{re.escape(stage2.REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})$", new, re.M)
+    commit_review_findings(world)
+    scope_commit(world, "src/app.py", "value = 3\n")
+    world.findings.write_text(f"{world.text()}\n> {LOOP_RESTART}\n", encoding="utf-8")
+    commit_review_findings(world)
+    head = git(world.root, "rev-parse", "HEAD")
+    prompt, line = scope_review(world)
+    assert SCOPED_START in prompt and f"`{reviewed}..{head}`" in prompt, "another block preceded the re-check"
+    assert f"scoped re-check of {reviewed}..{head}; files: " in line, line
+    latest = world.text().rpartition("## Phase 6 — ")[2]
+    assert f"{stage2.PHASE6_ROUTE_KEY}ordinary re-check" in latest
+    assert "a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check" in latest
+
+
+def test_current_run_readers_stop_at_the_last_restart(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): the readers take the whole file."""
+    if plant_requested():
+        monkeypatch.setattr(stage2, "_current_run", lambda _text: 0)
+    row = scope_row("F-1", status="taken — test_a")
+    row[3] = "later"
+    old = phase6_block([row])
+    assert "F-1" in (stage2.origin_refusal(None, old) or "")
+    assert stage2.unresolved_phase6_ids(old) == ["F-1"]
+    assert stage2.unresolved_phase6_ids(f"{old}\n\n> {LOOP_RESTART}\n") == ["F-1"]
+
+    restarted = f"{old}\n\n{LOOP_RESTART}\n"
+    assert stage2.origin_refusal(None, restarted) is None
+    resolved = stage2.resolve_finding_rows(None, restarted)
+    assert stage2.origin_refusal(None, restarted, resolved=resolved) is None
+    assert stage2.unresolved_phase6_ids(restarted) == []
+    later = [*row]
+    later[0] = "G-1"
+    both = f"{restarted}\n{phase6_block([later])}\n"
+    refusal = stage2.origin_refusal(None, both) or ""
+    assert "G-1" in refusal and "F-1" not in refusal
+    assert stage2.unresolved_phase6_ids(both) == ["G-1"]
+
+    world.write_findings(old, LOOP_RESTART)
+    _focused_phase6_world(world, number=2)
+    with pytest.raises(stage2.Refused, match="has not reviewed this run"):
+        stage2.record_phase6_exception(
+            world.root, "demo", mechanism="retry-mechanism", repair_revision="HEAD", rows=["F-1"]
+        )
+
+
+def test_history_readers_keep_rows_before_a_restart(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): the history readers start at the restart line."""
+    if plant_requested():
+        resolve, notices = stage2.resolve_finding_rows, stage2.returning_mechanism_notices
+        monkeypatch.setattr(
+            stage2, "resolve_finding_rows", lambda record, text: resolve(record, text[stage2._current_run(text) :])
+        )
+        monkeypatch.setattr(
+            stage2,
+            "returning_mechanism_notices",
+            lambda rows_, text, record: notices(rows_, text[stage2._current_run(text) :], record),
+        )
+    old = phase6_block([phase6_cells("F-1", "taken — fix", "earlier Mechanism: shared-mechanism")])
+    world.write_findings(old, LOOP_RESTART)
+    text = world.text()
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    taken, _ = stage2.repair_targets(ctx, None, resolved=stage2.resolve_finding_rows(None, text))
+    assert [cells[0] for _place, cells in taken] == ["F-1"], "repair selection dropped a taken row"
+    again = mechanism_cells(ident="F-2", finding="again Mechanism: shared-mechanism")
+    assert stage2.returning_mechanism_notices([again], text, None) == [
+        "returning mechanism: shared-mechanism (first seen in F-1)"
+    ]
 
 
 def test_phase6_calls_run_opus_read_only_without_codex(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

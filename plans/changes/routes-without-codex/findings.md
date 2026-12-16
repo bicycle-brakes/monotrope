@@ -347,6 +347,124 @@ Stage-2 call, 2026-12-15: implement · attempt 1 · route stage-1 · endpoint cl
 
 Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8286 commits, 12 rules.
 
+Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8291 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/routes-without-codex/plan.md` +4 -4
+> - `scripts/stage2.py` +28 -11
+> - `tests/test_stage2.py` +105 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> seen = 0
+> @py_assert1 = <bound method World.run of World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mi...--|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')>
+>
+>     def scope_review(world: World, *answers: str) -> tuple[str, str]:
+>         """Run `review`; returns the verdict call's prompt and its call line."""
+>         seen = len(world.calls("claude"))
+>         world.script(claude=[opus(answer) for answer in answers or ("No finding.",)])
+>         commit_review_findings(world)
+> >       assert world.run("review") == 0
+> E       AssertionError: assert 2 == 0
+> E        +  where 2 = run('review')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7447/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:39825: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on 806b80bb0ec7 before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 35 files, 5 commits, 1 rules, 1 prompt texts
+> review: verdict appended to plans/changes/demo/findings.md; call opus 8ec03ce96753
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] free disk 171.6 GiB at or above the 0.0 GiB floor; starting
+> refused: the loop record overlaps rounds already released (round ids: 1); nothing is appended or removed; the maintainer must reconcile the extended record.
+> ________ test_phase6_recheck_after_a_restart_reads_only_its_own_blocks _________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7447/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a60bbf0>
+>
+>     def test_phase6_recheck_after_a_restart_reads_only_its_own_blocks(
+>         world: World, monkeypatch: pytest.MonkeyPatch
+>     ) -> None:
+>         """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): a quoted restart line is taken as the boundary."""
+>         if plant_requested():
+>             monkeypatch.setattr(stage2, "RESTART_LINE", re.compile(stage2.RESTART_LINE.pattern.lstrip("^"), re.M))
+>         base = git(world.root, "rev-parse", "HEAD")
+>         world.write_findings(scope_block([scope_row()], base), LOOP_RESTART)
+>         _focused_phase6_world(world)
+>         spent = stage2_review_lenses.fresh_phase6()
+>         spent["rechecks_used"], spent["night_used"] = 1, True
+>         stage2_review_lenses.save_phase6_store(stage2.record_dir("demo", world.root), "run-0", spent)
+>         scope_commit(world, "src/app.py", "value = 2\n")
+>         minor = "| E1 | MINOR | MAINT | base | src/app.py:1 | a stale message Mechanism: stale-message |"
+> >       scope_review(world, minor, "L1-1: agree")
+>
+> tests/test_stage2.py:40121: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7447/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> answers = ('| E1 | MINOR | MAINT | base | src/app.py:1 | a stale message Mechanism: stale-message |', 'L1-1: agree')
+> seen = 0
+> @py_assert1 = <bound method World.run of World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mi...--|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')>
+>
+>     def scope_review(world: World, *answers: str) -> tuple[str, str]:
+>         """Run `review`; returns the verdict call's prompt and its call line."""
+>         seen = len(world.calls("claude"))
+>         world.script(claude=[opus(answer) for answer in answers or ("No finding.",)])
+>         commit_review_findings(world)
+> >       assert world.run("review") == 0
+> E       AssertionError: assert 2 == 0
+> E        +  where 2 = run('review')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7447/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:39825: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on d0bdfd2f98a0 before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 35 files, 5 commits, 1 rules, 1 prompt texts
+> review: returning mechanism: stale-message (first seen in F-1)
+> review: verdict appended to plans/changes/demo/findings.md; call opus 38f4961a5895
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] free disk 171.6 GiB at or above the 0.0 GiB floor; starting
+> refused: the loop record overlaps rounds already released (round ids: 1); nothing is appended or removed; the maintainer must reconcile the extended record.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_phase6_after_a_loop_restart_is_a_first_review
+> FAILED tests/test_stage2.py::test_phase6_recheck_after_a_restart_reads_only_its_own_blocks
+> 2 failed, 37 passed in 13.72s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x1058a9580>
+> Traceback (most recent call last):
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "<repo>/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "<repo>/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T234609475155Z-75300c2d.md
+> ```
+
 Loop restarted: 2026-12-16 after round 0 — superseded record routes-without-codex@509d394e (rounds 0, archived at ${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2-superseded/routes-without-codex@ce04225b@2026-12-16T10-10-55Z/routes-without-codex@509d394e), audit calls 0 — decisions.md#Q-7: slice 1 is cut into three pull requests; the run over the whole slice-1 diff is archived, and 1a's loop starts fresh
 
 Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8319 commits, 12 rules.
