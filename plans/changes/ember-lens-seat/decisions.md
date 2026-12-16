@@ -19,11 +19,15 @@ tags: [decisions]
 
 The interview record of phase 1a. Q-1 to Q-3 are the maintainer's answers of
 2026-12-15, asked in the conversation of that day and recorded on bead
-coding-harness-mwzv.10 (description and comment of 2026-12-15 16:52). Their
-`context` fields keep what the bead records was shown; where the bead does not
-record a part of the context, the field says so instead of supplying one. Q-4
-and Q-5 are open: they are this change's questions for the maintainer, in the
-order the frontier rule gives (`docs/WORKFLOW.md`, "The question protocol").
+coding-harness-mwzv.10 (description and comment of 2026-12-15 16:52). Q-4 to
+Q-7 are his dialog answers of 2026-12-16, relayed by the orchestrating session.
+Their `context` fields keep what was recorded or relayed as shown; where that
+is not known, the field says so instead of supplying it.
+
+On 2026-12-16 the provider replaced the free id `muse-ember-1.1-free` with the
+paid `muse-ember-1.1` (research.md, "The catalog change of 2026-12-16"). Q-1
+to Q-4 and Q-7 were answered before that was known; each record says what of
+it still holds. Q-8 is open.
 
 ## Q-1 · Ember may read the repository on a fixed seat
 
@@ -84,38 +88,119 @@ and count its accepted and rejected rows after five changes, to achieve a
 decision on measured rows of this repository, accepting more rejected rows
 until then. — 2026-12-16
 
-## Q-4 · Ember leaves the free class, and with it the research swarm's free seats
+
+**What of Q-1 to Q-3 holds for the paid id.** Q-1: the paid Ember sits on the
+seat and reads the repository; for a paid model with a read record that is the
+ordinary rule (ADR 0021, decision 4), so the departure Q-1 accepted no longer
+arises. Q-2: the rule stands as stated; this change no longer needs it. Q-3:
+unchanged.
+
+## Q-4 · Ember leaves the free class
 
 asked: 2026-12-16
-answer:
-answered_by:
-status: open
+answer: "A: Ja, nur noch fester Prüfsitz (Empfohlen)"
+answered_by: maintainer
+status: answered
 context: |
   Topic: a declared Ember is no longer a free model anywhere, so it drops out of the research swarm's free online seats.
-  Intention: Q-1 and Q-2 need a declared record for Ember; the runner treats every declared id as paid and never as free (bead coding-harness-wb40), and the research swarm never seats a -free id as a paid seat. On 2026-12-11 you asked to use Ember on the free seats ("nutze ember 1.1 immer auf den free seats").
-  Today: the research swarm selects Ember for its free online seats (topics 9 to 11) through the free rule; the review loop does not seat it.
-  Repository change: with the recommendation, nothing beyond this change: the record removes Ember from the free selection of both the review loop and the research swarm. With option B, the shared free selection (scripts/stage2_free.py) and the research swarm's preparation change so that a declared -free id stays a free member too.
-  Architecture change: with the recommendation none; with option B the rule "a paid id is never a free member" gets an exception.
-  Options:
-    A (recommended): accept that Ember leaves the research swarm's free seats while it sits on the lens seat. Downside: research topics 9 to 11 lose one optional free seat until a later change brings it back.
-    B: keep Ember in both classes. Downside: more runner code in this change, and the paid-free separation gets its first exception.
+  Intention: Q-1 and Q-2 needed a declared record for the free id; the runner treats every declared id as paid and never as free (bead coding-harness-wb40). On 2026-12-11 the maintainer had asked to use Ember on the free seats.
+  Today: the research swarm selected muse-ember-1.1-free for its free online seats (topics 9 to 11).
+  Repository change: option A, nothing beyond the record; option B, runner code so that a declared -free id stays a free member too.
+  Architecture change: A none; B an exception to "a paid id is never a free member".
+  Options shown: A (recommended), accept that Ember leaves the research swarm's free seats, downside one optional free seat fewer; B, keep Ember in both classes, downside more runner code and the first exception to the paid/free separation.
   Question: Ja (accept A), or B?
 
-## Q-5 · How Ember passes the cost check of prepare-loop
+In the context of a free Ember that a declared record takes out of the free
+class, facing the maintainer's earlier wish to keep it on the free seats, we
+decided that Ember only holds the fixed review seat, to achieve one clear role
+for it, accepting that the research swarm loses it as a free seat. — 2026-12-16
+
+Answered before the catalog change was known. In substance it is moot: the
+provider removed the free id, so no free seat can hold it either way.
+
+## Q-5 · Ember's request allowance
+
+asked: 2026-12-16
+answer: "165.000 anfragen je 5 stunden"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the request value anfragen_5h (estimated requests per five hours, more is cheaper) of the paid muse-ember-1.1, which prepare-loop needs before it probes a paid model.
+  Intention: without the value prepare-loop skips the model as "no admitted cost value" (ADR 0021, amendment of 2026-10-17: unknown costs confer no admission).
+  Today: no value for any Ember id is recorded in the repository.
+  Repository change: the record carries anfragen_5h with its reading date and source.
+  Architecture change: none.
+  Shown as relayed: the maintainer was asked for the allowance from the Go console and answered in free text; he also pasted the console row "Muse Ember 1.1 Neu 41.200 165.000 60 $ 240 $". The other three values of the row are not explained and are not recorded.
+  Question (as relayed): the allowance of Muse Ember 1.1 from the Go console.
+
+In the context of a paid Ember that prepare-loop skips without a cost value,
+facing a console row with more than one number, we decided to record 165,000
+requests per five hours as the maintainer read it, to achieve a cost value
+with a dated source, accepting that the row's other values stay unexplained
+and that the value orders Ember first among the paid models. — 2026-12-16
+
+This settles the earlier cost-check question (option B in effect).
+
+## Q-6 · Where the paid Ember sits
+
+asked: 2026-12-16
+answer: "Fester Prüfsitz 2 (Empfohlen)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: where the paid muse-ember-1.1 sits in the review loop after the free id disappeared.
+  Intention: the free Ember was meant for lens seat 2; the provider now offers only the paid id.
+  Today: seat 2 of every lens is drawn at random from 17 paid models; Ember is in no pool.
+  Repository change: as relayed, the options were a fixed seat 2, Ember only as one more member of the seat-2 pool, or no Ember for now.
+  Architecture change: not relayed.
+  Options shown: "Fester Prüfsitz 2 (Empfohlen)", "Nur im Topf für Sitz 2", "Vorerst gar nicht".
+  Question (as relayed): where shall the paid Ember sit?
+
+In the context of a paid Ember after the free offer ended, facing a seat 2
+that is drawn from 17 models, we decided that Ember holds seat 2 of every lens,
+to achieve the DeepSeek-and-Ember pairing decided on 2026-12-15, accepting that
+seat 2 is no longer drawn among several models while Ember is reachable.
+— 2026-12-16
+
+## Q-7 · The ADR question, answered under the free-id facts
+
+asked: 2026-12-16
+answer: "Ja, 0021 jetzt anpassen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether this change edits ADR 0021 now.
+  Intention: the question still described the -free departures: a free model with read tools (decision 3) and a model without a cost value in the preparation.
+  Today: ADR 0021 confines free models to no tools and admits paid models only with read terms and a cost value.
+  Repository change: option "Ja", the ADR 0021 edit in this change; option "Nein", a later small change.
+  Architecture change: the tool rule follows read terms (Q-2).
+  Options shown: "Nein (Empfohlen)", "Ja, 0021 jetzt anpassen".
+  Question (as relayed): does this change edit ADR 0021 now?
+
+In the context of a free Ember that departed from ADR 0021, facing the choice
+of editing the ADR now or later, we decided to edit it now, to achieve an ADR
+that says what runs, accepting a larger decision pull request. — 2026-12-16
+
+With the paid id this answer has no object: a paid Ember with a read record, a
+cost value and the read tools departs from no ADR 0021 decision (research.md,
+"ADR text the change touches"). The question is put again with the new facts
+as Q-8.
+
+## Q-8 · Does the fixed seat 2 need ADR text?
 
 asked: 2026-12-16
 answer:
 answered_by:
 status: open
 context: |
-  Topic: prepare-loop (the reachability check before every review-loop run) skips a paid model that has no declared request value anfragen_5h, so Ember would never be seated.
-  Intention: the free offer has no "estimated requests per 5 hours" in any reading the repository holds (the Go page read 2026-12-10 lists none for a free model); ADR 0021 (amendment of 2026-10-17) says "Unknown terms or costs confer no admission" there, while its decision 4 says a model without the value "goes last and is named" in the ladder.
-  Today: every review-ladder model with a current reading carries anfragen_5h; the two without it (gemini-4-argon, beam-free) are marked skipped.
-  Repository change: with the recommendation, prepare-loop probes a declared model without a cost value instead of skipping it; such a model goes last in the old paid ladder, as decision 4 says. With option B, you or the watch session read Ember's request allowance on the Go console, and the record carries it with its source.
-  Architecture change: with the recommendation, a second departure from ADR 0021 (the preparation's cost rule), written into ADR 0021 by the same later small change as Q-2; with option B none.
+  Topic: ADR 0030 (focused review) says each lens seats DeepSeek and "one challenger drawn at random, with a recorded seed, from the reachable models"; a fixed Ember on seat 2 is no longer a random draw among models.
+  Intention: your answer "Ja, 0021 jetzt anpassen" was given while Ember was free; for the paid Ember ADR 0021 needs no change, and the only ADR text the fixed seat touches is ADR 0030 decision 2.
+  Today: seat 2 is a seeded random pick from 17 paid models; ADR 0030 decision 7 lets the review_loop declaration own the seating.
+  Repository change: with the recommendation, this change also proposes a short amendment of ADR 0030 decision 2 (the challenger is drawn from the declared pool; a pool of one model fixes the seat), in the same decision pull request; with option B no ADR file changes.
+  Architecture change: none in the code beyond this change; the shadow calibration then compares DeepSeek with one fixed challenger instead of many.
   Options:
-    A (recommended): probe a model without a cost value and rank it last. Downside: one ADR 0021 sentence is departed from until the later edit, and a model of unknown cost can be probed.
-    B: read and record Ember's request value. Downside: the change waits for the reading, and if the console shows no value for a free model, B is not possible.
+    A (recommended): amend ADR 0030 decision 2 in this change. Downside: the decision pull request also carries ADR text, and the change owes five interview answers (Q-1 to Q-7 meet that).
+    B: no ADR edit; decision 7 already lets the declaration fix the seat. Downside: ADR 0030's text keeps saying "drawn at random" while seat 2 is fixed.
   Question: Ja (accept A), or B?
 
 ## Recorded for information (no defensible alternative)
@@ -125,29 +210,20 @@ context: |
   orchestrator reports 403 "Model access is disabled" in every prepare-loop of
   2026-12-15/16. A model that refuses every call cannot sit on a seat; the
   `uebersprungen` mark keeps its dated record as evidence, as for the five ids
-  struck on 2026-12-10. The 403 lines themselves were not found in a committed
-  file (research.md, "What is unclear", item 4).
+  struck on 2026-12-10.
 - **The maintainer's wish for model assignment (2026-12-16):** changing a model
-  should be one line in the registry, no code. Recorded as the measure the spec
-  states its progress against; it decides nothing in this change by itself.
+  should be one line in the registry, no code. The spec states how far this
+  change gets.
 
 ## Decisions taken by the agent ([DETAIL])
 
-- **Class `feature`, not `bounded`.** The change needs runner code and alters
-  what the system must do (research.md, "Class"). Reversible by a later
-  reclassification; it raises the interview minimum to three, which Q-1 to Q-3
-  meet.
-- **No research swarm for phase 1.** Taken on the orchestrator's instruction
-  before the class was known; recorded, not waived — the maintainer may ask
-  for a swarm run.
-- **Seat 2 is fixed through a one-member challenger pool**, not a new key: the
-  policy already draws seat 2 from `challenger_pool`; one member makes the draw
-  fixed, and swapping the model is one line. The lens substitutes stay where
-  they are; the validator stops requiring them to be pool members.
-- **Ember's purposes are `review_ladder` and `flash` only.** The admission
-  rule requires the two together; `research` would be inert (the research
-  swarm never seats a `-free` id) and `spec_review_fallback` is not asked for.
-- **The terms reading is the one the repository holds** (2026-12-10, watch
-  session, curl; `valid_until` reading plus 30 days, ADR 0022). A later
-  reading of 2026-12-15, if one exists with its source, may replace it in the
-  decision pull request.
+- **Class `bounded`.** Declaration lines plus one validator rule and its tests
+  (research.md, "Class"); the earlier `feature` reading rested on the
+  free-id obstacles, which are gone.
+- **No research swarm for phase 1:** a bounded change explores without it.
+- **Seat 2 is fixed through a one-member challenger pool**, not a new key; the
+  lens substitutes stay, and the validator stops requiring them to be pool
+  members.
+- **Purposes `review_ladder` and `flash` only.** The admission rule needs both
+  together; `research` and `spec_review_fallback` were not asked for, and with
+  the highest request value Ember would otherwise take research seats.
