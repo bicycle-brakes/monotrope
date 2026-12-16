@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-15
 created: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-17
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.16
@@ -574,10 +574,30 @@ What it checked, by reading: slice 1 of the change (criteria 1 to 9, `jobs.py wa
 | P6-4 | MINOR | MAINT | base | plans/changes/night-status/spec.md:4, plans/changes/night-status/plan.md:5 | `spec.md` and `plan.md` still declare `implementation_status: none` although slice 1 is built. Remedy: set both to `partial` by hand as the last step after the runner's final attempt, regenerate `plans/INDEX.md`, and check `plans_registry.py --check`. Mechanism: lifecycle-field-stale | opus-5.5-reviewer-agent | fixed — not a test — the orchestrator sets implementation_status to partial in spec.md and plan.md by hand after the runner's last attempt |  |
 | P6-5 | MINOR | MAINT | base | plans/changes/night-status/plan.md:115 | The full `make verify` ran on `b99226897`, not on the head the pull request will carry. Remedy: after the repair, run the full `make verify` on the final head and record it in `plan.md`. Mechanism: verify-not-on-head | opus-5.5-reviewer-agent | fixed — not a test — the orchestrator runs the full make verify on the final head and records the job and result in plan.md |  |
 
-Reviewed commit: c33038a8c
+Reviewed commit: c33038a8c2b89977c0e081f25d360d4919247f9e
 
 Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-16
 
 Stage-2 call, 2026-12-16: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1741 files, 8359 commits, 12 rules.
 
 Runner restoration, 2026-12-16: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/night-status/plan.md, plans/changes/night-status/spec.md — unchanged
+
+## Phase 6 re-check — Opus 5.5 reviewer agent, 2026-12-17
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context, in place of the runner's Codex re-check (the Codex subscription ended on 2026-12-15); it ran no tests and no git. Recorded here by hand by the orchestrating sub-agent from the result the orchestrating session relayed. The full commit id of the first block's `Reviewed commit:` line was written out in the same edit; that block's short form was not one the readers take.
+
+What it checked, by reading: the five rows P6-1 to P6-5 and the repair diff `c33038a8c..667653b0f`: `scripts/jobs.py:852` and the sibling-log and sibling-env cases for P6-1; `effective_state` as on main, the ps probe only in `confirmed_state` and `stop`'s invalid-id text as on main for P6-2; `spec.md:162` against the code for P6-3; the lifecycle fields for P6-4; the job record and log of verify job 20261216T225145Z-ebd734 (`202a3b1e2`, 9791 passed, 17 skipped, VERIFY GREEN) for P6-5. It did not confirm that the tree stayed clean during that run, nor that commit `667653b0f` alone changes only `plan.md` (its measured range `c33038a8c..667653b0f` spans the repair).
+
+All five rows P6-1 to P6-5 are resolved; it reported no new finding above NIT. Its three NIT notes, and how each is settled by the orchestrating session's decision of 2026-12-17:
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| N-1 | NIT | MAINT | fix-r1 | scripts/jobs.py:801, scripts/jobs.py:789, plans/changes/night-status/decisions.md:135 | `stop` reports an unreadable record through `_no_record`, which collapses whitespace in the error, unlike main's raw `{error}`; reachable only by a corrupt or hand-written record with an unknown multi-line field name; the decisions entry said `stop`'s refusal text returned to main without naming this. | opus-5.5-reviewer-agent | rejected — accepted remainder, no further code repair (orchestrating session, 2026-12-17); named in decisions.md and in the pull request under what could break |  |
+| N-2 | NIT | MAINT | fix-r2 | plans/changes/night-status/plan.md:42 | Plan step 2 still names `log_end(path) -> list[str]` and says `wait` reads states through `effective_state`; the code has `log_end(path, job_id)` and `confirmed_state`. | opus-5.5-reviewer-agent | fixed — not a test — orchestrator hand edit e98eaf7f0 of plan.md step 2 | no — not a test |
+| N-3 | NIT | MAINT | fix-r2 | scripts/jobs.py:379, scripts/jobs.py:380 | `effective_state` keeps a leftover local `pid` from the first repair; the behaviour is main's. | opus-5.5-reviewer-agent | rejected — accepted remainder, no further code repair (orchestrating session, 2026-12-17); named in decisions.md and in the pull request under what could break |  |
+
+Reviewed commit: 667653b0ffd2cf67a275c811a122ce62a823c16a
+
+The commits after it that record this re-check, the N-2 hand edit and the release of the loop rows touch only files under `plans/`.
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
