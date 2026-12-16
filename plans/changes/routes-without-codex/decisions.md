@@ -137,7 +137,7 @@ context: |
   Topic: who corrects the Origin cell of a taken loop row when a reviewer wrote a value the runner does not accept (bead coding-harness-mwzv.14, reviewers write an invalid Origin).
   Intention: the loop and the repair go on without one question per cell while reviewers still write an invalid Origin.
   Today (read on 1736bef24, 2026-12-16): `review-loop`, `repair` and `release-loop` refuse while a taken row carries an Origin other than `base` or `fix-r<N>` (`origin_refusal` in `scripts/stage2.py`), and the refusal says the orchestrator sets the cell. In 1a's round 2, deepseek-v4.1-flash wrote `diff` on L2-1, L2-2 and L2-3, which were taken. The night before, the permission check had refused an agent's edit of a loop record, and the maintainer granted one cell by hand.
-  Repository change: none. Until bead coding-harness-mwzv.14 has merged, the orchestrating session may set the Origin of a taken loop row to `base` by hand in the local loop record, and only while no repair round has run in that loop. `fix-r<N>`, Status cells and rows not taken are still asked one by one. The three cells of 2026-12-16 (L2-1, L2-2 and L2-3 in routes-without-codex@ce04225b, `diff` to `base`) were set this way by the orchestrating session.
+  Repository change: none. Until bead coding-harness-mwzv.14 has merged, the orchestrating session may set the Origin of a taken loop row to `base` by hand in the local loop record, and only while no repair round has run in that loop. `fix-r<N>`, Status cells and rows not taken are still asked one by one. The orchestrating session set these cells this way on 2026-12-16, in routes-without-codex@ce04225b: L2-1, L2-2 and L2-3 (`diff` to `base`), then L4-2, L4-3 and L4-5 (`reviewer` to `base`).
   Architecture change: none.
 
 In the context of reviewers that write an Origin the runner refuses, facing a loop that stops at every such row until someone sets the cell by hand, we decided that the orchestrating session sets a taken row's Origin to `base` by hand while no repair round has run in that loop, until bead coding-harness-mwzv.14 has merged, to achieve a loop that goes on without one question per cell, accepting a hand edit of the local loop record that no runner check records. — 2026-12-16
@@ -156,3 +156,18 @@ context: |
   Architecture change: none.
 
 In the context of a stale route sentence in a prompt the runner may not write, facing a taken row that the repair hands back, we decided to change the sentence by hand and to book the row by hand, to achieve a phase-6 prompt with one name for the by-hand path, accepting one hand edit of a held prompt and of the loop record. — 2026-12-16
+
+## Q-10 · Piece 1a goes as one pull request above the ~800-line rule
+
+asked: 2026-12-16
+answer: "Ja, mit Begründung im PR"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the size of piece 1a's pull request (`#Q-7`) against the rule that a pull request of more than about 800 changed lines is cut into slices (`docs/WORKFLOW.md`, "Small enough to review").
+  Intention: piece 1a reaches phase 6 and merge as one pull request, without a fourth cut of slice 1.
+  Today (measured on 01b7d200e, 2026-12-16, against the merge base 76f2f3f42): 1a changes +722/−576 lines in 15 files outside `plans/`, 1298 lines; `tests/test_stage2.py` alone is 845 of them. The route switch turns 42 verdict-call tests red at once, so the switch and their rewrite cannot be split (`plan.md`, "Slice 1 is three runs").
+  Repository change: none. The pull request of 1a names the rule, its size and this reason.
+  Architecture change: none.
+
+In the context of a piece whose route switch and test rewrite cannot be split, facing a rule that cuts pull requests above about 800 changed lines, we decided that piece 1a goes as one pull request above that rule, with the reason in its body, to achieve one green, reviewable step for the phase-6 route, accepting one larger review for the reviewer and the maintainer. — 2026-12-16
