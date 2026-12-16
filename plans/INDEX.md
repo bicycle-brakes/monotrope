@@ -1055,7 +1055,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/research.md`](changes/drift-lane-branches/research.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/spec.md`](changes/drift-lane-branches/spec.md) | draft | none | 2026-11-21 | coding-harness-l54q |
+| [`changes/ember-lens-seat/decisions.md`](changes/ember-lens-seat/decisions.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
 | [`changes/ember-lens-seat/research.md`](changes/ember-lens-seat/research.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
+| [`changes/ember-lens-seat/spec.md`](changes/ember-lens-seat/spec.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
