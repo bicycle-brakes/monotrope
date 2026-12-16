@@ -22,6 +22,23 @@ tags: [decisions]
 status: skipped
 reason: The maintainer was not asked about this change. The orchestrating session of the night of 2026-12-15/16 started it under the maintainer's standing night rule of 2026-12-10 (a question that concerns only one lane and can be undone is decided by the session's recommendation and named as decided without him). The change only adds one sentence to the review loop's prompt and a test; it is undone by reverting one commit. The maintainer's earlier answer on the bead (2026-12-11, relayed by the watch session: a row without file and line goes back once to the review model for correction) is not built here and is not contradicted; it stays the follow-up (`research.md`, "The maintainer's earlier answer on the bead").
 
+## Q-1 · Origin of loop row L2-2 set by hand
+
+asked: 2026-12-16
+answer: "Ja" (relayed by the orchestrating session, about 04:00 UTC)
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the Origin cell of loop row L2-2 in this change's loop record (the provenance the repair brake reads).
+  Intention: L2-2 was taken in review-loop round 2, and its reviewer wrote the Origin `impl`, which is not one of the allowed values `base` or `fix-r<N>`; review-loop and repair refuse while a taken row carries an invalid Origin, so lenses 3 to 5 and the repair could not run. The sub-agent's own edit of the record was denied by the permission check.
+  Today: docs/WORKFLOW.md §4 has the orchestrator set each accepted row's Origin in the loop record by hand; no runner verb writes it.
+  Repository change: none; one cell of the local loop record outside the repository changes from `impl` to `base`.
+  Architecture change: none.
+
+In the context of loop row L2-2 of change review-loop-where-form, taken in review-loop round 2 with the invalid Origin `impl` written by its reviewer, facing review-loop and repair refusing while a taken row carries an invalid Origin, we decided that the orchestrating session sets that one Origin cell to `base` by hand, to achieve that lenses 3 to 5 and the repair can run, accepting a hand edit of the loop record outside the runner. — 2026-12-16
+
+Hand correction: the orchestrating session changed the Origin of L2-2 from `impl` to `base` (line 44 of `~/.local/state/coding-harness/stage2/review-loop-where-form@33f6a036/loop.md`) and touched nothing else, on 2026-12-16. The rejected rows L2-1, L2-3, L2-5 and L2-6 keep their reviewers' Origins; a rejected row needs no provenance.
+
 ## Decided by the agent
 
 [DETAIL] Scope: only the prompt states the form the admission requires; the admission rule, the asked-again path the maintainer chose on 2026-12-11 and the round line's count of refused rows stay for follow-ups. Reason: the smallest change that removes the measured cause (no prompt asks for `path:line`, `research.md`), with a diff that does not collide with change routes-without-codex in `scripts/stage2.py`.
