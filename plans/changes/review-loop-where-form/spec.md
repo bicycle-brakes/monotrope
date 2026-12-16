@@ -70,3 +70,7 @@ Every review-loop prompt whose rows the runner admits only with a `path:line` lo
 
 [DETAIL] The examples are neutral paths (`scripts/example.py:42`, `docs/example.md:0`), not real lines. Reason: a real line drifts with every edit of the file it names.
 [DETAIL] The sentence asks the reviewer to begin the Where cell with the location, though the admission reads the first `path:line` anywhere in the cell. Reason: beginning with it makes the first match the intended one; prose before it could hold an accidental match.
+
+[DETAIL] S3-1: Reading A — the test pins each of the four statements of criterion 3 by its fixed words and both location examples, so a rewording of the sentence turns `make verify` red on purpose and is answered by changing the test with it.
+
+[DETAIL] S3-2: Criteria 1 and 2 are held by tests of the prompt as the runner sends it, one per stage kind: `tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks` (focused seat) and `::test_the_free_round_reads_the_whole_diff_without_lens_questions` (a focused run's free round) each assert the sentence in every sent prompt.
