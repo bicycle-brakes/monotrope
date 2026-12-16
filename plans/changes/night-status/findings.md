@@ -686,3 +686,17 @@ Kept from the loop record:
 > minimax-m3.1-flash wrote 7 row(s) with more than six cells; the cells after the fifth were joined into the finding, so an unescaped `|` before it moves the columns.
 
 <!-- End of released loop record -->
+
+## Phase 6 — Opus 5.5 reviewer agent, 2026-12-17
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context on head `93dd12d91`; it ran no tests. Its answers on the 38 released loop rows are not entered in their `Phase 6` column here: how they are entered is the maintainer's decision (`decisions.md`, the `[DETAIL]` of 2026-12-17). Recorded here by hand by the orchestrating sub-agent.
+
+What it checked, by reading: the recorded disposition of each released loop row of rounds 3 to 7 against the code and the spec at `93dd12d91`. This block carries one finding from its answer on loop row L4-2: the round-4 rejection of L4-2 said the spec bounds the timeout from below only, and that reason was wrong, because criterion 7 and `[DETAIL] O2-5` set a 5-second upper bound.
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-6 | MAJOR | SPEC | base | scripts/jobs.py:917, scripts/jobs.py:931, scripts/jobs.py:393, scripts/job_containment.py:70, plans/changes/night-status/spec.md:64, plans/changes/night-status/spec.md:154 | Criterion 7 refutes a call that blocks past the timeout by more than 5 seconds, and `[DETAIL] O2-5` names that 5-second upper bound; but each `ps` call that `wait` makes through `confirmed_state` may take up to 10 seconds (`job_containment._run`, `timeout: float = 10.0`), and `confirmed_state` can call `ps` up to three times per awaited job before the deadline is checked, so a slow or hanging `ps` carries `wait --timeout` far past its bound (the reviewer agent's answer on loop row L4-2, whose round-4 rejection reason was wrong). Mechanism: liveness-probe-outlasts-deadline; Choke point: scripts/jobs.py:917 | opus-5.5-reviewer-agent | taken — logic: the ps probes inside wait are bounded by the time left to the deadline, and a probe that has not ended at the deadline leaves the job still running, so the call reports it with exit 3 within 5 seconds of the timeout; a new test in tests/test_jobs.py with a hanging ps stub fails without the fix; effective_state, list and stop do not change (criterion 7, O2-5) |  |
+
+Reviewed commit: 93dd12d914ce52b7798217a03bd0405ab8600b05
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
