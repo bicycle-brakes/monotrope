@@ -1,0 +1,67 @@
+---
+title: "Spec — review-loop-where-form"
+status: draft
+implementation_status: none
+date: 2026-12-16
+last_reviewed: 2026-12-16
+updated: 2026-12-16
+supersedes: null
+superseded_by: null
+bead: coding-harness-76os
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-16", model: "claude-opus-5-5"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [spec, review-loop]
+class: bounded
+appetite: 1
+adr_files: []
+---
+
+# Spec — review-loop-where-form
+
+Every review-loop prompt whose rows the runner admits only with a `path:line` location says so, in words that match the admission rule, and a test keeps the two from drifting apart (bead coding-harness-76os). Research: `research.md`. Decisions: `decisions.md`.
+
+## Problem
+
+- The runner admits a row of a focused seat or of a focused run's free round only when its Where cell holds a `path:line` location (`scripts/stage2_review_lenses.py`, `LOCATION`, `location_of`, `admit_loop_rows`; called at `scripts/stage2.py:19235` for these two stage kinds), on `origin/main` at `28bcc4735`.
+- None of the texts these prompts are built from asks for that form (`focused_review_requirements`, `MECHANISM_ROW_INSTRUCTIONS`, `ANSWER_FORMAT`, the lens questions, the reviewer section of `prompts/04b-review-loop.md`); `MECHANISM_ROW_INSTRUCTIONS` even asks for "every affected place", which the seats write as prose.
+- Effect, measured 2026-12-16 on the loop record of change night-status: 19 rows not admitted, all for "no file and line", 0 admitted, over two focused rounds; a real defect was among them (`research.md`, "Measured effect"). A round that admits nothing is reported as clean.
+
+## Terms
+
+- **Location sentence**: the one sentence this change adds to the review requirements, stating the Where form the admission accepts.
+
+## Acceptance criteria
+
+1. When the runner builds the prompt of a focused seat, the prompt carries the location sentence.
+   *Refuted by:* a focused seat's prompt, as the runner sends it, without the location sentence.
+2. When the runner builds the prompt of a focused run's free round, the prompt carries the location sentence.
+   *Refuted by:* a free-round prompt of a focused run, as the runner sends it, without the location sentence.
+3. The location sentence states that the Where cell names a `path:line` location, gives one example with a line above 0 and one with line 0 for an absent item, names `path::function` as not a location, and says that a row without a location is not admitted; each example it gives is read by the admission with the path and line it shows and admitted, and the `path::function` form it names is refused for having no file and line.
+   *Refuted by:* a sentence without one of these parts, an example the admission refuses or reads with another path or line, or a named non-location the admission admits.
+
+## Non-goals
+
+- The admission rule itself (`LOCATION`, `admit_rows`, `admit_loop_rows`) does not change.
+- The asked-again call for a row without a location, which the maintainer chose on 2026-12-11 (bead notes), is a follow-up, not built here.
+- A count of refused rows in the round line, and treating a round that admitted nothing but refused rows as not clean, are follow-ups.
+- The legacy free swarm's prompt, the paid ladder's prompt, phase 6 and the spec review keep their texts: the runner does not judge their rows by `admit_loop_rows`.
+- `prompts/04b-review-loop.md` is not edited (`human-written`); a proposed sentence goes to the maintainer.
+
+## Protected areas
+
+`prompts/`, `provenance.yaml`, `model-endpoints.yaml`, and the phase-6 route in `scripts/stage2.py` that change routes-without-codex rebuilds.
+
+## Definition of Done
+
+- `verify` green.
+- Moved in the same pull request: none.
+- The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
+- Bead: the pull request names `coding-harness-76os` and does not close it; the bead stays open for the asked-again path the maintainer chose on 2026-12-11.
+- Special runs: none.
+
+## Open decisions
+
+[DETAIL] The examples are neutral paths (`scripts/example.py:42`, `docs/example.md:0`), not real lines. Reason: a real line drifts with every edit of the file it names.
+[DETAIL] The sentence asks the reviewer to begin the Where cell with the location, though the admission reads the first `path:line` anywhere in the cell. Reason: beginning with it makes the first match the intended one; prose before it could hold an accidental match.
