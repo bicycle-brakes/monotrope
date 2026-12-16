@@ -113,6 +113,7 @@ In the context of a review loop whose reviewers write an invalid Origin into eve
 Corrections under Q-4:
 
 - 2026-12-16, round 3, by the orchestrating session in `night-status@b955c3e2/loop.md`: L3-1, L3-2 and L3-3 from `diff` to `base`; L3-4, L3-5, L3-6 and L3-7 from `change` to `base`; no repair round had run.
+- 2026-12-16, round 4, by the orchestrating session in `night-status@b955c3e2/loop.md`: L4-1, L4-3, L4-4 and L4-5 from `new` to `base`; no repair round had run.
 
 ## Decided by the agent
 
