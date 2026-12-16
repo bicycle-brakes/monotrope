@@ -94,3 +94,31 @@ Spec review commit: b44dada30a77ea1c2b55d4f0b37873bc0befd036
 | S-11 | MAJOR | SPEC | spec | spec.md › opening sentence ("keeps proving that on a slow machine"); Acceptance criterion 4; findings.md S-7 (settled as reading B) | Under the S-7 settlement, criterion 4 also owes the same verdict when the hook is faulty. Its refutation lists only three cases: the slow-machine test fails, it passes without showing that the simulation took effect, or a check requires the start record. None of them fires when the slow test stays green on a fault the fast case catches. "Fails while carrying every check of criteria 1 to 3" fires only on a failure, so a slow test that leaves a check out, or holds one that cannot go red, is not refuted. Input: a Perl alarm handler that exits 124 without signalling the group. The fast case carries the writer check and goes red. The slow-machine test leaves the writer check out but still shows no start record and at least 6 s. The slow test passes while the fast case fails, and none of the three cases applies. The faulty-hook half of criterion 4 therefore cannot go red, and neither can the spec's stated purpose, "keeps proving that on a slow machine". | Opus | taken in plan — after the third round no spec edit: plan.md steps 4 to 6 make both timeout tests call one helper that carries every check of criteria 1 to 3, and plan.md names the refutation's gap as a limit; the phase-6 review reads it | — |
 
 Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1731 files, 8324 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8326 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8328 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1736 files, 8331 commits, 12 rules.
