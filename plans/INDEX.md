@@ -1113,6 +1113,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md`](changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
 | [`changes/runner-modules/research.md`](changes/runner-modules/research.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
 | [`changes/setup-timeout-test-clock/decisions.md`](changes/setup-timeout-test-clock/decisions.md) | draft | none | 2026-12-16 | coding-harness-bxxt.25 |
+| [`changes/setup-timeout-test-clock/findings.md`](changes/setup-timeout-test-clock/findings.md) | draft | none | 2026-12-16 | coding-harness-bxxt.25 |
 | [`changes/setup-timeout-test-clock/plan.md`](changes/setup-timeout-test-clock/plan.md) | draft | none | 2026-12-16 | coding-harness-bxxt.25 |
 | [`changes/setup-timeout-test-clock/research.md`](changes/setup-timeout-test-clock/research.md) | draft | none | 2026-12-16 | coding-harness-bxxt.25 |
 | [`changes/setup-timeout-test-clock/spec.md`](changes/setup-timeout-test-clock/spec.md) | draft | none | 2026-12-16 | coding-harness-bxxt.25 |

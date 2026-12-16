@@ -31,23 +31,26 @@ The test that a setup step over its time limit is stopped and reported keeps pro
 
 ## Terms
 
-**Slow machine** — a run in which the `make` stub does not write its start record before the limit runs out, and the work around the setup step makes `git worktree add` last 6 s or longer.
+**Simulated slow machine** — a run of the timeout case in which the `make` stub, after recording its process ids, waits longer than the limit before it writes its start record, and the `bd` stub sleeps 4 s, so that `git worktree add` lasts at least 7 s (2 s limit, 1 s grace, 4 s) whatever the machine's speed.
 
 ## Acceptance criteria
 
 1. When a setup step outlasts `HARNESS_LANE_SETUP_TIMEOUT`, `git worktree add` returns before the step reaches its end.
    *Refuted by:* the stub's end marker (`make-woke`) exists when `git worktree add` has returned.
-2. When a setup step outlasts the limit, the step's process is gone once `git worktree add` has returned.
-   *Refuted by:* the process id the stub recorded for itself still exists after the return.
+2. When a setup step outlasts the limit, no process the step's stub recorded — its own shell, written before any delay, and the long `sleep` it waits on — still runs once `git worktree add` has returned; a process that is gone or a zombie does not run.
+   *Refuted by:* a recorded process id that is still a running, non-zombie process after the return.
 3. When a setup step outlasts the limit, the one failure line names the step (`make venv timed out`), the limit (`2s`) and the log, and no later setup step runs.
    *Refuted by:* no or more than one failure line, a line without the step, the limit or the log, a "not started" report, or a record of `install`, `python` or `pi`.
 4. If the machine is slow, the checks of criteria 1 to 3 give the same verdict as on a fast machine.
-   *Refuted by:* a test that runs the timeout case on a simulated slow machine fails, for example on a start record the stub never wrote or on the elapsed time.
+   *Refuted by:* the test that runs the timeout case on a simulated slow machine, beside the unchanged fast case, fails on any check of criteria 1 to 3.
+5. When either timeout test runs, it bounds the elapsed time of `git worktree add` from above nowhere and waits for no fixed time.
+   *Refuted by:* an upper bound on elapsed time, or a `time.sleep`, in either test.
 
 ## Non-goals
 
 - Changing the hook (`.beads/hooks/post-checkout`), its Perl wrapper or its 1 s grace.
 - The other wall-clock checks in the same file (`test_without_perl_a_hanging_step_still_stops` and the two no-Perl child checks); if one of them fails under load, it gets a bead of its own.
+- A guard against a hook that never returns: no test of this file has one today, and the targeted and full test runs keep their own limits.
 - Finding where the 6 s of overhead in the failing run were spent.
 
 ## Protected areas
@@ -64,6 +67,7 @@ The test that a setup step over its time limit is stopped and reported keeps pro
 
 ## Open decisions
 
-[DETAIL] A slow machine is simulated by the stubs (a start delay longer than the limit before the `make` stub's start record, a 3 s sleep in the `bd` stub), since real load did not reproduce the failure on 2026-12-16; test values, reversible.
+[DETAIL] The two timeout tests are the rewritten `test_setup_timeout_stops_and_reports_step_and_limit` (fast case) and one new slow-machine test, both run by `make verify`; only their assertion messages carry the hook's stderr.
+[DETAIL] The stub writes its shell's id and its long sleep's id into a record of their own (`make-pid`), before the start delay, so criterion 2 is checked on the slow machine too; test layout, reversible.
+[DETAIL] The slow machine is simulated by the stubs (start delay 60 s, `bd` sleep 4 s), since real load did not reproduce the failure on 2026-12-16; its at-least-7 s rests on fixed sleeps, not on a measured baseline; test values, reversible.
 [DETAIL] An overdue stub sleeps 60 s, so a hook that never stops it costs one minute and fails, while a correct run never waits for it; a test value, reversible.
-[DETAIL] Every assertion message of the timeout tests carries the hook's stderr, so a future failure shows which path the hook took; reversible.
