@@ -43,8 +43,8 @@ Every review-loop prompt whose rows the runner admits only with a `path:line` lo
    *Refuted by:* a location sentence without one of the four statements, or without either location example.
 4. Every location example of the location sentence is admitted with the path and line it shows, and a Where cell of the `path::function` form with a concrete path is refused for having no file and line.
    *Refuted by:* a location example the admission refuses or reads with another path or line, or a `path::function` cell the admission admits.
-5. If the admission rule or the location sentence changes so that criterion 4 no longer holds, a test that `make verify` runs goes red.
-   *Refuted by:* `LOCATION` changed to refuse line 0 or to admit `path::function`, or a location example removed from the sentence, with `make verify` still green.
+5. If the admission rule (`LOCATION`, `location_of`, `admit_rows`, `admit_loop_rows`) or the location sentence changes so that criterion 3 or criterion 4 no longer holds, a test that `make verify` runs goes red.
+   *Refuted by:* `make verify` still green after one of these edits: `LOCATION` changed to refuse line 0 or to admit `path::function`; `admit_rows` changed to refuse line 0; the line-0 location example or the one with a line above 0 removed from the sentence.
 
 ## Non-goals
 
@@ -62,7 +62,7 @@ Every review-loop prompt whose rows the runner admits only with a `path:line` lo
 
 - `verify` green.
 - Moved in the same pull request: none.
-- The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
+- The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list for `prompts/`, `provenance.yaml` and `model-endpoints.yaml`, and by the diff of the two edited scripts: in `scripts/stage2.py` only `focused_review_requirements` changes, and in `scripts/stage2_review_lenses.py` only the location sentence is added beside `LOCATION`; phase 6 reads that diff.
 - Bead: the pull request names `coding-harness-76os` and does not close it; the bead stays open for the asked-again path the maintainer chose on 2026-12-11.
 - Special runs: none.
 

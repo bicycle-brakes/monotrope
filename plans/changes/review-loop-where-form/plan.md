@@ -35,7 +35,7 @@ Starts unless you say stop.
    with a one-line comment that it states the form `LOCATION` accepts and that the two tests of step 3 hold the two together.
 2. `scripts/stage2.py`, `focused_review_requirements`: add `f"{stage2_review_lenses.LOCATION_SENTENCE}\n"` after the line that adds `SELF_CHECK_SENTENCE`. Nothing else in `scripts/stage2.py` changes.
 3. `tests/test_stage2_review_lenses.py`, after `test_prompt_requires_self_check`, two tests. A location example is every match of ``r"`([^`\s]*:\d+)`"`` in `lenses.LOCATION_SENTENCE` (spec, Terms).
-   - `test_the_location_sentence_states_the_admitted_form` (criterion 3): `lenses.LOCATION_SENTENCE` is in `stage2.focused_review_requirements({"finding_cap": 3})`; the sentence contains "Begin the Where cell with `path:line`", "further places may follow", "line 0", "absent", "`path::function`" and "not admitted"; it has at least one location example with a line above 0 and one with line 0.
+   - `test_the_location_sentence_states_the_admitted_form` (criteria 3 and 5): `lenses.LOCATION_SENTENCE` is in `stage2.focused_review_requirements({"finding_cap": 3})`; the sentence contains "Begin the Where cell with `path:line`", "further places may follow", "line 0", "absent", "`path::function`" and "not admitted"; it has at least one location example with a line above 0 and one with line 0.
    - `test_the_location_examples_are_admitted` (criteria 4 and 5): for each location example, `lenses.location_of` returns its path and its line as an int, and `lenses.admit_loop_rows` admits a MAJOR six-cell row whose Where cell is the example; a MAJOR row whose Where cell is `scripts/example.py::test_name` is not admitted, with the reason `no file and line (line 0 names an absent item)`; the examples list is not empty.
 4. `tests/test_stage2.py`: in `test_focused_calls_keep_admission_and_leak_checks`, beside the assertion on `SELF_CHECK_SENTENCE`, assert `stage2_review_lenses.LOCATION_SENTENCE in prompt`; in `test_the_free_round_reads_the_whole_diff_without_lens_questions`, inside the loop over the free calls, the same assertion. No other line of this file changes.
 5. `plan.md`: turn the "not yet written" ledger lines into test entries once the tests exist.
@@ -54,7 +54,8 @@ python3 scripts/jobs.py start -- make verify
 - 2: tests/test_stage2.py::test_the_free_round_reads_the_whole_diff_without_lens_questions — a focused run's free-round prompt without the location sentence
 - 3: not yet written tests/test_stage2_review_lenses.py::test_the_location_sentence_states_the_admitted_form — the sentence lost one of its four statements or a location example
 - 4: not yet written tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — an example refused or read with another line, or `path::function` admitted
-- 5: not yet written tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — `LOCATION` changed to refuse line 0 while the sentence still shows `docs/example.md:0`
+- 5: not yet written tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — `LOCATION` or `admit_rows` changed to refuse line 0 while the sentence still shows `docs/example.md:0`
+- 5: not yet written tests/test_stage2_review_lenses.py::test_the_location_sentence_states_the_admitted_form — the line-0 example or the one with a line above 0 removed from the sentence
 
 ## What stays untouched
 
