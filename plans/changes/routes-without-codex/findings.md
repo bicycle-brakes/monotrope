@@ -465,6 +465,60 @@ Stage-2 call, 2026-12-16: implement · attempt 1 · route stage-1 · endpoint cl
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261215T234609475155Z-75300c2d.md
 > ```
 
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1731 files, 8292 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1731 files, 8292 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1731 files, 8292 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1731 files, 8293 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1731 files, 8294 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1731 files, 8294 commits, 12 rules.
+
+Stage-2 call, 2026-12-16: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1731 files, 8294 commits, 12 rules.
+
+Loop attempt: 2026-12-16 — no round was written; the review-loop calls above consumed no stage; audit calls: 3
+
+Notice: paid models skipped: gpt-6-luna (the model gpt-6-luna was skipped on 2026-11-06: Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 "Model access is disabled"); claude-haiku-5-5 (the model claude-haiku-5-5 was skipped on 2026-11-06: Messages API measured 2026-11-06, but this model refuses Pi's request: 400 "thinking.type.enabled is not supported for this model; use thinking.type.adaptive" (a Pi adapter setting, bead coding-harness-36za evidence)); glm-5.2 (the model glm-5.2 was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-6, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 403, access disabled)); mimo-v2.5 (the model mimo-v2.5 was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 410, deprecated)); mimo-v2.5-pro (the model mimo-v2.5-pro was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 410, deprecated)); gpt-5.6-luna (the model gpt-5.6-luna was skipped on 2026-11-06: Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 "Model access is disabled"); gemini-4-argon (the model gemini-4-argon was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/go-terms-renewal Q-1): retention grew to 55 days; earlier skipped since 2026-10-30, wire API not measured (bead coding-harness-twdu)); kimi-k3.1-pro (the model kimi-k3.1-pro was skipped on 2026-10-30: not in the live Go catalog (2026-10-30)); step-5-preview (the model step-5-preview was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11)); beam-free (the model beam-free was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); earlier skipped since 2026-10-30, not in the live Go catalog).
+
+The diff is read in 2 parts of at most 4000 lines each; a seat counts only when every part answered.
+
+deepseek-v4.1-flash failed on part 1 of 2 of the diff: pi call failed: exit 1 (Stream ended without finish_reason); the seat did not read it all
+
+mimo-v2.6-flash failed on part 2 of 2 of the diff: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex/tools/pi/pi was stopped by the round time limit of 45 minutes (514 seconds were left for this call); the seat did not read it all
+
+deepseek-v4.1-flash failed: pi call failed: exit 1 (Stream ended without finish_reason); the round time limit expired; no substitute starts
+
+deepseek-v4.1-flash failed: pi call failed: exit 1 (Stream ended without finish_reason); no eligible substitute answered
+
+mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex/tools/pi/pi was stopped by the round time limit of 45 minutes (514 seconds were left for this call); the round time limit expired; no substitute starts
+
+mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex/tools/pi/pi was stopped by the round time limit of 45 minutes (514 seconds were left for this call); no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
 Loop restarted: 2026-12-16 after round 0 — superseded record routes-without-codex@509d394e (rounds 0, archived at ${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2-superseded/routes-without-codex@ce04225b@2026-12-16T10-10-55Z/routes-without-codex@509d394e), audit calls 0 — decisions.md#Q-7: slice 1 is cut into three pull requests; the run over the whole slice-1 diff is archived, and 1a's loop starts fresh
 
 Stage-2 call, 2026-12-16: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1736 files, 8319 commits, 12 rules.
