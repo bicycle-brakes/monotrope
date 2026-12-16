@@ -2489,6 +2489,7 @@ def test_focused_calls_keep_admission_and_leak_checks(world: World) -> None:
         assert f"Lens: {first_lens}" in prompt, "the seat answered a role-only prompt"
         assert "Check questions:" in prompt
         assert stage2_review_lenses.SELF_CHECK_SENTENCE in prompt
+        assert stage2_review_lenses.LOCATION_SENTENCE in prompt
     state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
     assert state["consumed"] == [f"lens:{first_lens}"]
     assert state["lenses_run"]["free_round"]["scheduled"] is False, "a bounded change scheduled a free round"
@@ -2552,6 +2553,7 @@ def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World
         assert "Lens:" not in prompt and "Check questions:" not in prompt, "round 2 asked lens questions"
         assert middle in prompt, "the free round's prompt lost the rules for the reviewer"
         assert "+class: feature" in prompt, "the free round read the implementation diff, not the whole change diff"
+        assert stage2_review_lenses.LOCATION_SENTENCE in prompt
 
 
 def _big_change(world: World, monkeypatch: pytest.MonkeyPatch, limit: int) -> list[str]:

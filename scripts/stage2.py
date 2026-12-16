@@ -3420,6 +3420,7 @@ def focused_review_requirements(policy: dict) -> str:
         "Each finding explains what is wrong and where without the spec beside it. "
         "Use dimensions SPEC and MAINT and severities BLOCKER, MAJOR and MINOR.\n"
         f"{stage2_review_lenses.SELF_CHECK_SENTENCE}\n"
+        f"{stage2_review_lenses.LOCATION_SENTENCE}\n"
         f"Report at most {policy['finding_cap']} MINOR rows; MAJOR and BLOCKER rows are exempt."
     )
 

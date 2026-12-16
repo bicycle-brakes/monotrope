@@ -52,10 +52,10 @@ python3 scripts/jobs.py start -- make verify
 
 - 1: tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks — a focused seat's prompt without the location sentence
 - 2: tests/test_stage2.py::test_the_free_round_reads_the_whole_diff_without_lens_questions — a focused run's free-round prompt without the location sentence
-- 3: not yet written tests/test_stage2_review_lenses.py::test_the_location_sentence_states_the_admitted_form — the sentence lost one of its four statements or a location example
-- 4: not yet written tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — an example refused or read with another line, or `path::function` admitted
-- 5: not yet written tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — `LOCATION` or `admit_rows` changed to refuse line 0 while the sentence still shows `docs/example.md:0`
-- 5: not yet written tests/test_stage2_review_lenses.py::test_the_location_sentence_states_the_admitted_form — the line-0 example or the one with a line above 0 removed from the sentence
+- 3: tests/test_stage2_review_lenses.py::test_the_location_sentence_states_the_admitted_form — the sentence lost one of its four statements or a location example
+- 4: tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — an example refused or read with another line, or `path::function` admitted
+- 5: tests/test_stage2_review_lenses.py::test_the_location_examples_are_admitted — `LOCATION` or `admit_rows` changed to refuse line 0 while the sentence still shows `docs/example.md:0`
+- 5: tests/test_stage2_review_lenses.py::test_the_location_sentence_states_the_admitted_form — the line-0 example or the one with a line above 0 removed from the sentence
 
 ## What stays untouched
 
@@ -65,4 +65,10 @@ python3 scripts/jobs.py start -- make verify
 
 On 2026-12-16 exploration ran through the runner's route `haiku`, model `claude-haiku-5-5` (job `20261216T000748Z-b5bac5`, exit 0), the class route for a `bounded` change, not a Stage-1 fallback; it returned no exploration, and the orchestrating sub-agent (Opus 5.5) wrote it by hand (`research.md`). Phases 2 and 3 were written by hand with Opus 5.5 because the runner's `draft` verb has no working route since the Codex and GLM subscriptions ended (2026-12-15 and 2026-12-08; `prompts/02-spec.md`, Stage 2 off).
 
+## Runner route — 2026-12-16
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
+
+2026-12-16 01:01:18–01:26:44 UTC, 1527 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

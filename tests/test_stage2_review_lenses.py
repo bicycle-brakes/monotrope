@@ -8,6 +8,7 @@ and asserts the mechanism refuses it.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -688,6 +689,46 @@ def test_prompt_requires_self_check() -> None:
     prompt = builder({"finding_cap": 3})
     assert lenses.SELF_CHECK_SENTENCE in prompt
     assert "at most 3 MINOR" in prompt
+
+
+def location_examples() -> list[str]:
+    """Every backticked `path:digits` token of the location sentence."""
+    return re.findall(r"`([^`\s]*:\d+)`", lenses.LOCATION_SENTENCE)
+
+
+def test_the_location_sentence_states_the_admitted_form() -> None:
+    """The requirements carry the sentence, which states the four rules and both kinds of example."""
+    import stage2
+
+    assert lenses.LOCATION_SENTENCE in stage2.focused_review_requirements({"finding_cap": 3})
+    for statement in (
+        "Begin the Where cell with `path:line`",
+        "further places may follow",
+        "line 0",
+        "absent",
+        "`path::function`",
+        "not admitted",
+    ):
+        assert statement in lenses.LOCATION_SENTENCE, f"the location sentence lost: {statement}"
+    lines = [int(example.rsplit(":", 1)[1]) for example in location_examples()]
+    assert any(line > 0 for line in lines), "no location example with a line above 0"
+    assert 0 in lines, "no location example with line 0"
+
+
+def test_the_location_examples_are_admitted() -> None:
+    """Each example of the sentence is admitted as written; a `path::function` cell is refused."""
+    examples = location_examples()
+    assert examples, "the location sentence carries no location example"
+    for example in examples:
+        path, line = example.rsplit(":", 1)
+        assert lenses.location_of(example) == (path, int(line))
+        cells = ["R1", "MAJOR", "SPEC", "new", example, "a finding"]
+        assert lenses.admit_loop_rows([cells], cap=3) == ([cells], [])
+    refused = ["R2", "MAJOR", "SPEC", "new", "scripts/example.py::test_name", "a finding"]
+    assert lenses.admit_loop_rows([refused], cap=3) == (
+        [],
+        [(refused, "no file and line (line 0 names an absent item)")],
+    )
 
 
 # ---------------------------------------------------------------------------
