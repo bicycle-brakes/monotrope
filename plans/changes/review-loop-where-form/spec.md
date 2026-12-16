@@ -1,7 +1,7 @@
 ---
 title: "Spec — review-loop-where-form"
 status: draft
-implementation_status: none
+implementation_status: partial
 date: 2026-12-16
 last_reviewed: 2026-12-16
 updated: 2026-12-16
