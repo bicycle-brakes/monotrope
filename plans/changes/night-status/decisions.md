@@ -4,7 +4,7 @@ status: draft
 implementation_status: partial
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-17
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.16
@@ -132,4 +132,4 @@ Correction (2026-12-15): commit 7d0c5c609 says the setup-hook test `tests/test_w
 
 [DETAIL] Phase 4b of slice 1 pauses after focused round 2 of five lenses (2026-12-16), before rounds 3 to 5. Reason: both rounds admitted 0 of 19 rows, every one refused as "no file and line", because the focused round's prompt (`scripts/stage2.py` `prompt_for`, `ANSWER_FORMAT`, `MECHANISM_ROW_INSTRUCTIONS`, `focused_review_requirements`) never asks for `path:line` in the Where cell while `stage2_review_lenses.admit_loop_rows` requires it; three more rounds would consume their lenses as clean on no evidence, which only a maintainer `--restart` undoes. The fix lies in `scripts/stage2.py`, outside this lane; the orchestrating session decides how the loop goes on.
 
-[DETAIL] Phase 6 rows P6-1 to P6-5 (`findings.md`, Opus 5.5 reviewer agent, 2026-12-16) are five MINOR rows, settled together by the orchestrating session under the maintainer's standing rule for MINOR rows. For P6-2 the orchestrating session decided to keep the spec's non-goal (no change to `start`, `list` and `stop`): the ps-failure probe stays inside `confirmed_state` as `wait` uses it, and `effective_state` and the refusal text of `stop` return to main's behaviour. The Origin `fix-r1` of P6-1 to P6-3 is the recording sub-agent's reading: repair round 1 introduced the log-directory check (L4-4), the shared probe and record helper (L4-5, L7-4) and the mid-wait drop (L5-3).
+[DETAIL] Phase 6 rows P6-1 to P6-5 (`findings.md`, Opus 5.5 reviewer agent, 2026-12-16) are five MINOR rows, settled together by the orchestrating session under the maintainer's standing rule for MINOR rows. For P6-2 the orchestrating session decided to keep the spec's non-goal (no change to `start`, `list` and `stop`): the ps-failure probe stays inside `confirmed_state` as `wait` uses it, and `effective_state` and the refusal text of `stop` return to main's behaviour. The Origin `fix-r1` of P6-1 to P6-3 is the recording sub-agent's reading: repair round 1 introduced the log-directory check (L4-4), the shared probe and record helper (L4-5, L7-4) and the mid-wait drop (L5-3). The phase-6 re-check of 2026-12-17 left two accepted remainders, settled by the orchestrating session without a further repair: `stop` still reports an unreadable record through `_no_record`, which collapses whitespace in the error where main prints it raw, reachable only by a corrupt or hand-written record with a multi-line field name (N-1); and `effective_state` keeps a leftover local `pid` with main's behaviour (N-3).
