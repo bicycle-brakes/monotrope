@@ -792,3 +792,5 @@ Kept from the loop record:
 > Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
 
 <!-- End of released loop record -->
+
+Loop restarted: 2026-12-17 after round 5 — decisions.md#Q-6 and #Q-7: 1b starts its own loop run
