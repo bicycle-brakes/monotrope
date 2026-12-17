@@ -2288,7 +2288,9 @@ takes the runner's form: the heading `## Phase 6 — Opus 5.5, <date>`, the
 table, exactly one line `Reviewed commit: <full sha of the reviewed head>`, and
 the verdict line; when the reviewer found nothing, the table is replaced by the
 line `<reviewer> reported no finding.` (for example `Opus reported no
-finding.`), so `scripts/enqueue_pr.py` reads it like a runner verdict. Only then does
+finding.`), so `scripts/enqueue_pr.py` reads it like a runner verdict. A block
+written by hand carries no `Reviewer session:` line: the runner writes that
+line for its own call, and nothing reads it. Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
 `disagree — <reason>`. The mark judges the row's recorded disposition, its
@@ -2682,9 +2684,11 @@ second collecting bead in one change. The rule below on a returning mechanism
 stays authoritative: a second finding of one mechanism is never disposed of as a
 side finding.
 
-**By hand.** The same scope rule applies by hand, to the night run's read-only
-sub-agent and to a spike's review: the orchestrator states the scope in its
-request and in the block it records. No runner check covers these two paths.
+**By hand.** The same scope rule applies by hand, to the read-only `reviewer`
+agent that reviews where the runner's route cannot carry the change, and to a
+spike's review: the orchestrator states the scope in its request and in the
+block it records. No runner check covers these two paths. Until 2026-12-15 the
+first of them was the night run's read-only sub-agent.
 
 ### When the same mechanism returns
 
