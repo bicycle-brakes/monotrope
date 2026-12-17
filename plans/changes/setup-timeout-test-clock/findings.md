@@ -140,3 +140,20 @@ Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model minimax-m
 Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8406 commits, 12 rules.
 
 Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1736 files, 8406 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1736 files, 8407 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_worktree_setup_hook.py` +59 -20
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/setup-timeout-test-clock/plan.md, plans/changes/setup-timeout-test-clock/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_worktree_setup_hook.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L2-1: `tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child**` is neither a test `tests/<path>::<function>` nor `not a test — <reason>`
+> - L4-1: `tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine**` is neither a test `tests/<path>::<function>` nor `not a test — <reason>`
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/setup-timeout-test-clock/attempt-1-20261217T234843912805Z-000f3855.md
+> ```
