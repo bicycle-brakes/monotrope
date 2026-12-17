@@ -866,3 +866,35 @@ Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claud
 Runner restoration, 2026-12-17: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged
 
 Note, 2026-12-17, on rows R1b-1 and R1b-4 of the block above: the repair model answered these two fixed lines in German, and the runner booked them as they came (repair job 20261217T183628Z-7b1675, commit 5383eea1f). The cells stay as the runner booked them. In English, R1b-1 reads: `docs/WORKFLOW.md` (around line 2088) now says that the booking of a phase-6 re-check stays spent when no verdict follows, and the sentence points to the follow-up bead of `plan.md`, Known limits. R1b-4 reads: the docstring of `test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff` names only the planted fault, the diff in the marks prompt recomputed after the release.
+
+## Phase 6 — Opus 5.5 reviewer agent, 2026-12-17
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context as the re-check after the first phase-6 block of piece 1b; it ran no tests. Scope: rows R1b-1 to R1b-7 and the diff f9e2f4afc..9fb6da155. Recorded here by hand by the orchestrating sub-agent from the result the orchestrating session relayed; the reviewer's three new notes are rows R1b-8 to R1b-10 below. The reviewer graded them `NIT`; the table uses the runner's severities, so they stand as MINOR, and the template's two dimensions. The heading takes the form of piece 1a's re-check block.
+
+What it found: all seven rows resolved or acceptably disposed of; no BLOCKER and no MAJOR, three smaller notes.
+
+- R1b-1 resolved: `docs/WORKFLOW.md:2088-2091` matches the `review` docstring at `scripts/stage2.py:6633-6634` and `test_lost_phase6_verdict_spends_recheck`; no other place says the booking is released.
+- R1b-2: the rejection is acceptable for piece 1b. Its Status cites `decisions.md` Q-6, which does not bear on `templates/`; Q-12 alone carries it.
+- R1b-3 resolved: both plants are faults of the runner now. (a) The save always fails and the plant makes a second `run_work_model` call: two calls red, one call green. (b) The block names `second` while the first verdict stands: red against `first` in all three cases.
+- R1b-4 resolved. R1b-5 resolved (`docs/WORKFLOW.md:2293-2295`). R1b-6 resolved in `docs/WORKFLOW.md` (lines 2689-2693); `prompts/06-review.md:22` stays as an accepted remainder. R1b-7 resolved.
+
+Not checked: any test run (the full `make verify` of job 20261217T190458Z-6b629f on the reviewed commit, green with 9800 passed and 17 skipped, is reported to it, not observed by it), the loop record, and the commits one by one.
+
+Notes for the record, 2026-12-17:
+
+- The reviewer's R1b-3 carried the qualifier that both tests already caught the real fault without the switch, so it was no purely conditional failure in the sense of ADR 0023; that is why the row is MINOR.
+- The remainder at `prompts/06-review.md:22` (R1b-6) is carried by bead coding-harness-363r.11.
+- The two German Status cells of R1b-1 and R1b-4 stay; the reviewer confirmed their English reading in the note above this block, and the mechanism is noted on bead coding-harness-mwzv.16.
+- The reviewer did not check the Origin `fix-r1` of R1b-4 and R1b-5.
+
+Settled together by the orchestrating session on 2026-12-17, as MINOR rows: R1b-8, R1b-9 and R1b-10 are accepted wording remainders, with no change after the reviewed commit, and bead coding-harness-363r.11 carries them. The Origin cells of the three rows are the recording sub-agent's reading: `fix-r2` where the second accepted repair of this loop run, 5383eea1f, wrote the place, `fix-r1` where the first, f9e2f4afc, did. This settlement stands here and not in `decisions.md`, because after the reviewed commit only record-only commits to this file or `plans/INDEX.md` may follow (`scripts/enqueue_pr.py`, `commit_problems`).
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R1b-8 | MINOR | MAINT | fix-r2 | tests/test_stage2.py:40361 tests/test_stage2.py:40362 tests/test_stage2.py:40372 | The docstring of the planted fault says the block "names the retry id", where no retry id is minted in the save-failed case; the test is correct. Mechanism: plant-docstring-names-unminted-id | opus-5.5-reviewer-agent | rejected — follow-up: bead coding-harness-363r.11; an accepted wording remainder by the orchestrating session's decision of 2026-12-17, no change after the reviewed commit |  |
+| R1b-9 | MINOR | MAINT | fix-r2 | docs/WORKFLOW.md:2090 docs/WORKFLOW.md:2091 | The sentence points to "`plan.md`, Known limits" without naming the change whose plan it is. Mechanism: plan-reference-without-change | opus-5.5-reviewer-agent | rejected — follow-up: bead coding-harness-363r.11; an accepted wording remainder by the orchestrating session's decision of 2026-12-17, no change after the reviewed commit |  |
+| R1b-10 | MINOR | MAINT | fix-r1 | docs/WORKFLOW.md:2287 plans/changes/routes-without-codex/findings.md:842 | The documented heading of a hand-written block is `## Phase 6 — Opus 5.5, <date>`, the practice is `## Phase 6 — Opus 5.5 reviewer agent, <date>`; nothing reads the difference. Mechanism: hand-block-heading-form | opus-5.5-reviewer-agent | rejected — follow-up: bead coding-harness-363r.11; an accepted wording remainder by the orchestrating session's decision of 2026-12-17, no change after the reviewed commit |  |
+
+Reviewed commit: 9fb6da155ed3c0f5e74fbecb7ef54b169abd024d
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
