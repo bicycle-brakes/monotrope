@@ -124,3 +124,5 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription e
 ## Verification on the final head
 
 Full `make verify` on `202a3b1e2` after the phase-6 repair (P6-5), job 20261216T225145Z-ebd734 (2026-12-16 22:51:45–23:16:52 UTC), run detached on a free machine: green, 9791 passed, 17 skipped · run by the orchestrating sub-agent; the commit that records this line changes only `plan.md`
+
+Full `make verify` on `17cd8cebb` after the P6-6 repair (`1b8c38c54`) and the hand removal of the repeated route sections, job 20261217T002214Z-9b181f (2026-12-17 00:22:14–00:46:12 UTC), run detached on a free machine: green, 9793 passed, 17 skipped · run by the orchestrating sub-agent; it supersedes the run above as the final-head verification, and the commit that records this line changes only `plan.md`
