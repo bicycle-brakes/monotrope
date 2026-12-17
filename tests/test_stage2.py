@@ -40220,6 +40220,38 @@ def whole_review_diff(world: World) -> str:
     return diff
 
 
+USER_PREFIX_CONFIGS = {
+    "noprefix": {"diff.noprefix": "true"},
+    "mnemonic": {"diff.mnemonicPrefix": "true"},
+    "src-dst": {"diff.srcPrefix": "old/", "diff.dstPrefix": "new/"},
+}
+
+
+@pytest.mark.parametrize("place", ["change-diff", "header-paths", "sidecar-filter", "touched-files"])
+@pytest.mark.parametrize("config", list(USER_PREFIX_CONFIGS))
+def test_phase6_diff_headers_survive_a_user_prefix_config(world: World, config: str, place: str) -> None:
+    """Criterion 19 (R1a-1). Planted fault: a user's diff prefix config takes `a/` and `b/` off the headers."""
+    base = git(world.root, "rev-parse", "HEAD")
+    sidecar = f"plans/changes/demo/research-evidence/{'a' * 32}.md"
+    scope_commit(world, sidecar, "SIDECARBODY\n")
+    scope_commit(world, "src/kept.py", "KEPT = 1\n")
+    for key, value in USER_PREFIX_CONFIGS[config].items():
+        git(world.root, "config", key, value)
+    diff = stage2.change_diff(world.root)
+    headers = [line.removeprefix("diff --git ") for line in diff.splitlines() if line.startswith("diff --git ")]
+    if place == "change-diff":
+        assert "diff --git a/src/kept.py b/src/kept.py" in diff.splitlines(), headers
+    elif place == "header-paths":
+        named = [stage2._diff_header_paths(header) for header in headers]
+        assert ["src/kept.py", "src/kept.py"] in named, named
+    elif place == "sidecar-filter":
+        assert "SIDECARBODY" not in stage2.drop_evidence_files(diff), "the sidecar stayed in the diff"
+    else:
+        scoped = stage2.phase6_diff(world.root, stage2.ReviewScope("", "", f"{base}..HEAD"))
+        listing = scoped.partition("Files the whole change touches:\n")[2].partition("\n\n")[0]
+        assert "- `src/kept.py`" in listing.splitlines(), listing
+
+
 @pytest.mark.parametrize(
     "folder",
     ["de mo", "dëmo", 'de"mo', "archive/2026-01-01-de mo", None],

@@ -605,6 +605,9 @@ FREE_DIFF_MAX_TOTAL = 2000
 # `tests/test_pi_contract.py::test_real_context_overflow_fails_without_compaction`; the historical
 # `docs/research/2026-11-03-pi-context-overflow.md` measured Pi 1.2.0.
 REVIEW_DIFF_MAX_LINES = 4000
+# A `git diff` whose `a/` and `b/` headers are parsed pins them: a user's `diff.noprefix`, `diff.mnemonicPrefix`,
+# `diff.srcPrefix` or `diff.dstPrefix` would otherwise leave the headers without a path, and a filter on it fails open.
+DIFF_PREFIX_FLAGS = ("--src-prefix=a/", "--dst-prefix=b/")
 
 SEVERITIES = {"BLOCKER", "MAJOR", "MINOR"}
 
@@ -3362,7 +3365,7 @@ def free_diff(root: Path) -> tuple[str, str | None]:
     a clean answer over a cut diff is no clean round (DL-A-1 of the deep review).
     """
     base = _merge_base(root)
-    flags = ["--no-color", "--no-ext-diff", "--no-textconv"]
+    flags = ["--no-color", "--no-ext-diff", "--no-textconv", *DIFF_PREFIX_FLAGS]
     changed = [name for name in _git_output(root, "diff", "--name-only", "-z", base).split("\0") if name]
     untracked = [
         name for name in _git_output(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0") if name
@@ -6599,6 +6602,7 @@ def phase6_diff(root: Path, scope: ReviewScope) -> str:
     parts = []
     commits = _git_output(root, "rev-list", "--first-parent", "--no-merges", "--reverse", scope.span).split()
     options = ("-p", "-r", "--no-commit-id", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv")
+    options += DIFF_PREFIX_FLAGS
     for commit in commits:
         diff = drop_evidence_files(_git_output(root, "diff-tree", *options, commit))
         parts.append(f"Commit {commit}\n\n{diff}")
@@ -6626,8 +6630,8 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
     A focused run bounds its re-checks: the configured ordinary budget, the
     run's single night exception (`--night`, one evidenced repaired mechanism),
     and single-use maintainer authorizations (`--authorization`). The guard
-    refuses before any call; the route is booked before the call, released
-    when no verdict follows, and named in the verdict block, so neither a crash
+    refuses before any call; the route is booked before the call, stays spent
+    when no verdict follows, and is named in the verdict block, so neither a crash
     after the verdict nor a lost store grants one more re-check (criterion 15).
     """
     ctx = preflight(root, change, OPUS_REVIEW)
@@ -8357,7 +8361,9 @@ def change_diff(root: Path, *, renames: bool = True) -> str:
     never takes another file's hunks with it.
     """
     base = _merge_base(root)
-    flags = ["--no-color", "--no-ext-diff", "--no-textconv", *([] if renames else ["--no-renames"])]
+    flags = ["--no-color", "--no-ext-diff", "--no-textconv", *DIFF_PREFIX_FLAGS]
+    if not renames:
+        flags.append("--no-renames")
     parts = [_git_output(root, "diff", *flags, base)]
     untracked = _git_output(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
     for path in filter(None, untracked):

@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-16
+updated: 2026-12-17
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -796,8 +796,8 @@ spec is the one yardstick for plan, code and review (`prompts/02-spec.md`,
 for a `spike` only — a routed change's phase 6 is a fresh Opus 5.5 call that
 first checks that each 2a row arrived in the revised `spec.md`. A recorded
 Codex 2a session (`Reviewer session: codex <id>` in `findings.md`) is no longer
-resumed since 2026-12-15 (§4). It measures the code against the revised
-spec and first checks that its 2a rows arrived there. It still never saw the
+resumed since 2026-12-15 (§4). The phase-6 call measures the code against the
+revised spec. It still never saw the
 author's reasoning, and passing the spec in 2a is no argument in phase 6.
 
 **Cost logic.** The expensive models run only in the phases with little output.
