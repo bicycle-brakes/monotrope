@@ -2085,8 +2085,10 @@ and taste MINORs defer to the weekly clean-up without blocking the early
 end. After the free round at most one final repair precedes phase 6. Phase 6
 bounds its re-checks to the configured ordinary budget (initially one); the
 budget is kept beside the loop record and survives the release of the first
-review. A re-check is booked before its call and released when no verdict
-follows; each re-check's verdict names the budget route it spent, so a lost
+review. A re-check is booked before its call and the booking stays spent when
+no verdict follows: nothing releases it yet (a follow-up bead, "Release a
+phase-6 re-check booking when no verdict follows", is named in `plan.md`,
+Known limits); each re-check's verdict names the budget route it spent, so a lost
 budget counts the re-checks and the authorizations `findings.md` shows as spent.
 `review --night` spends the run's single night exception on one evidenced
 repaired mechanism linked to all unresolved rows, recorded first with

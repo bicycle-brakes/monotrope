@@ -40358,8 +40358,9 @@ def test_phase6_scoped_prompt_carries_the_whole_change_hunks(
 def test_phase6_blocks_name_the_id_minted_for_their_call(
     world: World, monkeypatch: pytest.MonkeyPatch, block: str
 ) -> None:
-    """Criteria 10, 12 and 13. Planted fault (STAGE2_PLANT_FAULT=1): a block names another minted id. A first
-    verdict that stands after a failed save or a failed or malformed retry names the verdict call's id."""
+    """Criteria 10, 12 and 13. Planted fault (STAGE2_PLANT_FAULT=1): a block names another minted id; where the
+    first verdict stands after a failed save or a failed or malformed retry, the block names the retry id. A first
+    verdict that stands there names the verdict call's id."""
     if block == "save-failed":
 
         def failing_save(*_args: object, **_kwargs: object) -> str:
@@ -40368,13 +40369,25 @@ def test_phase6_blocks_name_the_id_minted_for_their_call(
         monkeypatch.setattr(stage2, "save_answer_evidence", failing_save)
     minted = iter(f"{n:012x}" for n in range(1, 20))
 
+    first, second = f"{1:012x}", f"{2:012x}"
+    standing_first = block in ("save-failed", "retry-failed", "retry-malformed")
+
     def mint() -> str:
-        if plant_requested():
+        if plant_requested() and not standing_first:
             next(minted)
         return next(minted)
 
     monkeypatch.setattr(stage2, "phase6_call_id", mint)
-    first, second = f"{1:012x}", f"{2:012x}"
+    if plant_requested() and standing_first:
+        real_replacement = stage2.language_replacement
+
+        def names_retry_id(ctx, answer, rows_, call_id, notices):
+            result = real_replacement(ctx, answer, rows_, call_id, notices)
+            if result[3] is None:  # the first verdict stands: the fault names the retry's id instead
+                return result[0], result[1], second, None
+            return result
+
+        monkeypatch.setattr(stage2, "language_replacement", names_retry_id)
     answers = {
         "verdict": [opus(rows(1))],
         "replaced": [opus(GERMAN_ANSWER), opus(ENGLISH_ANSWER)],
@@ -40440,14 +40453,30 @@ def bare_answer(findings: list[str]) -> str:
 def test_phase6_language_retry_is_one_fresh_call_with_the_first_answer(
     world: World, monkeypatch: pytest.MonkeyPatch, save: str
 ) -> None:
-    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): the retry prompt drops the first answer, or a failed
-    save does not fail."""
-    if save == "save-fails" and not plant_requested():
+    """Criterion 10. Planted fault (STAGE2_PLANT_FAULT=1): the retry prompt drops the first answer, or a retry is
+    still called after a failed save."""
+    if save == "save-fails":
 
         def failing_save(*_args: object, **_kwargs: object) -> str:
             raise stage2.CallFailed("disk full")
 
         monkeypatch.setattr(stage2, "save_answer_evidence", failing_save)
+    if save == "save-fails" and plant_requested():
+        real_replacement = stage2.language_replacement
+
+        def retries_anyway(ctx, answer, rows_, call_id, notices):
+            result = real_replacement(ctx, answer, rows_, call_id, notices)
+            stage2.run_work_model(
+                ctx,
+                stage2.LANGUAGE_REMINDER + answer,
+                stage2.OPUS_REVIEW,
+                writable=False,
+                verb="review",
+                allow_empty=True,
+            )
+            return result
+
+        monkeypatch.setattr(stage2, "language_replacement", retries_anyway)
     elif plant_requested():
         real = stage2.run_work_model
 
@@ -40606,8 +40635,8 @@ def test_phase6_refused_language_retry_writes_nothing(world: World, monkeypatch:
 def test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): the diff is dropped from the marks prompt, or the marks
-    prompt carries a diff recomputed after the verdict and the release."""
+    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): the marks prompt carries a diff recomputed after the
+    verdict and the release, which differs from the diff the verdict call read."""
     if plant_requested():
         real = stage2.run_work_model
 
