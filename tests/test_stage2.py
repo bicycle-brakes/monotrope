@@ -40354,11 +40354,18 @@ def test_phase6_scoped_prompt_carries_the_whole_change_hunks(
     assert line in whole, f"the whole-change diff lacks {line}"
 
 
-@pytest.mark.parametrize("block", ["verdict", "replaced", "rejected"])
+@pytest.mark.parametrize("block", ["verdict", "replaced", "rejected", "save-failed", "retry-failed", "retry-malformed"])
 def test_phase6_blocks_name_the_id_minted_for_their_call(
     world: World, monkeypatch: pytest.MonkeyPatch, block: str
 ) -> None:
-    """Criteria 12 and 13. Planted fault (STAGE2_PLANT_FAULT=1): a block names another minted id."""
+    """Criteria 10, 12 and 13. Planted fault (STAGE2_PLANT_FAULT=1): a block names another minted id. A first
+    verdict that stands after a failed save or a failed or malformed retry names the verdict call's id."""
+    if block == "save-failed":
+
+        def failing_save(*_args: object, **_kwargs: object) -> str:
+            raise stage2.CallFailed("disk full")
+
+        monkeypatch.setattr(stage2, "save_answer_evidence", failing_save)
     minted = iter(f"{n:012x}" for n in range(1, 20))
 
     def mint() -> str:
@@ -40372,6 +40379,9 @@ def test_phase6_blocks_name_the_id_minted_for_their_call(
         "verdict": [opus(rows(1))],
         "replaced": [opus(GERMAN_ANSWER), opus(ENGLISH_ANSWER)],
         "rejected": [opus("not a verdict")],
+        "save-failed": [opus(GERMAN_ANSWER)],
+        "retry-failed": [opus(GERMAN_ANSWER), {"stdout": "", "exit": 1}],
+        "retry-malformed": [opus(GERMAN_ANSWER), opus("Nothing to add.")],
     }
     world.script(claude=answers[block])
     commit_review_findings(world)
@@ -40527,21 +40537,39 @@ def test_phase6_verdict_steps_record_each_failure(world: World, monkeypatch: pyt
         code = world.run("review")
         return code, len(world.calls("claude")) - before
 
+    # A loop record stands through the failures: none of them releases it or marks a row.
+    world.write_record([("L1-1", "taken — test_a", "no")])
+
+    def assert_unreleased() -> None:
+        assert stage2.RELEASE_HEADING not in world.text(), "a release followed the failure"
+        assert world.record().exists(), "the loop record was released"
+        assert "review (loop marks)" not in world.text(), "a marks call followed the failure"
+
     # A failed verdict call: the call line stands alone, and no retry follows.
     assert attempt({"stdout": "", "exit": 1}) == (1, 1)
     text = world.text()
     assert ": review · " in text
     assert "## Phase 6" not in text and "## Rejected phase-6 answer" not in text
+    assert_unreleased()
 
     # A malformed first answer: one rejected block, no retry.
     assert attempt(opus("I could not review this.")) == (1, 1)
     text = world.text()
     assert text.count("## Rejected phase-6 answer") == 1 and not re.search(r"^## Phase 6", text, re.M)
+    assert_unreleased()
 
     # A tree changed during the call: no verdict.
     assert attempt(opus(rows(1), plant={"src/tracked.py": "A = 2\n"})) == (1, 1)
     assert not re.search(r"^## Phase 6", world.text(), re.M), "a verdict followed a changed tree"
+    assert_unreleased()
     git(world.root, "checkout", "--quiet", "--", "src/tracked.py")
+
+    # A tree changed during the language retry: no verdict and no release.
+    assert attempt(opus(GERMAN_ANSWER), opus(ENGLISH_ANSWER, plant={"src/tracked.py": "A = 3\n"})) == (1, 2)
+    assert not re.search(r"^## Phase 6", world.text(), re.M), "a verdict followed a tree changed during the retry"
+    assert_unreleased()
+    git(world.root, "checkout", "--quiet", "--", "src/tracked.py")
+    world.record().unlink()
 
     # A failed retry: the first verdict stands with its notice.
     assert attempt(opus(GERMAN_ANSWER), {"stdout": "", "exit": 1}) == (0, 2)
@@ -40578,13 +40606,14 @@ def test_phase6_refused_language_retry_writes_nothing(world: World, monkeypatch:
 def test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): the diff is dropped from the marks prompt."""
+    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): the diff is dropped from the marks prompt, or the marks
+    prompt carries a diff recomputed after the verdict and the release."""
     if plant_requested():
         real = stage2.run_work_model
 
         def without_diff(ctx, prompt, *args, **kwargs):
             if prompt.startswith(stage2.MARK_FORMAT):
-                prompt = prompt.replace("## The diff", "")
+                prompt = prompt.replace("+MARKED = 1", "+MARKED = 1\n+Phase 6 verdict: recomputed after the release")
             return real(ctx, prompt, *args, **kwargs)
 
         monkeypatch.setattr(stage2, "run_work_model", without_diff)
@@ -40601,11 +40630,52 @@ def test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff(
     assert "- L1-1 [" in prompt, "a released row is missing"
     verdict = prompt.partition("The verdict:\n\n")[2].partition(f"\n\n{stage2.WHOLE_CHANGE_SCOPE}")[0]
     assert verdict == ENGLISH_ANSWER, "the verdict section carries more or less than the reviewer's answer"
+    verdict_diff = (
+        prompt_of(calls[0])
+        .partition("\n## The diff\n\n")[2]
+        .partition(f"\n\n{stage2.PHASE6_MECHANISM_ANSWER_FORMAT}")[0]
+    )
+    marks_diff = prompt.partition("\n## The diff\n\n")[2].partition("\n\nThe loop rows:\n")[0]
+    assert "+MARKED = 1" in verdict_diff
+    assert marks_diff == verdict_diff, "the marks prompt carries another diff than the verdict call read"
 
     def block(text: str) -> str:
         return text[text.index("## Phase 6 — ") : text.index(stage2.RELEASE_HEADING)]
 
     assert block(marks["findings"]) == block(world.text()), "the marks call changed the verdict block"
+
+
+def test_phase6_scoped_recheck_marks_prompt_carries_scope_and_diff(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 11. Planted fault (STAGE2_PLANT_FAULT=1): the marks prompt of a scoped re-check carries the
+    whole-change scope instruction."""
+    if plant_requested():
+        real = stage2.run_work_model
+
+        def whole_scope(ctx, prompt, *args, **kwargs):
+            if prompt.startswith(stage2.MARK_FORMAT):
+                prompt = prompt.replace(SCOPED_START, stage2.WHOLE_CHANGE_SCOPE)
+            return real(ctx, prompt, *args, **kwargs)
+
+        monkeypatch.setattr(stage2, "run_work_model", whole_scope)
+    world.write_record([("L1-1", "taken — test_a", "no")])
+    scope_world(world)
+    world.script(claude=[opus(rows(1)), opus("L1-1: agree")])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    verdict_call, marks_call = world.calls("claude")
+    verdict_prompt, marks_prompt = prompt_of(verdict_call), prompt_of(marks_call)
+    assert SCOPED_START in verdict_prompt and stage2.WHOLE_CHANGE_SCOPE not in verdict_prompt, "not a scoped review"
+    assert marks_prompt.startswith(stage2.MARK_FORMAT)
+    assert SCOPED_START in marks_prompt, "the marks prompt lacks the scope instruction of the scoped re-check"
+    assert stage2.WHOLE_CHANGE_SCOPE not in marks_prompt, "the marks prompt carries the whole-change scope"
+    verdict_diff = verdict_prompt.partition("\n## The diff\n\n")[2].partition(
+        f"\n\n{stage2.PHASE6_MECHANISM_ANSWER_FORMAT}"
+    )[0]
+    marks_diff = marks_prompt.partition("\n## The diff\n\n")[2].partition("\n\nThe loop rows:\n")[0]
+    assert "Commit " in marks_diff and "+value = 2" in marks_diff, "the repair commit's diff is missing"
+    assert marks_diff == verdict_diff, "the marks prompt carries another diff than the verdict call read"
 
 
 @pytest.mark.parametrize("case", ["refused", "failed", "partial", "empty"])
@@ -40689,10 +40759,11 @@ def night_rule_one(text: str) -> str:
 
 
 def test_night_rule_parks_the_lane_on_a_spent_claude_budget() -> None:
-    """Criterion 19. Planted fault (STAGE2_PLANT_FAULT=1): the lane ends the run instead of going on."""
+    """Criterion 19. Planted fault (STAGE2_PLANT_FAULT=1): a model the short denylist does not list takes a
+    covered step as a substitute."""
     rule = night_rule_one((REPO_ROOT / "docs" / "WORKFLOW.md").read_text(encoding="utf-8"))
     if plant_requested():
-        rule = rule.replace("goes on when the window renews", "ends the night run")
+        rule = rule.replace("This rule does not cover", "Pi takes the step instead. This rule does not cover")
     for needle in (
         "draft, implement, repair or phase-6 step",
         "budget window is spent",
@@ -40704,6 +40775,15 @@ def test_night_rule_parks_the_lane_on_a_spent_claude_budget() -> None:
     for forbidden in ("Codex", "Sonnet", "Haiku", "Opus 5", "GLM", "DeepSeek"):
         assert forbidden not in rule, forbidden
     assert rule.count("spec review") == 1
+    # The part before the spec-review exclusion names no model at all, the spec review's own Pi and Opus
+    # excepted: no listed or unlisted model takes a covered step.
+    covered = rule.partition("This rule does not cover")[0]
+    named = re.findall(
+        r"\b(?:Codex|Sonnet|Haiku|Opus|Fable|GLM|DeepSeek|Pi|Gemini|Flash|Kimi|Qwen|Grok|GPT|Llama|Mistral|Ember)\b",
+        covered,
+        re.I,
+    )
+    assert not named, f"rule 1 names a substitute model for a covered step: {named}"
 
 
 def phase6_route_places() -> dict[str, tuple[str, str]]:

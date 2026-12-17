@@ -2283,7 +2283,12 @@ round is refused and the maintainer decides what continues.
 
 The phase-6 reviewer writes its verdict first: the table, and under it the line
 `Phase 6 verdict: <reviewer> <session>, <date>` (the runner writes it for its
-own call; an Opus reviewer by hand writes its own). Only then does
+own call; an Opus reviewer by hand writes its own). A block written by hand
+takes the runner's form: the heading `## Phase 6 — Opus 5.5, <date>`, the
+table, exactly one line `Reviewed commit: <full sha of the reviewed head>`, and
+the verdict line; when the reviewer found nothing, the table is replaced by the
+line `<reviewer> reported no finding.` (for example `Opus reported no
+finding.`), so `scripts/enqueue_pr.py` reads it like a runner verdict. Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
 `disagree — <reason>`. The mark judges the row's recorded disposition, its
@@ -2830,9 +2835,10 @@ Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
 
 ### Night runs
 
-A night run works its queue alone and sequentially; two standing rules
-(maintainer, 2026-10-26; bead coding-harness-yuw.4) keep it moving where a
-day session would ask:
+A night run works its queue alone and sequentially; standing rules, each
+carrying its own date (rule 1 replaced the rule of 2026-10-26, bead
+coding-harness-yuw.4, on 2026-12-15), keep it moving where a day session would
+ask:
 
 1. **A spent Claude budget:** when the Claude call of a draft, implement,
    repair or phase-6 step fails because the plan's budget window is spent,

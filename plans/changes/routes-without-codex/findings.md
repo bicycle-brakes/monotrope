@@ -794,3 +794,47 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Loop restarted: 2026-12-17 after round 5 — decisions.md#Q-6 and #Q-7: 1b starts its own loop run
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1741 files, 8387 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1741 files, 8388 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1741 files, 8388 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1741 files, 8388 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1741 files, 8388 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1741 files, 8388 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1741 files, 8388 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1741 files, 8389 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1741 files, 8389 commits, 12 rules.
+
+Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1741 files, 8389 commits, 12 rules.
+
+Runner restoration, 2026-12-17: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged
