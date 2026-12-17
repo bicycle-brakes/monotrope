@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-16
 last_reviewed: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 supersedes: null
 superseded_by: null
 bead: coding-harness-mwzv.10
@@ -27,7 +27,8 @@ is not known, the field says so instead of supplying it.
 On 2026-12-16 the provider replaced the free id `muse-ember-1.1-free` with the
 paid `muse-ember-1.1` (research.md, "The catalog change of 2026-12-16"). Q-1
 to Q-4 and Q-7 were answered before that was known; each record says what of
-it still holds. Q-8 is open.
+it still holds. Q-8 is his answer of 2026-12-18, relayed by the orchestrating
+session.
 
 ## Q-1 · Ember may read the repository on a fixed seat
 
@@ -186,22 +187,26 @@ cost value and the read tools departs from no ADR 0021 decision (research.md,
 "ADR text the change touches"). The question is put again with the new facts
 as Q-8.
 
-## Q-8 · Does the fixed seat 2 need ADR text?
+## Q-8 · Ember's terms are enough, and ADR 0030 gets the fixed seat
 
-asked: 2026-12-16
-answer:
-answered_by:
-status: open
+asked: 2026-12-18
+answer: "Ja, vorbereiten"
+answered_by: maintainer
+status: answered
 context: |
-  Topic: ADR 0030 (focused review) says each lens seats DeepSeek and "one challenger drawn at random, with a recorded seed, from the reachable models"; a fixed Ember on seat 2 is no longer a random draw among models.
-  Intention: your answer "Ja, 0021 jetzt anpassen" was given while Ember was free; for the paid Ember ADR 0021 needs no change, and the only ADR text the fixed seat touches is ADR 0030 decision 2.
-  Today: seat 2 is a seeded random pick from 17 paid models; ADR 0030 decision 7 lets the review_loop declaration own the seating.
-  Repository change: with the recommendation, this change also proposes a short amendment of ADR 0030 decision 2 (the challenger is drawn from the declared pool; a pool of one model fixes the seat), in the same decision pull request; with option B no ADR file changes.
-  Architecture change: none in the code beyond this change; the shadow calibration then compares DeepSeek with one fixed challenger instead of many.
-  Options:
-    A (recommended): amend ADR 0030 decision 2 in this change. Downside: the decision pull request also carries ADR text, and the change owes five interview answers (Q-1 to Q-7 meet that).
-    B: no ADR edit; decision 7 already lets the declaration fix the seat. Downside: ADR 0030's text keeps saying "drawn at random" while seat 2 is fixed.
-  Question: Ja (accept A), or B?
+  Topic: whether the terms of the paid muse-ember-1.1 are enough for lens seat 2, and whether the fixed seat is written into ADR 0030 as a decision pull request.
+  Intention: the only held terms reading named the free id; ADR 0030 decision 2 says the seat-2 challenger is "drawn at random"; the earlier ADR answer (Q-7) was given under the free-id facts.
+  Today: no terms record for muse-ember-1.1; seat 2 is a random draw from 17 paid models.
+  Shown as relayed by the orchestrating session: the Go docs page https://opencode.ai/docs/console/go/, fetched 2026-12-17 by a web-fetch sub-agent and not read by the orchestrating session itself, has the row "| Muse Ember 1.1 | 30 days |" and the note "Muse Ember 1.1: No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta's Geographic Use Policy"; the page names no hosting provider and no per-model request count. The maintainer's answer as relayed: 30 days retention without training is enough; prepare the ADR 0030 amendment as a decision pull request; Ember reviews nothing until he has merged it.
+  Repository change: a muse-ember-1.1 record in model-endpoints.yaml and an amendment of ADR 0030 decision 2, in one decision pull request.
+  Architecture change: seat 2 becomes a fixed challenger from a one-member pool; the shadow calibration compares two fixed seats.
+  Question (as relayed): is 30 days of retention without training enough for Ember, and shall the amendment be prepared?
+
+In the context of a paid Ember whose terms keep requests for 30 days and do
+not train on them, facing an ADR that describes seat 2 as a random draw, we
+decided to admit Ember's terms and amend ADR 0030 decision 2 in a decision pull
+request, to achieve a fixed seat the ADR states, accepting 30 days of retention
+by the provider and that Ember reviews nothing before the merge. — 2026-12-18
 
 ## Recorded for information (no defensible alternative)
 

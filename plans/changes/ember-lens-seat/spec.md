@@ -3,8 +3,8 @@ title: "Spec — ember-lens-seat"
 status: draft
 implementation_status: none
 date: 2026-12-16
-last_reviewed: 2026-12-16
-updated: 2026-12-16
+last_reviewed: 2026-12-18
+updated: 2026-12-18
 supersedes: null
 superseded_by: null
 bead: coding-harness-mwzv.10
@@ -24,8 +24,7 @@ After this change every lens of the review loop's focused round seats
 DeepSeek V4.1 Flash on seat 1 and the paid OpenCode Go model `muse-ember-1.1`
 ("Ember") on seat 2, and the lens substitutes take seat 2 whenever Ember is not
 reachable (bead coding-harness-mwzv.10). Research: `research.md`. Decisions:
-`decisions.md` (Q-1 to Q-7 answered; Q-8 open). The ADR claim in the header
-follows the recommendation of Q-8 and is dropped with option B.
+`decisions.md` (Q-1 to Q-8 answered).
 
 ## Problem
 
@@ -119,11 +118,11 @@ the registry, no code. After this change:
 ## Definition of Done
 
 - `verify` green.
-- Moved in the same pull request: `model-endpoints.yaml` (the held lines
-  below, written by the orchestrator); `docs/WORKFLOW.md`, section "The review
-  loop (phase 4b)" (one sentence: a one-member challenger pool fixes seat 2);
-  with Q-8 option A, the ADR 0030 amendment below (written by the
-  orchestrator).
+- Moved in the same pull request: `model-endpoints.yaml` (the
+  `challenger_pool` line, written by the orchestrator); `docs/WORKFLOW.md`,
+  section "The review loop (phase 4b)" (one sentence: a one-member challenger
+  pool fixes seat 2). The record and the ADR 0030 amendment merge first, in
+  their own decision pull request.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull
   request's file list.
 - Bead: the pull request closes `coding-harness-mwzv.10`, and its last commit
@@ -132,93 +131,31 @@ the registry, no code. After this change:
 - Special runs: one `prepare-loop` after the decision edit that lists
   `muse-ember-1.1` reachable, its job id in the pull request body.
 
-## Held lines for the decision pull request
+## Held lines
 
-`model-endpoints.yaml` and `docs/adr/` are human-decided. The orchestrator
-writes these lines after the accepted implement attempt; the maintainer's
-merge decides them. Values in `<…>` come from the maintainer's terms reading
-and are not filled in by an agent.
+`model-endpoints.yaml` and `docs/adr/` are human-decided. They move in two
+decision pull requests:
 
-1. `endpunkte[opencode-go].modelle_terms`, a new record after `hy4-flash`:
-
-   ```yaml
-      # Ember holds lens seat 2 (maintainer 2026-12-16, plans/changes/ember-lens-seat Q-6).
-      muse-ember-1.1:
-        purposes: [review_ladder, flash]
-        gelesen: "<YYYY-MM-DD of the terms reading>"
-        valid_until: "<gelesen plus 30 days, or the end date the source states>"
-        quelle: "<URL, and the row and note quoted verbatim, who read it and how>"
-        aufbewahrung: "<retention as the source states it>"
-        training: "Not used"
-        anfragen_5h: 165000
-        anfragen_gelesen: "2026-12-16"
-        anfragen_quelle: "Go console, https://opencode.ai/console/go, row 'Muse Ember 1.1 Neu 41.200 165.000 60 $ 240 $' read and pasted by the maintainer 2026-12-16, who states 165,000 requests per 5 hours (plans/changes/ember-lens-seat Q-5); the row's other values are not explained"
-   ```
-
-   `training: "Not used"` stands only if the source says the requests are not
-   used for training; otherwise the record is not admitted and the change
-   stops.
-
-2. `endpunkte[opencode-go].modelle_terms.qwen3.7-plus`, two lines after its
-   `purposes` line:
-
-   ```yaml
-        uebersprungen: "2026-12-15"
-        grund: "switched off in the Go console (seen by the maintainer 2026-12-15); prepare-loop got 403 \"Model access is disabled\" on 2026-12-15 and 2026-12-16; marked on the maintainer's word (plans/changes/ember-lens-seat, bead coding-harness-mwzv.10)"
-   ```
-
-3. `review_loop.model_families`, one line at the end of the map:
-
-   ```yaml
-    muse-ember-1.1: meta
-   ```
-
-4. `review_loop.challenger_pool`, the line replaced:
-
-   ```yaml
-  challenger_pool: [muse-ember-1.1]
-   ```
-
-5. With Q-8 option A, `docs/adr/0030-focused-review-with-a-shadow-period.md`
-   gains a dated section after "Validation":
-
-   ```markdown
-   ## Amendment of 2026-12-16 — a fixed challenger
-
-   The maintainer decided on 2026-12-16 that `muse-ember-1.1` holds seat 2 of
-   every lens (plans/changes/ember-lens-seat Q-6). Decision 2 reads from then
-   on: each lens seats the fixed `seat1_model` and one challenger drawn with a
-   recorded seed from the reachable members of the declared challenger pool;
-   a pool of one model fixes the challenger, and the lens substitutes take its
-   place when it is not reachable. Decision 7 is unchanged: the declaration
-   owns the seating. The shadow calibration then compares the fixed seat 1
-   with one fixed challenger.
-   ```
+- **The decision pull request (2026-12-18), before any code:** the
+  `muse-ember-1.1` record with its terms and cost value, its
+  `model_families` line `muse-ember-1.1: meta`, the `qwen3.7-plus` skip, and
+  the fixed-challenger amendment of ADR 0030 — as committed on this branch.
+  After its merge Ember is admitted but sits on no seat: no pool names it.
+- **The seating, with the implementation:** the line
+  `challenger_pool: [muse-ember-1.1]` and the validator rule of criteria 1
+  to 3. They ride together: the line alone would make the policy validator
+  refuse every fresh review-loop run.
 
 The five lens `substitutes` lists, `free_pool` and `free_substitutes` stay as
 they are; `qwen3.7-plus` stays in them, never selected while marked.
 
 ## Open decisions
 
-- **Blocking step for the maintainer — the terms reading of
-  `muse-ember-1.1`.** No held source names the paid id: the Go page reading of
-  2026-12-10 lists only "Muse Ember 1.1 Free" (research.md). He, or the watch
-  session at his word, reads the "Privacy" section of
-  `https://opencode.ai/docs/console/go/` for a row naming the paid Muse Ember
-  1.1 and its note (retention; whether requests are used for training), or the
-  console's model catalog for `muse-ember-1.1` (`training`, `zdr`). The record
-  wants `gelesen`, `valid_until`, `quelle` (URL plus the quoted row and
-  note), `aufbewahrung` and `training` (only "Not used" admits it).
-- **[DECISION] Q-8 — ADR text for the fixed seat** (`decisions.md#Q-8`).
-  Recommendation: option A, amend ADR 0030 decision 2 in this change. If you
-  say "yes": held line 5 is written and the header claims the ADR file. What
-  is lost with B: a decision pull request without ADR text. Downside you
-  accept: A — a larger decision pull request; B — ADR 0030 keeps saying
-  "drawn at random" while seat 2 is fixed.
 - **[DETAIL] Fixed seat through a one-member pool.** The draw already reads
   `challenger_pool`; one member fixes it and keeps the swap at one line.
 - **[DETAIL] Purposes `review_ladder` and `flash` only.** The admission rule
   needs both together; Ember's request value would put it first on research
   seats if `research` were added, which nobody asked for.
 - **[DETAIL] Family `meta`.** As the bead records it; the Pi bundle lists
-  `muse-ember-1.1` under provider `meta` as well.
+  `muse-ember-1.1` under provider `meta`, and the Go page ties its
+  availability to Meta's Geographic Use Policy.
