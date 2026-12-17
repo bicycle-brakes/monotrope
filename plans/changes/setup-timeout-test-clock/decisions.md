@@ -53,3 +53,4 @@ The third and last reviewed round: three Opus rows, none a BLOCKER. S-9 and S-10
 ## Loop record corrections
 
 [DETAIL] L1-3 (review-loop round 1, taken — not a test): its Origin cell in the local loop record was changed from `change` to `base` by the orchestrating session by hand on 2026-12-17, under the maintainer's standing consent of 2026-12-16 for setting a taken row's Origin to `base` while no repair round has run in the loop (until bead coding-harness-mwzv.14 is merged); no repair had run, one cell changed — 2026-12-17
+[DETAIL] L2-1 (review-loop round 2, taken — guard test): its Origin cell in the local loop record was changed from `change` to `base` by the orchestrating session by hand on 2026-12-17, under the maintainer's standing consent of 2026-12-16 for setting a taken row's Origin to `base` while no repair round has run in the loop (until bead coding-harness-mwzv.14 is merged); no repair had run, one cell changed — 2026-12-17
