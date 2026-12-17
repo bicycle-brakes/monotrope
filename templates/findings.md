@@ -121,10 +121,12 @@ The second header is for released rows. The Status words of a stage-2 row are
 <reason>`, `fixed — guard test — tests/<path>::<function>` and `rejected —
 <reason>`; a loop row also reads `taken — <test or criterion>`. A guard repair
 marks Broke a test `yes — guard test — tests/<path>::<function>` in the record,
-without a new column (ADR 0023). Lines:
+without a new column (ADR 0023). Lines (a phase-6 block written before
+2026-12-15 keeps the `codex` session line; a later one has the `opus` form):
 
 ```text
 Reviewer session: codex <id>
+Reviewer session: opus <call id> — a fresh session reviewed: <reason>
 Phase 6 verdict: <reviewer> <session>, <date>
 Stage-2 call, <date>: <verb> · endpoint <endpoint> · model <model> · leak check clean over <n> files, <n> commits, <n> rules.
 ```
