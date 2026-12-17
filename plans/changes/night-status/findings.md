@@ -722,3 +722,19 @@ Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claud
 Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1741 files, 8373 commits, 12 rules.
 
 Runner restoration, 2026-12-17: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/night-status/plan.md, plans/changes/night-status/spec.md — unchanged
+
+## Phase 6 re-check — Opus 5.5 reviewer agent, 2026-12-17
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context, in place of the runner's Codex re-check (the Codex subscription ended on 2026-12-15); it ran no tests and no git. Recorded here by hand by the orchestrating sub-agent from the result the orchestrating session relayed. The per-row `Phase 6` marks of the 38 released loop rows are still not entered; the maintainer decides how (`decisions.md`, `[DETAIL]` of 2026-12-17).
+
+What it checked, by reading: row P6-6 and its repair at head `da43b11af`. The recording sub-agent narrowed P6-6's Where cell to `scripts/jobs.py:899` after the runner refused the first repair attempt for listing four places; the re-check judged every ps-probe path of `wait`, not only that place: the named job, no id over several jobs, the first and the final reading, and a timeout above 10 seconds. Every probe goes through `jobs.process_start`, capped at the deadline plus `PROBE_GRACE` (1 second; `scripts/jobs.py:82`, `:321-324`, `:916`), so the worst case past the deadline is about 1 second plus the time to end one `ps`; a cut-off probe with a live pid gives exit 3 and the criterion-7 lines, a finished job is never reported running and a running job never lost. The new test would fail without the fix (about 30 and 60 seconds against its 15-second limit) and keeps about 4 seconds of margin on its 6-second assertion. No behaviour outside `wait` changed; `job_containment.process_start` keeps its 10-second default, and `jobs.py` is its only caller. Named assumption: a `ps` in uninterruptible kernel sleep would still block, because `subprocess.run` waits without limit after the kill, as before the repair. Not covered by the test: a timeout above `PROBE_SECONDS` and three or more jobs. Observation, no finding: `_probe_deadline` is module-wide state. Bookkeeping: the Where cell's `scripts/jobs.py:899` is `def wait` at the reviewed commit `93dd12d91`; at this head it stands at line 909.
+
+Row P6-6 is resolved; it reported no new finding above NIT. Its one NIT, and how it is settled:
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| N-4 | NIT | MAINT | fix-r3 | scripts/jobs.py:912, scripts/jobs.py:913 | The docstring of `wait` says a `ps` probe is abandoned when the timeout passes; the cutoff is one second later, at the deadline plus `PROBE_GRACE`. | opus-5.5-reviewer-agent | rejected — accepted wording remainder, named in the pull request body (orchestrating session, 2026-12-17) |  |
+
+Reviewed commit: da43b11afa9ef77c17bf9a3776c349896bb699e6
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
