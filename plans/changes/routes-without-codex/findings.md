@@ -684,3 +684,26 @@ Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claud
 Stage-2 call, 2026-12-17: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1741 files, 8371 commits, 12 rules.
 
 Runner restoration, 2026-12-17: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged
+
+Note, 2026-12-17, for re-check row N2: R1a-3's Status above says the orchestrator "still has to set" `implementation_status: partial` in `spec.md` and `plan.md`; commit 70f9e81da set it by hand after the runner's last attempt and regenerated `plans/INDEX.md`. The Status cell stays as the runner booked it.
+
+## Phase 6 — Opus 5.5 reviewer agent, 2026-12-17
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context as the re-check after the first phase-6 block of this day; it ran no tests and had no git access. Scope: rows R1a-1 to R1a-4 and the diff 9daa02b96..70f9e81da. Recorded here by hand by the orchestrating sub-agent from the result the orchestrating session relayed; the reviewer's two new notes are rows N1 and N2 below. The reviewer labelled N1 `TEST` and N2 `DOC`; the table uses the template's two dimensions.
+
+What it found: R1a-1 to R1a-4 resolved, and the change to `scripts/check_review_formalities.py` correct and in scope; no BLOCKER and no MAJOR, two MINOR notes.
+
+- R1a-1: every producer that feeds `_diff_header_paths` or `diff_header_path` is pinned (`change_diff` at `scripts/stage2.py:8364`, its `--no-index` branch included; `phase6_diff`'s `diff-tree` at `scripts/stage2.py:6605`; `scripts/check_review_formalities.py:186`; `free_diff` for consistency), and each of the four test cases would fail without the flags (reasoned, not run). `_diff_header_paths` still returns no path silently (`scripts/stage2.py:8409-8410`), reachable only through a `focused_input` stored before the fix by a user with such a config: defence in depth, optional hardening. That the flags override the three config keys it reasoned from git's documented behaviour, not measured; the measurement in the first block of this day (git 2.56.0) agrees.
+- R1a-2 resolved at `docs/WORKFLOW.md:799-800`; R1a-3 at `spec.md:4`, `plan.md:4` and `plans/INDEX.md:1118` and `:1120`; R1a-4 at `scripts/stage2.py:6633-6634`, which matches `plan.md:143`.
+- Noted, not rows: the new test's docstring says "Planted fault" although it is no guard test (`tests/test_stage2.py:40233`), and the wording stays by the orchestrating session's decision; `scripts/check_review_formalities.py:186` lacks `--no-color` and `--no-ext-diff` (there before this change, another mechanism, not measured).
+
+Settled together by the orchestrating session on 2026-12-17, as MINOR rows: N1 is not repaired in 1a and goes to bead coding-harness-mwzv.18 ("check_review_formalities: test that the diff prefix flags hold under user git config", created 2026-12-17), which also carries the `--no-color` note and the sentence at `docs/WORKFLOW.md:2088` that a re-check is "released when no verdict follows". N2 is settled by the dated note above this block, without rewriting R1a-3's Status cell. The Origin `fix-r2` of both rows is the recording sub-agent's reading: the second accepted repair, 6a09928d4, wrote the flags at `scripts/check_review_formalities.py:186` and R1a-3's Status. This settlement stands here and not in `decisions.md`, because after the reviewed commit only record-only commits to this file or `plans/INDEX.md` may follow (`scripts/enqueue_pr.py`, `commit_problems`).
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| N1 | MINOR | MAINT | fix-r2 | scripts/check_review_formalities.py:186 | No test sets a diff-prefix config for this gate or fails without its `--src-prefix=a/ --dst-prefix=b/` flags. Mechanism: gate-prefix-flags-untested | opus-5.5-reviewer-agent | rejected — follow-up: bead coding-harness-mwzv.18, a test that the diff prefix flags of check_review_formalities hold under user git config; not repaired in 1a by the orchestrating session's decision of 2026-12-17 |  |
+| N2 | MINOR | MAINT | fix-r2 | plans/changes/routes-without-codex/findings.md:658 | R1a-3's Status still says the orchestrator "still has to set" `implementation_status: partial`, although commit 70f9e81da did it. Mechanism: stale-booking-text | opus-5.5-reviewer-agent | fixed — not a test — a dated note of 2026-12-17 above this block records that 70f9e81da set the field by hand; R1a-3's Status cell stays as the runner booked it |  |
+
+Reviewed commit: 70f9e81da7b6708139ee97fc6d4dc332cb7b39f5
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
