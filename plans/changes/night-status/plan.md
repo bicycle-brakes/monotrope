@@ -108,14 +108,6 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: The Codex subscri
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
-## Runner route — 2026-12-16
-
-Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
-
-## Runner route — 2026-12-17
-
-Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
-
 ## Runner route — 2026-12-17
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
