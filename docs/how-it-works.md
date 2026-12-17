@@ -76,7 +76,7 @@ only framework content goes to them:
 | Review loop (4b) | Pi: a fresh run reviews focused lenses, then at most one free second round; a legacy run keeps its free and Flash swarms and paid ladder | active; a legacy run at most two rounds, a focused run as `review_loop` configures |
 | Implement (4) | Sonnet 5.5, with one fresh Codex retry after a failed check | active |
 | Repair the findings the orchestrator takes | Codex; Sonnet 5.5 after two failed checks | active |
-| Final review (6) | Codex, in a fresh read-only session | active |
+| Final review (6) | Opus 5.5 (Anthropic), in a fresh read-only call | active |
 
 - **Codex** is OpenAI's coding model. The runner calls it.
 - **Pi** is the agent program the repository pins for the review loop

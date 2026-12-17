@@ -1113,6 +1113,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-where-form/plan.md`](changes/review-loop-where-form/plan.md) | draft | partial | 2026-12-16 | coding-harness-76os |
 | [`changes/review-loop-where-form/research.md`](changes/review-loop-where-form/research.md) | draft | none | 2026-12-16 | coding-harness-76os |
 | [`changes/review-loop-where-form/spec.md`](changes/review-loop-where-form/spec.md) | draft | partial | 2026-12-16 | coding-harness-76os |
+| [`changes/routes-without-codex/decisions.md`](changes/routes-without-codex/decisions.md) | draft | none | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/findings.md`](changes/routes-without-codex/findings.md) | draft | none | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/plan.md`](changes/routes-without-codex/plan.md) | draft | partial | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/research.md`](changes/routes-without-codex/research.md) | draft | none | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/spec.md`](changes/routes-without-codex/spec.md) | draft | partial | 2026-12-15 | coding-harness-363r.7 |
 | [`changes/ruff-cache-ignored/decisions.md`](changes/ruff-cache-ignored/decisions.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/findings.md`](changes/ruff-cache-ignored/findings.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/plan.md`](changes/ruff-cache-ignored/plan.md) | draft | done | 2026-12-14 | coding-harness-dt11 |

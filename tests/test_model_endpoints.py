@@ -755,20 +755,17 @@ def test_no_old_reviewer_remark_claims_a_review_phase() -> None:
     assert _remark_problems(planted, glm) == ["codex: the draft"]
     planted = codex.replace("the spec review (phase 2a) moved to Opus 5.5", "keeps the spec review")
     assert _remark_problems(planted, glm) == ["codex: 2a's move"]
-    planted = codex.replace(
-        "and for the review (phase 6) of `bounded`, `feature` and `architectural` changes,",
-        "and for nothing else,",
-    )
+    planted = codex.replace("the review (phase 6) moved to", "nothing else moved to")
     assert _remark_problems(planted, glm) == ["codex: the review"]
     planted = glm.replace("stage2.py draft", "stage2.py sketch")
     assert _remark_problems(codex, planted) == ["glm: the work verbs"]
 
 
 def test_no_remark_routes_the_spec_review_to_codex() -> None:
-    """Criterion 36: the ladder's remark sends 2a to Opus 5.5 and 6 to Codex — 2a no longer to Codex."""
+    """Criterion 36: the ladder's remark sends 2a and 6 to Opus 5.5 — neither to Codex."""
     remark = " ".join(_endpunkt("opencode-go")["bemerkung"].split())
     assert "the spec review (phase 2a) runs on Opus 5.5" in remark
-    assert "the review (phase 6) on Codex" in remark
+    assert "since 2026-12-15 the review (phase 6) does too" in remark
     assert "spec review (phase 2a) stays with Codex" not in remark
     planted = remark.replace("runs on Opus 5.5", "stays with Codex", 1)
     assert "spec review (phase 2a) stays with Codex" in planted, "the planted fault is the old routing"

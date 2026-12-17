@@ -831,7 +831,7 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
     routes(
         "review",
         registry.step("review"),
-        [route(getattr(stage2, call.args[2].id), stage2.CODEX_EFFORTS["review"]) for call in review_calls],
+        [route(getattr(stage2, call.args[2].id), getattr(stage2, call.args[2].id)[2]) for call in review_calls],
     )
     loop = registry.step("review_loop")
     same(
@@ -908,7 +908,7 @@ def test_draft_parity_detects_removed_active_route(monkeypatch: pytest.MonkeyPat
     [
         ("explore", "        endpoint = HAIKU\n"),
         ("spec_review", "run_fallback_review(\n"),
-        ("_review_verdict", '    begin_call(ctx, "review", CODEX, prompt, reason=scope_note)\n'),
+        ("_review_verdict", '    begin_call(ctx, "review", OPUS_REVIEW, prompt, reason=scope_note)\n'),
         ("implement", '            (CODEX, None, "codex", "first implement post-run check failed"),\n'),
         ("repair", '            (CODEX, None, "codex-repair", "first Codex post-run check failed"),\n'),
     ],

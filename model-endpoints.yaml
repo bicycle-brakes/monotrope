@@ -171,11 +171,11 @@ endpunkte:
       maintainer's ChatGPT subscription — any other way in is not covered.
       Used for drafting spec, design and plan (phases 2, 2b and 3) through
       `stage2.py draft` and repairing taken findings through `stage2.py repair`
-      (ADR 0017), writing in the CLI's workspace-write sandbox, and for
-      the review (phase 6) of `bounded`, `feature` and `architectural` changes,
-      through `python3 scripts/stage2.py`; the spec review (phase 2a) moved to
+      (ADR 0017), writing in the CLI's workspace-write sandbox, through
+      `python3 scripts/stage2.py`; the spec review (phase 2a) moved to
       Opus 5.5 (ADR 0016) and the review loop (phase 4b) moved to
-      `opencode-go` (ADR 0011). OpenAI states that
+      `opencode-go` (ADR 0011). On 2026-12-15 the review (phase 6) moved to
+      Opus 5.5 as well (change routes-without-codex). OpenAI states that
       it processes and stores
       personal-plan data in the United States and wherever its affiliates and
       service providers are, and personal plans get no region choice (search
@@ -543,7 +543,7 @@ endpunkte:
       session`, ADR 0012) and, since ADR 0020, the research swarm's Go calls
       declared below (finders, repository-topic and online seats, free seats;
       their number per run grows with the free seats) run here; the spec review (phase
-      2a) runs on Opus 5.5 and the review (phase 6) on Codex — through
+      2a) runs on Opus 5.5, and since 2026-12-15 the review (phase 6) does too — through
       `python3
       scripts/stage2.py` and Pi at the version the runner pins — the exact
       version `tools/pi/package.json` declares, the repository's own install
