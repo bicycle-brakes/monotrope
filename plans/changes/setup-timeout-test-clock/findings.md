@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-16
 created: 2026-12-16
 last_reviewed: 2026-12-16
-updated: 2026-12-17
+updated: 2026-12-18
 supersedes: null
 superseded_by: null
 bead: coding-harness-bxxt.25
@@ -128,3 +128,7 @@ Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8381 commits, 12 rules.
 
 Stage-2 call, 2026-12-17: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1736 files, 8381 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1736 files, 8399 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1736 files, 8399 commits, 12 rules.
