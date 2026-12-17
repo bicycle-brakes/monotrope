@@ -78,6 +78,9 @@ KEEP_SECONDS = 14 * 86400
 RECENT_SECONDS = 86400
 STALE_START_SECONDS = 3 * START_WAIT  # a record still `starting` after this is lost
 POLL_SECONDS = 0.5  # how often `wait` reads the awaited records
+PROBE_SECONDS = 10.0  # the longest one `ps` probe of a process may take
+PROBE_GRACE = 1.0  # how far past its timeout `wait` still lets a `ps` probe run
+_probe_deadline: float | None = None  # set only while `wait --timeout` runs: no `ps` probe outlasts it
 LOG_END_LINES = 20
 LOG_END_CHARS = 4000
 LOG_END_BYTES = 64 * 1024  # `wait` never reads more of a log than this
@@ -310,8 +313,15 @@ def _stamp(epoch: float) -> str:
 
 
 def process_start(pid: int | None) -> str | None:
-    """The start time `ps` reports for `pid` - with the pid, the identity of a process - or None when it is gone."""
-    return job_containment.process_start(pid)
+    """The start time `ps` reports for `pid` - with the pid, the identity of a process - or None when it is gone.
+
+    Under a probe deadline it is also None when `ps` has not answered by then, or when no time is left to ask."""
+    if _probe_deadline is None:
+        return job_containment.process_start(pid, timeout=PROBE_SECONDS)
+    left = _probe_deadline - time.monotonic()
+    if left <= 0:
+        return None
+    return job_containment.process_start(pid, timeout=min(PROBE_SECONDS, left))
 
 
 def alive(pid: int | None, start: str | None) -> bool:
@@ -899,8 +909,19 @@ def _report(job_id: str, record: dict, state: str, out: Callable[[str], None]) -
 def wait(job_id: str | None, timeout: float | None, out: Callable[[str], None] = print) -> int:
     """Block until the named job, or the first of the jobs active now, has ended, and report it.
 
-    Returns the exit status: 0 or 1 for the reported job, 3 when `timeout` seconds pass first."""
+    Returns the exit status: 0 or 1 for the reported job, 3 when `timeout` seconds pass first. A `ps` probe that
+    has not answered by then is abandoned; the job whose process the kernel still knows counts as running."""
+    global _probe_deadline
     deadline = None if timeout is None else time.monotonic() + timeout
+    _probe_deadline = None if deadline is None else deadline + PROBE_GRACE
+    try:
+        return _wait_until(job_id, deadline, out)
+    finally:
+        _probe_deadline = None
+
+
+def _wait_until(job_id: str | None, deadline: float | None, out: Callable[[str], None]) -> int:
+    """The polling loop of `wait`; `deadline` is a `time.monotonic` value or None."""
     if job_id is None:
         awaited = _active_now()
         if not awaited:

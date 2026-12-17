@@ -1423,6 +1423,24 @@ def test_wait_timeout_exits_3_while_the_job_runs(capsys) -> None:
 
 
 @pytest.mark.usefixtures("state")
+@pytest.mark.parametrize("named", [True, False])
+def test_wait_timeout_holds_while_ps_hangs(tmp_path: Path, capsys, monkeypatch, named: bool) -> None:
+    """Fault: a `ps` that does not answer carries wait far past its timeout (criterion 7)."""
+    jobs_awaited = [synthetic("running", started_ago=20)]
+    if not named:
+        jobs_awaited.append(synthetic("running", started_ago=10))
+    hanging = tmp_path / "ps"
+    hanging.write_text("#!/bin/sh\nexec sleep 60\n", encoding="utf-8")
+    hanging.chmod(0o755)
+    monkeypatch.setattr(job_containment, "SYSTEM_PS", str(hanging))
+    argv = [jobs_awaited[0]] if named else []
+    began = time.monotonic()
+    assert bounded_wait(*argv, "--timeout", "1", limit=15) == 3
+    assert 1 <= time.monotonic() - began <= 6
+    assert capsys.readouterr().out.splitlines() == [f"{job_id}  still active" for job_id in jobs_awaited]
+
+
+@pytest.mark.usefixtures("state")
 def test_wait_reports_a_job_whose_log_is_missing(capsys) -> None:
     """Fault: wait raises or changes its exit when the log is gone or not UTF-8, or prints more than the log
     end (criterion 8)."""

@@ -89,11 +89,12 @@ def _run(args: list[str], *, any_status: bool = False, timeout: float = 10.0) ->
     return done.stdout if (any_status or done.returncode == 0) else None
 
 
-def process_start(pid: int | None) -> str | None:
-    """The start time `ps` reports for `pid` - with the pid, the identity of a process - or None when it is gone."""
+def process_start(pid: int | None, *, timeout: float = 10.0) -> str | None:
+    """The start time `ps` reports for `pid` - with the pid, the identity of a process - or None when it is gone
+    or `ps` did not answer within `timeout` seconds."""
     if pid is None or pid <= 0:
         return None
-    text = _norm(_run(["ps", "-o", "lstart=", "-p", str(pid)]) or "")
+    text = _norm(_run(["ps", "-o", "lstart=", "-p", str(pid)], timeout=timeout) or "")
     return text or None
 
 
