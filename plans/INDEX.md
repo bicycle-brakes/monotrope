@@ -1058,6 +1058,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ember-lens-seat/decisions.md`](changes/ember-lens-seat/decisions.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
 | [`changes/ember-lens-seat/research.md`](changes/ember-lens-seat/research.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
 | [`changes/ember-lens-seat/spec.md`](changes/ember-lens-seat/spec.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
+| [`changes/flaky-budget-test/decisions.md`](changes/flaky-budget-test/decisions.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/findings.md`](changes/flaky-budget-test/findings.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/plan.md`](changes/flaky-budget-test/plan.md) | draft | done | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/research.md`](changes/flaky-budget-test/research.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/spec.md`](changes/flaky-budget-test/spec.md) | draft | done | 2026-12-12 | coding-harness-q0l5 |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
@@ -1106,6 +1111,16 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/review-loop-where-form/decisions.md`](changes/review-loop-where-form/decisions.md) | draft | none | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/findings.md`](changes/review-loop-where-form/findings.md) | draft | partial | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/plan.md`](changes/review-loop-where-form/plan.md) | draft | partial | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/research.md`](changes/review-loop-where-form/research.md) | draft | none | 2026-12-16 | coding-harness-76os |
+| [`changes/review-loop-where-form/spec.md`](changes/review-loop-where-form/spec.md) | draft | partial | 2026-12-16 | coding-harness-76os |
+| [`changes/routes-without-codex/decisions.md`](changes/routes-without-codex/decisions.md) | draft | none | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/findings.md`](changes/routes-without-codex/findings.md) | draft | none | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/plan.md`](changes/routes-without-codex/plan.md) | draft | partial | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/research.md`](changes/routes-without-codex/research.md) | draft | none | 2026-12-15 | coding-harness-363r.7 |
+| [`changes/routes-without-codex/spec.md`](changes/routes-without-codex/spec.md) | draft | partial | 2026-12-15 | coding-harness-363r.7 |
 | [`changes/ruff-cache-ignored/decisions.md`](changes/ruff-cache-ignored/decisions.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/findings.md`](changes/ruff-cache-ignored/findings.md) | draft | none | 2026-12-14 | coding-harness-dt11 |
 | [`changes/ruff-cache-ignored/plan.md`](changes/ruff-cache-ignored/plan.md) | draft | done | 2026-12-14 | coding-harness-dt11 |
