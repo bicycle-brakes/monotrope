@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-16
 created: 2026-12-16
 last_reviewed: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-17
 supersedes: null
 superseded_by: null
 bead: coding-harness-bxxt.25
@@ -49,3 +49,7 @@ Four Opus rows, all taken; S-6 is MAJOR and changes the spec, so a third round r
 ## Spec review round 3 — settled by the orchestrator (2026-12-16)
 
 The third and last reviewed round: three Opus rows, none a BLOCKER. S-9 and S-10 (`[AMBIGUITY]`) are answered by one `[DETAIL]` line each in the spec's Open decisions, which keeps this review current; S-11 (MAJOR) needs no spec edit and is held by the plan, which makes both timeout tests share one helper carrying every check, and named there as a limit. No further round is needed, so none is asked of the maintainer.
+
+## Loop record corrections
+
+[DETAIL] L1-3 (review-loop round 1, taken — not a test): its Origin cell in the local loop record was changed from `change` to `base` by the orchestrating session by hand on 2026-12-17, under the maintainer's standing consent of 2026-12-16 for setting a taken row's Origin to `base` while no repair round has run in the loop (until bead coding-harness-mwzv.14 is merged); no repair had run, one cell changed — 2026-12-17
