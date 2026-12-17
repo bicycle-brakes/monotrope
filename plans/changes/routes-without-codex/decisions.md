@@ -189,4 +189,21 @@ Not asked of the maintainer: the rows contradicted a decision `plan.md` already 
 
 In the context of a repair that went red on a pinned test, facing two taken rows that `plan.md` had already decided against, we decided to reject both rows and run the repair again through the runner, to achieve a repair that keeps the decided booking rule and books its rows itself, accepting one more Sonnet call and one more full verification. — 2026-12-16
 
+## Q-12 · The phase-6 rows of piece 1b
+
+asked: 2026-12-17
+answer: 'take R1b-1 and R1b-3 to R1b-7 and repair them in piece 1b; reject R1b-2 with bead coding-harness-363r.11 as its follow-up'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: the seven rows of piece 1b's first phase-6 review (`findings.md`, block of 2026-12-17 on f9e2f4afc), given by the read-only Opus 5.5 `reviewer` agent (`#Q-4`, `#Q-7`).
+  Intention: piece 1b reaches its re-check with every row decided, and nothing outside its scope is edited.
+  Today (read on f9e2f4afc, 2026-12-17): R1b-1 is a `[DIVERGENT]` BLOCKER: `docs/WORKFLOW.md` says a phase-6 re-check booking is released when no verdict follows, while the `review` docstring and `plan.md` ("A failed phase-6 re-check spends its booking") say it stays spent, and no code releases it. R1b-2 says the kit template `templates/agents-working-pace.md` still states the night-run rule this piece replaced. R1b-3 and R1b-4 concern planted faults and a docstring in `tests/test_stage2.py`; R1b-5 and R1b-6 concern sentences of `docs/WORKFLOW.md` on the by-hand phase-6 path; R1b-7 is a count in `#Q-8`. The runner holds `prompts/` and `templates/` (`RUNNER_HELD` in `scripts/stage2.py`).
+  Repository change: R1b-1 is repaired in 1b in `docs/WORKFLOW.md` alone: the sentence says the booking stays spent. R1b-3 gets planted faults that are faults of the runner. R1b-4, R1b-5, R1b-6 and R1b-7 are repaired; R1b-6 only in `docs/WORKFLOW.md`, because `prompts/06-review.md` is a held path that this piece does not edit; R1b-7 by a hand edit of this file. R1b-2 is rejected in this piece: `templates/` is outside 1b's scope (`#Q-5`, `#Q-6`), and bead coding-harness-363r.11 (the kit template still states the replaced night-run rule) carries it.
+  Architecture change: none.
+
+Not asked of the maintainer: every row is a document, test or record repair inside what `plan.md` gives piece 1b, and the one row outside it goes to a bead.
+
+In the context of a first phase-6 review with one divergent sentence and six small rows, facing a kit template and a prompt that piece 1b may not edit, we decided to repair six rows in 1b and to move the kit template to its own bead, to achieve a re-check over one repair, accepting that the template and one prompt sentence keep the old wording until their own changes. — 2026-12-17
+
 [DETAIL] Phase-6 block of 2026-12-17 in `findings.md` (Opus 5.5 reviewer agent, recorded by hand): the recording sub-agent had added a fifth Where place to row R1a-1, `scripts/stage2.py:6629` (the `review` docstring), which the reviewer did not name, carried the docstring fix in R1a-1's remedy, wrote the reviewer's ranges `8420-8422` and `6605-6608` as single lines, and named three configs as the test cases; repair attempt 1 (job 20261216T231715Z-54625f) then failed the runner's rule of one failing case per listed place (3 cases, 5 places). On 2026-12-17 the orchestrating session decided that R1a-1 keeps exactly the reviewer's four places and that the docstring becomes its own row R1a-4 (`taken — not a test`, from the reviewer's side note); the recording sub-agent changed the block that way, named one failing case per listed place in R1a-1's Status, and added a correction paragraph to the block.
