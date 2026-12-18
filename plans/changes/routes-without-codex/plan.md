@@ -237,6 +237,10 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription e
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
+## Runner route — 2026-12-18
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
 
 2026-12-15 22:20:37–22:34:05 UTC, 808 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
@@ -251,3 +255,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription e
 2026-12-17 17:29:28–17:59:01 UTC, 1773 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
 2026-12-17 18:37:56–19:04:19 UTC, 1582 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
 2026-12-18 00:03:13–00:29:17 UTC, 1565 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
+2026-12-18 17:10:16–17:11:48 UTC, 93 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

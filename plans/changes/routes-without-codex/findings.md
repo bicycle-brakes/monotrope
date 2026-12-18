@@ -1327,3 +1327,43 @@ Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no reco
 The answers of deepseek-v4.1-flash are saved with the run; the next call resumes this round on the same input without calling them again.
 
 Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1746 files, 8462 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8467 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1746 files, 8467 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-18
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L11-1 — `prompts/06-review.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L11-1 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/routes-without-codex@2c39ebe7/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1746 files, 8469 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +38 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:40195:73: ARG005 Unused lambda argument: `after`
+>       |
+> 40193 |         monkeypatch.setattr(stage2_review_lenses, "load_phase6_store", applied_to_this_run)
+> 40194 |         disputed_reader = stage2._disputed_loop_rows
+> 40195 |         monkeypatch.setattr(stage2, "_disputed_loop_rows", lambda text, after: disputed_reader(text, 0))
+>       |                                                                         ^^^^^ ARG005
+> 40196 |     base = git(world.root, "rev-parse", "HEAD")
+> 40197 |     # An earlier run's released loop row, disputed by its reviewer, stands before the restart line.
+>       |
+>
+> Found 1 error.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261218T170947873746Z-28321028.md
+> ```
