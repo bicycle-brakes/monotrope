@@ -1,0 +1,13 @@
+schema_version: 1
+change: central-model-pi-changes
+question: adr
+answer: 'no'
+reason: 'ADR 0019 stays unchanged in its core: Pi stays pinned locally and tested
+  offline, and only the contract test no longer checks concrete live model ids in
+  the Pi bundle, so spec and code suffice.'
+shown:
+  proposed: 'yes'
+  proposal_reason: The pinned Pi package stops being the proof of a Go model's definition,
+    which amends the provider contract of ADR 0019.
+answered_by: framework-architect
+answered_at: 2026-12-18
