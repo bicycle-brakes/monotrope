@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-17
+updated: 2026-12-18
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2085,8 +2085,10 @@ and taste MINORs defer to the weekly clean-up without blocking the early
 end. After the free round at most one final repair precedes phase 6. Phase 6
 bounds its re-checks to the configured ordinary budget (initially one); the
 budget is kept beside the loop record and survives the release of the first
-review. A re-check is booked before its call and released when no verdict
-follows; each re-check's verdict names the budget route it spent, so a lost
+review. A re-check is booked before its call and the booking stays spent when
+no verdict follows: nothing releases it yet (a follow-up bead, "Release a
+phase-6 re-check booking when no verdict follows", is named in `plan.md`,
+Known limits); each re-check's verdict names the budget route it spent, so a lost
 budget counts the re-checks and the authorizations `findings.md` shows as spent.
 `review --night` spends the run's single night exception on one evidenced
 repaired mechanism linked to all unresolved rows, recorded first with
@@ -2283,7 +2285,14 @@ round is refused and the maintainer decides what continues.
 
 The phase-6 reviewer writes its verdict first: the table, and under it the line
 `Phase 6 verdict: <reviewer> <session>, <date>` (the runner writes it for its
-own call; an Opus reviewer by hand writes its own). Only then does
+own call; an Opus reviewer by hand writes its own). A block written by hand
+takes the runner's form: the heading `## Phase 6 — Opus 5.5, <date>`, the
+table, exactly one line `Reviewed commit: <full sha of the reviewed head>`, and
+the verdict line; when the reviewer found nothing, the table is replaced by the
+line `<reviewer> reported no finding.` (for example `Opus reported no
+finding.`), so `scripts/enqueue_pr.py` reads it like a runner verdict. A block
+written by hand carries no `Reviewer session:` line: the runner writes that
+line for its own call, and nothing reads it. Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
 `disagree — <reason>`. The mark judges the row's recorded disposition, its
@@ -2677,9 +2686,11 @@ second collecting bead in one change. The rule below on a returning mechanism
 stays authoritative: a second finding of one mechanism is never disposed of as a
 side finding.
 
-**By hand.** The same scope rule applies by hand, to the night run's read-only
-sub-agent and to a spike's review: the orchestrator states the scope in its
-request and in the block it records. No runner check covers these two paths.
+**By hand.** The same scope rule applies by hand, to the read-only `reviewer`
+agent that reviews where the runner's route cannot carry the change, and to a
+spike's review: the orchestrator states the scope in its request and in the
+block it records. No runner check covers these two paths. Until 2026-12-15 the
+first of them was the night run's read-only sub-agent.
 
 ### When the same mechanism returns
 
@@ -2830,21 +2841,21 @@ Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
 
 ### Night runs
 
-A night run works its queue alone and sequentially; two standing rules
-(maintainer, 2026-10-26; bead coding-harness-yuw.4) keep it moving where a
-day session would ask:
+A night run works its queue alone and sequentially; standing rules, each
+carrying its own date (rule 1 replaced the rule of 2026-10-26, bead
+coding-harness-yuw.4, on 2026-12-15), keep it moving where a day session would
+ask:
 
-1. **Codex at capacity:** wait four minutes and retry once. If the retry
-   fails too, Sonnet 5.5 takes that one step — a repair through
-   `stage2.py repair <change> --stage2-off "<REASON>"`, a phase-6 review or
-   re-check through a read-only Sonnet 5.5 sub-agent whose rows the
-   orchestrator records unchanged, in the runner's form: the block ends
-   with `Reviewed commit: <full sha of the reviewed head>` and, when no row
-   is found, the line `Sonnet reported no finding.`, so
-   `scripts/enqueue_pr.py` reads it like a runner verdict. A re-check on this path follows
-   "What a phase-6 re-check reads", and the request and the block state its scope. The step carries a note with the reason,
-   and the run continues. The runner automates this once bead
-   coding-harness-m98e lands.
+1. **A spent Claude budget:** when the Claude call of a draft, implement,
+   repair or phase-6 step fails because the plan's budget window is spent,
+   the lane parks with the reason and goes on when the window renews. No
+   substitute model takes the step, and no question goes to the maintainer.
+   The orchestrating session lifts, with `clear`, a park mark set when the
+   step failed because the budget window was spent — the step's job log shows
+   it, since the lane driver records only the exit code — once the window has
+   renewed, and names that reason in the run's handover file
+   (maintainer, 2026-12-18). This rule does not cover the spec review (phase 2a): its declared fallback
+   through Pi stays ("When Opus fails") (maintainer, 2026-12-15).
 2. **A further case of the same mechanism at a phase-6 re-check:** record
    the finding and take the structural remedy that closes the mechanism at
    one choke point, recorded in the bead notes and named in the handover
@@ -3014,8 +3025,9 @@ plus the next due time (or `run ended: <reason>` at teardown), logging a
 lane it could not check — for instance because another concurrent run held
 its lock, which advance reports on standard error and skips as nothing to
 do — as `unknown` rather than healthy. A park or hold mark is a record of a stop, not an obstacle: the
-session never clears one to get a lane running again; the mark names its
-reason until the orchestrator clears it.
+session never clears one to get a lane running again, except the park of a
+spent budget window that rule 1 of "Night runs" lets it lift once the window
+has renewed; the mark names its reason until the orchestrator clears it.
 
 If a usage limit, a stopped session or a missed wake interrupts
 supervision, the resuming session first rearms for 30 minutes and retains
@@ -3024,8 +3036,9 @@ lanes file and actual job activity and records the unobserved interval
 since the last actual check as a gap in its first summary line; missed
 wakes are never backfilled as successful checks, and the gap is not
 claimed as service. Park and hold marks survive the interruption in the
-lanes file. When the run ends or all remaining work is parked or held, the
-session cancels the run's own wake and keep-awake handles, records in the
+lanes file. When the run ends or all remaining work is parked or held (work
+parked only for a spent budget window excepted, which resumes at renewal),
+the session cancels the run's own wake and keep-awake handles, records in the
 run's handover file why the run ended, and leaves other runs' handles,
 lanes and marks untouched.
 

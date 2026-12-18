@@ -4,7 +4,7 @@ status: draft
 implementation_status: partial
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-18
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -166,18 +166,18 @@ python3 scripts/jobs.py start -- make verify
 - 7: tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — another model, effort or limit, a writing or command tool, or Read, Grep or Glob missing
 - 8: tests/test_stage2.py::test_phase6_whole_review_prompt_carries_the_uncut_diff — a hunk missing or cut
 - 9: tests/test_stage2.py::test_phase6_scoped_recheck_prompt_carries_the_repair_patches — a repair diff or a change file missing, a sidecar kept, the range, the changed-file list or an addressed row missing, a commit's author, e-mail, date line or message in the prompt, an instruction to run a command left, or the whole-change diff for the guard-test duty missing
-- 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_language_retry_is_one_fresh_call_with_the_first_answer — no first answer in the retry prompt, or a retry after a failed save"
-- 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_replacement_without_mechanism_keeps_the_first_verdict — a replacement without a valid `Mechanism:` suffix removes a first verdict that keeps the contract, or the notice is missing"
-- 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_replacement_repairs_a_first_answer_without_mechanism — a replacement that passes step 4 after a German first answer without valid suffixes is not recorded, or the review refuses"
-- 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_verdict_steps_record_each_failure — a failed verdict call, a malformed answer or a failed retry recorded otherwise than criterion 10 states, or a retry after a failed call"
-- 10: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_refused_language_retry_writes_nothing — a verdict, a release or a line in findings.md after the retry's leak check refused it"
-- 11: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff — the verdict block changes, a second marks call, or a prompt without the scope instruction, the mark format or a released row, or with the runner's lines"
-- 11: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_failed_marks_call_keeps_verdict_and_release — after a refused or failed marks call the verdict or release is undone, or a row is marked otherwise than `—`; an unmarked row, or every row after an empty marks answer, gets no `no answer`"
+- 10: tests/test_stage2.py::test_phase6_language_retry_is_one_fresh_call_with_the_first_answer — no first answer in the retry prompt, or a retry after a failed save
+- 10: tests/test_stage2.py::test_phase6_replacement_without_mechanism_keeps_the_first_verdict — a replacement without a valid `Mechanism:` suffix removes a first verdict that keeps the contract, or the notice is missing
+- 10: tests/test_stage2.py::test_phase6_replacement_repairs_a_first_answer_without_mechanism — a replacement that passes step 4 after a German first answer without valid suffixes is not recorded, or the review refuses
+- 10: tests/test_stage2.py::test_phase6_verdict_steps_record_each_failure — a failed verdict call, a malformed answer or a failed retry recorded otherwise than criterion 10 states, or a retry after a failed call
+- 10: tests/test_stage2.py::test_phase6_refused_language_retry_writes_nothing — a verdict, a release or a line in findings.md after the retry's leak check refused it
+- 11: tests/test_stage2.py::test_phase6_loop_marks_call_is_fresh_and_carries_verdict_and_diff — the verdict block changes, a second marks call, or a prompt without the scope instruction, the mark format or a released row, or with the runner's lines
+- 11: tests/test_stage2.py::test_phase6_failed_marks_call_keeps_verdict_and_release — after a refused or failed marks call the verdict or release is undone, or a row is marked otherwise than `—`; an unmarked row, or every row after an empty marks answer, gets no `no answer`
 - 11: tests/test_stage2.py::test_no_loop_row_reaches_the_verdict_call — a loop row stands in the worktree during the verdict call
 - 12: tests/test_stage2.py::test_phase6_verdict_block_names_opus_and_its_call_id — another heading, Reviewer cell or no-finding sentence, a session line missing or before the verdict line, a reason other than the one for the case, or another call's id
 - 13: tests/test_stage2.py::test_phase6_keeps_rejected_answer_evidence — an empty answer leaves no rejected-answer block
-- 13: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_phase6_first_answer_without_mechanism_is_refused_under_its_call_id — a first answer without a valid suffix is recorded as a verdict after a failed or malformed replacement, or its rejected block names another call"
-- 14: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_old_codex_phase6_records_still_read — an old block followed by a new one loses its verdict or attribution"
+- 13: tests/test_stage2.py::test_phase6_first_answer_without_mechanism_is_refused_under_its_call_id — a first answer without a valid suffix is recorded as a verdict after a failed or malformed replacement, or its rejected block names another call
+- 14: tests/test_stage2.py::test_old_codex_phase6_records_still_read — an old block followed by a new one loses its verdict or attribution
 - 15: tests/test_stage2.py::test_phase6_calls_run_opus_read_only_without_codex — a phase-6 call gets Edit or Write
 - 15: not a test — deferred to slice 3; it restores: "not yet written tests/test_stage2.py::test_repair_runs_sonnet_twice_and_stops — a repair call resumes a session"
 - 16: tests/test_model_registry_admission.py::test_registry_values_match_active_runner_with_declared_exceptions — a registry step and the runner differ
@@ -190,7 +190,7 @@ python3 scripts/jobs.py start -- make verify
 - 17: not a test — each slice's phase 6 reads its verb's routing files for undated current-model sentences the doctrine tests do not pin
 - 17: not a test — the command-boundary sentence of `prompts/04-implement.md` stands unchanged in slices 1 to 3 and moved when slice 4 merges; each slice's pull request diff and phase 6 show it
 - 18: not a test — each pull request's file list holds no path under `docs/adr/`; its phase 6 and the orchestrator read it before the merge
-- 19: not a test — deferred to slice 1 run B; it restores: "not yet written tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget — rule 1 missing, or without both the park with the reason and the resume when the window renews, or naming a substitute model, a question or Codex at capacity, or reaching the spec review's Pi fallback"
+- 19: tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget — rule 1 missing, or without both the park with the reason and the resume when the window renews, or naming a substitute model, a question or Codex at capacity, or reaching the spec review's Pi fallback
 - 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_phase6_after_a_loop_restart_is_a_first_review — the first review after a restart line books a re-check, carries a scope note or the re-check reason, or narrows to the block before the restart"
 - 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_phase6_recheck_after_a_restart_reads_only_its_own_blocks — a re-check of the fresh run takes a block before the restart as its preceding block, is refused for the earlier run's spent budget, or treats a quoted restart line as the boundary"
 - 20: tests/test_stage2.py::test_scoped_recheck_repair_inputs — without a restart line the scoped re-check reads its preceding block as before
@@ -198,6 +198,10 @@ python3 scripts/jobs.py start -- make verify
 - 20: not a test — deferred to slice 1 run C; it restores: "not yet written tests/test_stage2.py::test_history_readers_keep_rows_before_a_restart — repair selection drops a taken row before the restart line, or the returning-mechanism notice loses a mechanism seen before it"
 
 ## Runner route — 2026-12-15
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
+## Runner route — 2026-12-16
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
@@ -217,11 +221,27 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription e
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
 
+## Runner route — 2026-12-17
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
+## Runner route — 2026-12-17
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
+## Runner route — 2026-12-18
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
 
 2026-12-15 22:20:37–22:34:05 UTC, 808 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-15 22:36:36–23:00:40 UTC, 1444 s — implement · attempt 2 · route orchestrator · model claude-opus-5-5 · accepted · measured by the runner
+2026-12-15 23:18:19–23:44:35 UTC, 1577 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
 2026-12-16 20:42:18–21:08:42 UTC, 1584 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-16 21:38:14–22:14:47 UTC, 2193 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
 2026-12-16 23:18:43–23:44:12 UTC, 1529 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-16 23:50:55–2026-12-17 00:16:38 UTC, 1543 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-17 17:29:28–17:59:01 UTC, 1773 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
+2026-12-17 18:37:56–19:04:19 UTC, 1582 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
+2026-12-18 00:03:13–00:29:17 UTC, 1565 s — repair · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
