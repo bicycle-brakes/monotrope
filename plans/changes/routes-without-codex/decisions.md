@@ -222,4 +222,19 @@ context: |
 
 In the context of a rule that promises a parked lane goes on while the same document lets nobody lift its mark, facing night runs on one subscription whose budget can run out, we decided that the orchestrating session lifts a budget park itself once the window has renewed, to achieve a night that loses one window and not the run, accepting that only the rule, and no code, keeps the session from clearing other marks. — 2026-12-18
 
+## Q-14 · Unreadable Where cells of loop rows are made readable by hand
+
+asked: 2026-12-18
+answer: "Ja, stehend"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who corrects the Where cell of a loop row when a reviewer wrote its places in a form the runner cannot read (bead coding-harness-mwzv.19).
+  Intention: the triage of a round goes on without one question per cell while reviewers still write such cells.
+  Today (measured 2026-12-18 in piece 1c's round 13): `triage` refused rows L13-1, L13-2 and L13-3 with "unrecognised Where location `/`; correct the location by hand first, nothing has been written" (jobs 20261218T110625Z-972954, 20261218T110628Z-59fa65 and 20261218T110631Z-5d48ab, each exit 2), although all three were to be rejected; qwen3.8-flash had separated their places with ` / `.
+  Repository change: none. Until bead coding-harness-mwzv.19 has merged, the orchestrating session may make an unreadable Where cell readable by hand in the local loop record, as long as no place is dropped or added; only separators and markup change. The orchestrating session reported this answer of the maintainer to the sub-agent that carries piece 1c, and it set these cells on 2026-12-18, in routes-without-codex@2c39ebe7, with a backup of the record: L13-1 (`scripts/stage2.py:6325 / scripts/stage2.py:6327 / scripts/stage2.py:6331` to `scripts/stage2.py:6325 scripts/stage2.py:6327 scripts/stage2.py:6331`), L13-2 (`scripts/stage2.py:6564 / scripts/stage2.py:6664 / scripts/stage2.py:6404` to `scripts/stage2.py:6564 scripts/stage2.py:6664 scripts/stage2.py:6404`) and L13-3 (`plans/changes/routes-without-codex/findings.md:350 / plans/changes/routes-without-codex/findings.md:348` to `plans/changes/routes-without-codex/findings.md:350 plans/changes/routes-without-codex/findings.md:348`). The three rows were then rejected through `triage`.
+  Architecture change: none.
+
+In the context of reviewers that separate the places of a Where cell in a form the runner refuses, facing a triage that stops at every such row, we decided that the orchestrating session makes the cell readable by hand without dropping or adding a place, until bead coding-harness-mwzv.19 has merged, to achieve a triage that goes on without one question per cell, accepting a hand edit of the local loop record that no runner check records. — 2026-12-18
+
 [DETAIL] Phase-6 block of 2026-12-17 in `findings.md` (Opus 5.5 reviewer agent, recorded by hand): the recording sub-agent had added a fifth Where place to row R1a-1, `scripts/stage2.py:6629` (the `review` docstring), which the reviewer did not name, carried the docstring fix in R1a-1's remedy, wrote the reviewer's ranges `8420-8422` and `6605-6608` as single lines, and named three configs as the test cases; repair attempt 1 (job 20261216T231715Z-54625f) then failed the runner's rule of one failing case per listed place (3 cases, 5 places). On 2026-12-17 the orchestrating session decided that R1a-1 keeps exactly the reviewer's four places and that the docstring becomes its own row R1a-4 (`taken — not a test`, from the reviewer's side note); the recording sub-agent changed the block that way, named one failing case per listed place in R1a-1's Status, and added a correction paragraph to the block.

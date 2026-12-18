@@ -1295,3 +1295,33 @@ Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model minimax-
 Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8439 commits, 12 rules.
 
 Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1746 files, 8439 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8440 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1746 files, 8440 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8440 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1746 files, 8440 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8440 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1746 files, 8440 commits, 12 rules.
+
+Loop attempt: 2026-12-18 — no round was written; the review-loop calls above consumed no stage; audit calls: 2
+
+minimax-m3 failed: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex-1c/tools/pi/pi was stopped by the round time limit of 45 minutes (2700 seconds were left for this call); the round time limit expired; no substitute starts
+
+minimax-m3 failed: /Users/mikypiky/coding-harness/.claude/worktrees/routes-without-codex-1c/tools/pi/pi was stopped by the round time limit of 45 minutes (2700 seconds were left for this call); no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-2: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+The answers of deepseek-v4.1-flash are saved with the run; the next call resumes this round on the same input without calling them again.
