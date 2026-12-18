@@ -157,3 +157,28 @@ Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claud
 > - L4-1: `tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine**` is neither a test `tests/<path>::<function>` nor `not a test — <reason>`
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/setup-timeout-test-clock/attempt-1-20261217T234843912805Z-000f3855.md
 > ```
+
+Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1736 files, 8408 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_worktree_setup_hook.py` +66 -18
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/setup-timeout-test-clock/plan.md, plans/changes/setup-timeout-test-clock/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_worktree_setup_hook.py:519:65: ARG001 Unused function argument: `pass_fds`
+>     |
+> 517 |         original = Lane.add_worktree
+> 518 |
+> 519 |         def without_inheritance(self: Lane, name: str = "lane", pass_fds: tuple[int, ...] = (), **extra: str):
+>     |                                                                 ^^^^^^^^ ARG001
+> 520 |             return original(self, name, (), **extra)
+>     |
+>
+> Found 1 error.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/setup-timeout-test-clock/attempt-1-20261217T235337125636Z-82ec3202.md
+> ```
