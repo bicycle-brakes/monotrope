@@ -1269,3 +1269,5 @@ Opus 5.5 reviewer agent reported no finding.
 Reviewed commit: 7b2a63f724f731feacdbd002e02f7b8a8d1e4bac
 
 Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-18
+
+Loop restarted: 2026-12-18 after round 10 — decisions.md#Q-6 and #Q-7: 1c starts its own loop run
