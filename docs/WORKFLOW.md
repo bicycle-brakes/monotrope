@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-17
+updated: 2026-12-18
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2850,7 +2850,9 @@ ask:
    repair or phase-6 step fails because the plan's budget window is spent,
    the lane parks with the reason and goes on when the window renews. No
    substitute model takes the step, and no question goes to the maintainer.
-   This rule does not cover the spec review (phase 2a): its declared fallback
+   The orchestrating session lifts, with `clear`, a park mark whose recorded
+   reason is the spent budget window, once the window has renewed
+   (maintainer, 2026-12-18). This rule does not cover the spec review (phase 2a): its declared fallback
    through Pi stays ("When Opus fails") (maintainer, 2026-12-15).
 2. **A further case of the same mechanism at a phase-6 re-check:** record
    the finding and take the structural remedy that closes the mechanism at
@@ -3021,8 +3023,9 @@ plus the next due time (or `run ended: <reason>` at teardown), logging a
 lane it could not check — for instance because another concurrent run held
 its lock, which advance reports on standard error and skips as nothing to
 do — as `unknown` rather than healthy. A park or hold mark is a record of a stop, not an obstacle: the
-session never clears one to get a lane running again; the mark names its
-reason until the orchestrator clears it.
+session never clears one to get a lane running again, except the park of a
+spent budget window that rule 1 of "Night runs" lets it lift once the window
+has renewed; the mark names its reason until the orchestrator clears it.
 
 If a usage limit, a stopped session or a missed wake interrupts
 supervision, the resuming session first rearms for 30 minutes and retains
@@ -3031,8 +3034,9 @@ lanes file and actual job activity and records the unobserved interval
 since the last actual check as a gap in its first summary line; missed
 wakes are never backfilled as successful checks, and the gap is not
 claimed as service. Park and hold marks survive the interruption in the
-lanes file. When the run ends or all remaining work is parked or held, the
-session cancels the run's own wake and keep-awake handles, records in the
+lanes file. When the run ends or all remaining work is parked or held (work
+parked only for a spent budget window excepted, which resumes at renewal),
+the session cancels the run's own wake and keep-awake handles, records in the
 run's handover file why the run ended, and leaves other runs' handles,
 lanes and marks untouched.
 

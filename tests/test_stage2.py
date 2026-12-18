@@ -40787,12 +40787,39 @@ def night_rule_one(text: str) -> str:
     return flat(section.partition("\n1. ")[2].partition("\n2. ")[0])
 
 
+def declared_model_names() -> set[str]:
+    """Every model id, family and brand that `model-endpoints.yaml` and `model-registry.yaml` declare, lower case,
+    with each id's leading stem (`minimax-m3.1-flash` also gives `minimax`)."""
+    names: set[str] = set()
+
+    def walk(node: object, key: str = "") -> None:
+        if isinstance(node, dict):
+            for child_key, child in node.items():
+                if key in ("modelle_terms", "model_families") and isinstance(child_key, str):
+                    names.add(child_key)
+                walk(child, str(child_key))
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, key)
+        elif isinstance(node, str) and key in ("model", "modelle", "substitutes", "model_families"):
+            names.add(node)
+        elif isinstance(node, str) and key == "id" and any(char.isdigit() for char in node):
+            names.add(node)  # a lens id has no digit; a model id has one
+
+    for name in ("model-endpoints.yaml", "model-registry.yaml"):
+        walk(yaml.safe_load((REPO_ROOT / name).read_text(encoding="utf-8")))
+    names = {name.lower() for name in names if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name)}
+    common = {"cat", "step", "claude", "orchestrating", "session"}
+    stems = {name.split("-")[0] for name in names if len(name.split("-")[0]) >= 3}
+    return {name for name in names | stems if name not in common}
+
+
 def test_night_rule_parks_the_lane_on_a_spent_claude_budget() -> None:
-    """Criterion 19. Planted fault (STAGE2_PLANT_FAULT=1): a model the short denylist does not list takes a
-    covered step as a substitute."""
+    """Criterion 19. Planted fault (STAGE2_PLANT_FAULT=1): a model the short denylist does not list but the
+    repository declares (MiniMax M3.1) takes a covered step as a substitute."""
     rule = night_rule_one((REPO_ROOT / "docs" / "WORKFLOW.md").read_text(encoding="utf-8"))
     if plant_requested():
-        rule = rule.replace("This rule does not cover", "Pi takes the step instead. This rule does not cover")
+        rule = rule.replace("This rule does not cover", "MiniMax M3.1 takes the step. This rule does not cover")
     for needle in (
         "draft, implement, repair or phase-6 step",
         "budget window is spent",
@@ -40813,6 +40840,13 @@ def test_night_rule_parks_the_lane_on_a_spent_claude_budget() -> None:
         re.I,
     )
     assert not named, f"rule 1 names a substitute model for a covered step: {named}"
+    declared = declared_model_names()
+    assert {"minimax", "mimo", "hy4", "qwen3.8-flash"} <= declared, "the declared names did not load"
+    lowered = covered.lower()
+    declared_named = sorted(
+        name for name in declared if re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", lowered)
+    )
+    assert not declared_named, f"rule 1 names a declared model for a covered step: {declared_named}"
 
 
 def phase6_route_places() -> dict[str, tuple[str, str]]:
