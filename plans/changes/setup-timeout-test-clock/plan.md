@@ -32,10 +32,11 @@ All edits in `tests/test_worktree_setup_hook.py`:
 
 1. `MAKE_STUB`: right after the `-C` line, when `STUB_MAKE_STALL_FIRST` is set, `sleep` that long; everything after it stays. `BD_STUB`: when `STUB_BD_SLEEP` is set, `sleep` that long before the exit.
 2. `Lane.git` and `Lane.add_worktree` take a keyword `pass_fds` (default `()`) and hand it to `subprocess.run`; every other call stays as it is.
-3. A helper `_add_worktree_with_pipe(lane, **extra)`: `os.pipe()`, `lane.add_worktree(pass_fds=(write,), **extra)`, close the write end, then read the read end without blocking (`os.set_blocking(read, False)`): `b""` means no writer is left, `BlockingIOError` means one is; close the read end; return the process, the worktree path and whether a writer was left.
+3. A helper `_add_worktree_with_pipe(lane, **extra)`: `os.pipe()`, `lane.add_worktree(pass_fds=(write,), **extra)`, close the write end, then the writer wait (spec Terms, changed in spec-review round 4, decisions Q-3): read the read end until end of file, draining any data, with `select` up to an emergency limit of 30 s; end of file means no writer is left, the limit means one is; close the read end; return the process, the worktree path and whether a writer was left. The positive control asks for no wait (`wait=0`), since its child is meant to stay. A red run ends the stub's process group through `_end_overdue_make`, under the kill condition in decisions Q-1.
 4. A helper `_assert_overdue_make_stopped(lane, proc, worktree, writer_left)`, every message carrying `proc.stderr`: exit 0; `lane.record("make-woke") == []`; `writer_left` is false; `lane.record("make")` is `[]` or `[f"{worktree}|venv"]`; no "not started" in stderr; exactly one failure line, containing `make venv timed out`, matching `\b2s\b` and naming `lane.log(worktree)`; no record of `install`, `python` or `pi`; exactly one summary line (`_results`).
 5. `test_setup_timeout_stops_and_reports_step_and_limit`, rewritten under its name: `_add_worktree_with_pipe(lane, HARNESS_LANE_SETUP_TIMEOUT="2", STUB_MAKE_SLEEP="60")`, then the helper. No `time.monotonic`, no `time.sleep`.
 6. `test_setup_timeout_holds_on_a_slow_machine`, new, after it: the same call (`STUB_MAKE_SLEEP="60"` kept, spec `[DETAIL] S-9`) plus `STUB_MAKE_STALL_FIRST="60"` and `STUB_BD_SLEEP="4"`, timed with `time.monotonic`; the helper; then, as proof that the simulation took effect, `lane.record("make") == []`, `lane.record("bd")` not empty, and an elapsed time of at least 6 s (a lower bound from fixed sleeps; load only raises it). No `time.sleep`.
+7. `test_test_pipe_reports_a_running_child`, the positive control (spec Terms): `STUB_MAKE_CHILD="60"` and no setup limit must leave a writer; its planted fault withholds the write end from `git`.
 
 Targeted verification: `.venv/bin/python -m pytest tests/test_worktree_setup_hook.py -q`
 
@@ -46,7 +47,7 @@ Do not touch `.beads/hooks/post-checkout`, the `_clock_env` shims, or the other 
 ## Criterion ledger
 
 - 1: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a hook that waits for the overdue step: the stub's end marker exists at the return
-- 2: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a hook that leaves the step running: the test pipe keeps a writer
+- 2: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a hook that leaves the step running: the writer wait reaches its emergency limit
 - 3: tests/test_worktree_setup_hook.py::test_setup_timeout_stops_and_reports_step_and_limit — a non-zero exit, a failure line without step, limit or log, a "not started" report, a later step's record, or not one summary line
 - 4: tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine — a check that demands a record of the stub or bounds the elapsed time from above, or a stub that ignores its stall
 - 5: not a test — the review reads both timeout tests for an upper bound on elapsed time or a `time.sleep`

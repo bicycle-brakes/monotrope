@@ -166,3 +166,20 @@ The reading that holds, in the words of the two lines that were not added to the
 Not asked of the maintainer: the reading narrows the spec to what the reviewed tests already show and changes no criterion; P6-1's Origin cell is the maintainer's to set.
 
 In the context of a phase-6 row and a disagree mark that both ask for spec text, facing a spec frozen after its third review round, we decided to settle both in decisions.md with the reading quoted above, to achieve a closed phase-6 row without a fourth spec-review round, accepting that the spec body keeps its wider wording and points here only through this entry. — 2026-12-18
+
+## Q-3 · Fourth spec-review round
+
+asked: 2026-12-18
+answer: 'authorized — "Gleich klug — Du gibst die vierte Spezifikationsprüfrunde frei"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the remaining window of the writer check: the test reads the test pipe once, without blocking, right after `git worktree add` returns (spec [DETAIL] S-10), so a step process the hook has killed but whose exit the kernel has not finished yet still counts as a writer; loop rows L2-2, L3-1 and L3-2 named it and were rejected because the window was accepted.
+  Intention: close the window now instead of keeping it as a named limit, and give the spec text the two readings Q-2 had to park outside the frozen spec.
+  Today (read on 675fe1ac7, 2026-12-18): the spec allows one body edit after round three and it is spent; criterion 5 says the timeout tests wait for no fixed time; S-10 chose the immediate read.
+  Repository change: the writer check waits for end of file on the test pipe after the return, ending at once when the last writer is gone, with an emergency limit of about 30 s that ends red with a clear message, never green; criterion 5, S-10 and the Test pipe term change with it; the positive control and the one-way reading of the Test pipe term from Q-2 become spec text, so Q-2's reading moves into the spec; spec-review round 4 runs through the runner.
+  Architecture change: none.
+
+The maintainer chose the long-term solution in the session's dialog on 2026-12-18 ("Gleich klug") and with it released a fourth spec-review round: the check does not test against time; it waits until every process has gone, seen as end of file on the pipe, returning at once when all writers are gone, with a generous upper bound only as an emergency brake.
+
+In the context of a writer check that reads once and can see a killed process whose exit has not finished, facing a spec frozen after round three, we decided to replace the immediate read by a wait for end of file with an emergency limit and to review the spec a fourth time, to achieve a stop proof without a timing window, accepting a fourth review round and a wait of up to 30 s in a red run. — 2026-12-18
