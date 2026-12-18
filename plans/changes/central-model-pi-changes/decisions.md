@@ -19,13 +19,18 @@ tags: [decisions, interview]
 
 # Decisions — central-model-pi-changes
 
-Q-1, Q-2, Q-3 and Q-5 were answered by the maintainer on 2026-12-18. Q-4 and
-the ADR question are not asked yet. Every measurement they cite
+All five questions were answered by the maintainer on 2026-12-18, and so was
+the ADR question: "no" (`decisions/answers/central-model-pi-changes/adr.yaml`).
+His word for the whole change, the same day: "Bitte einfach halten, keine
+Extra-Komplexität". Every measurement they cite
 stands in `research.md` (read on `origin/main` `a751dbb79`, 2026-12-18).
 
-The ADR question of this feature (does the change need an ADR?) is the
-maintainer's and is not a record here: the spec header proposes "yes", and
-his literal answer is recorded with `python3 scripts/harness.py decide adr`.
+The ADR question of this feature is not a record here. The first draft
+proposed "yes" (an amendment of ADR 0019). The maintainer answered no on
+2026-12-18, verbatim: "Nein — ADR 0019 bleibt im Kern unverändert (Pi bleibt
+lokal gepinnt und offline getestet; nur der Vertragstest prüft keine konkreten
+Live-Modell-IDs mehr im Pi-Bundle). Reicht in Spec und Code." It is recorded
+with `python3 scripts/harness.py decide adr`; the spec claims no ADR file.
 
 ## Q-1 · One file, or two files with one clear split
 
@@ -100,9 +105,10 @@ In the context of the short way agreed on 2026-12-15, facing the need for an exa
 ## Q-4 · Model names in accepted ADRs
 
 asked: 2026-12-18
-answer:
-answered_by:
-status: open
+answer: |
+  Kein neues ADR und keine 10 alten ADR-Dateien anfassen. ADR 0027 (`docs/adr/0027-one-model-registry.md`) existiert schon und ergänzt die alten Routing-ADRs bereits — dort reicht ein klarer Satz: „Konkrete Modellnamen in älteren ADRs sind historische Momentaufnahmen; verbindlich ist allein model-registry.yaml / model-endpoints.yaml.“
+answered_by: maintainer
+status: answered
 context: |
   Topic: accepted ADRs (architecture decision records under `docs/adr/`) name models; the question is what happens to those names when a model changes.
   Intention: a central change stops being central if every swap also owes an ADR edit; an ADR edit owes five answered questions whatever the size of the change.
@@ -114,6 +120,13 @@ context: |
     B: amend each ADR so it names roles in place of models. Downside: about ten amendments of dated records, and the next ADR that names a model starts it again.
     C: leave the ADRs as they are and treat their names as history without saying so. Downside: an agent reading ADR 0011 or 0016 cannot tell a stale name from a rule, as happened with the Codex routes.
   Question: Ja (A), or B or C?
+
+Recorded on 2026-12-18 as relayed by the orchestrating session; the answer is
+the maintainer's own fourth way, none of the options A, B or C shown above,
+sent with the preface "Bitte einfach halten, keine Extra-Komplexität". No
+downside was shown for this way and he stated none.
+
+In the context of model names standing in eleven accepted ADR files, facing the choice between a new ADR, amending each ADR and leaving them unmarked, we decided to write no new ADR and to touch none of the older ADR files, and to add one clear sentence to ADR 0027 (one model registry) saying that concrete model names in older ADRs are historical snapshots and that `model-registry.yaml` and `model-endpoints.yaml` alone are binding, to achieve that a model swap touches no ADR with the least possible edit, accepting no downside the maintainer stated: none was shown for this way, and the older ADR files themselves carry no pointer to that sentence. — 2026-12-18
 
 ## Q-5 · The order of the slices and the beads this change takes over
 
@@ -151,12 +164,11 @@ Applied by the orchestrating session on 2026-12-18 (relayed): bead coding-harnes
 
 ## Decisions taken by the agent ([DETAIL])
 
-- **D-1 · Class `feature`, ADR question proposed "yes".** The change alters
-  how the system is checked (the Pi contract) and adds entry points, which is
-  a feature by `docs/WORKFLOW.md`; it founds no subsystem and breaks no
-  interface: Q-1 was answered A on 2026-12-18. It would amend ADR 0019, so the
-  interview owes five answered records in total, which the five questions
-  above are.
+- **D-1 · Class `feature`.** The change alters how the system is checked
+  (the Pi contract) and adds entry points, which is a feature by
+  `docs/WORKFLOW.md`; it founds no subsystem and breaks no interface (Q-1
+  keeps the two files). The maintainer answered the ADR question with no, so
+  the change claims no ADR file and edits none.
 - **D-2 · Phase 1 by hand.** A `feature` would explore through the research
   swarm (ADR 0020). It did not: the maintainer's standing rule is to measure
   the facts of a model switch directly, and the orchestrating session
@@ -209,3 +221,18 @@ Applied by the orchestrating session on 2026-12-18 (relayed): bead coding-harnes
   probes of `prepare-loop` and the session do not, because
   `stage2_go.assess` admits an explicit on-host base on an unmapped API with
   a notice. Slice 1 turns that notice into a skip at the one shared check.
+- **D-9 · The sentence for ADR 0027 is not written by this change.** Q-4
+  asks for one sentence in `docs/adr/0027-one-model-registry.md`. That is an
+  edit under `docs/adr/`, and the gate `interview-minimums` holds a feature
+  whose ADR answer is "no" to claiming no ADR file, while an ADR edit no
+  change claims is a finding too (ADR 0014; `scripts/check_interview_minimums.py`,
+  `_disagreement`). So this change, answered "no", cannot carry it. The
+  sentence is handed to the change of bead coding-harness-363r.8 (ADR 0007,
+  0016 and 0017 state the routing without Codex), which already is an ADR
+  amendment and a decision pull request. Reported to the orchestrating
+  session as a collision on 2026-12-18; the maintainer may place it
+  elsewhere. Slice 5 keeps only the texts outside `docs/adr/`.
+- **D-10 · No gate ties the contract test to an ADR.** Checked on
+  `a751dbb79`: the gates read ADR claims from paths under `docs/adr/` in the
+  diff; none refuses a change to what `tests/test_pi_contract.py` proves
+  without an ADR claim. Slice 1 therefore needs none.

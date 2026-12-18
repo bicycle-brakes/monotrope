@@ -16,8 +16,8 @@ tags: [spec, models, pi]
 class: feature
 appetite: 12  # hours of phase 4 over all slices; slice 1 alone: 3
 change: central-model-pi-changes
-adr_question: {proposed: "yes", reason: "The pinned Pi package stops being the proof of a Go model's definition, which amends the provider contract of ADR 0019."}
-adr_files: [docs/adr/0019-repository-pinned-pi-and-contract-tests.md]
+adr_question: {proposed: "yes", reason: "The pinned Pi package stops being the proof of a Go model's definition, which amends the provider contract of ADR 0019."}  # the maintainer answered no on 2026-12-18
+adr_files: []
 ---
 
 # Spec — `central-model-pi-changes`
@@ -28,10 +28,9 @@ and a Go model can be admitted when the provider serves it even if no Pi
 release ships its id (bead coding-harness-dra6). Research: `research.md`.
 Decisions: `decisions.md`.
 
-**Draft state, 2026-12-18.** Q-1, Q-2, Q-3 and Q-5 are answered
-(`decisions.md`). Q-4 and the ADR question are not asked yet. A criterion that rests on an open question says so; it is written
-for the recommended answer and changes or falls with another one. The spec is
-not ready for its review.
+**State, 2026-12-18.** All five questions and the ADR question are answered
+(`decisions.md`). The maintainer's word for the whole change: keep it simple,
+no extra complexity.
 
 ## Problem
 
@@ -231,15 +230,17 @@ All measured or read on `origin/main` `a751dbb79`, 2026-12-18 (`research.md`).
     an agent wrote into a held file without the decision pull request.
     *Basis:* `decisions.md#Q-3`, `decisions.md` D-5.
 
-### Slice 5 — names leave the records and the texts
+### Slice 5 — names leave the prompts and the documents
 
-19. When a model is swapped in the declaration, no file under `docs/adr/`,
-    `prompts/`, `AGENTS.md` or `docs/WORKFLOW.md` has to change for the swap
-    to be true.
+19. When a model is swapped in the declaration, no file under `prompts/` and
+    neither `AGENTS.md` nor `docs/WORKFLOW.md` has to change for the swap to
+    be true: a current-state sentence there names the role and points to the
+    declaration.
     *Refuted by:* a check or a reader that holds one of those texts to a
     model id; a current-state sentence there that names a model without
     pointing to the declaration.
-    *Basis:* `decisions.md#Q-4` (open).
+    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-5` (bead
+    coding-harness-73gi.3 folds in).
 
 ### Slice 6 — seats and pools stand only in the registry
 
@@ -256,6 +257,12 @@ All measured or read on `origin/main` `a751dbb79`, 2026-12-18 (`research.md`).
     D-6.
 
 ## Non-goals
+
+- Any edit under `docs/adr/`. The maintainer answered the ADR question with
+  no, and Q-4 touches none of the older ADR files. The one sentence Q-4 asks
+  for in ADR 0027 is not written by this change (`decisions.md` D-9): it goes
+  with the change of bead coding-harness-363r.8, and it comes back here only
+  if the maintainer says so.
 
 - The runner taking its routes from `model-registry.yaml`: bead
   coding-harness-psfl, its own lane, verb by verb. Until it lands, a route
@@ -276,9 +283,9 @@ All measured or read on `origin/main` `a751dbb79`, 2026-12-18 (`research.md`).
 ## Protected areas
 
 - `prompts/`, `templates/`, `AGENTS.md`, `docs/WORKFLOW.md`,
-  `model-endpoints.yaml`, `model-registry.yaml`, `provenance.yaml`,
-  `docs/adr/`: held. No runner attempt writes them; each edit is the
+  `model-endpoints.yaml`, `model-registry.yaml`, `provenance.yaml`: held. No runner attempt writes them; each edit is the
   orchestrator's, in a decision pull request the maintainer merges.
+- `docs/adr/`: not edited by this change at all.
 - The other Pi contracts (tool isolation, credentials, session policy, wire
   exchanges, network guard): not weakened, not re-pinned.
 - The dated evidence of struck records in `model-endpoints.yaml`: byte for
@@ -290,8 +297,7 @@ All measured or read on `origin/main` `a751dbb79`, 2026-12-18 (`research.md`).
 Per slice:
 
 - `verify` green.
-- Moved in the same pull request: slice 1, the amendment of
-  `docs/adr/0019-repository-pinned-pi-and-contract-tests.md`, the docstring
+- Moved in the same pull request: slice 1, the docstring
   of `scripts/stage2_go.py` and the comment at `GO_SHIPPED`; slice 3, `tools/pi/README.md` ("Moving the pin"); slice 4,
   the rule text and `provenance.yaml`; the others "none".
 - The protected areas untouched outside the named decision pull requests, and
@@ -304,15 +310,14 @@ Per slice:
 
 ## Open decisions
 
-Not ready: one `[DECISION]` record is open in `decisions.md`, in the full
-form with context, options, recommendation and downside. Answered on
-2026-12-18: Q-1 (two files, seats leave `model-endpoints.yaml` in slice 6), Q-2 (the
-Pi package is no model source; skip only for four reasons),
-Q-3 (the lean border, Pi moves included), Q-5 (slices 1 to 5 in order).
+None open. Answered on 2026-12-18: Q-1 (two files, seats leave
+`model-endpoints.yaml` in slice 6), Q-2 (the Pi package is no model source;
+skip only for four reasons), Q-3 (the lean border, Pi moves included), Q-4
+(no new ADR, no older ADR touched, one sentence in ADR 0027), Q-5 (slices 1
+to 5 in order), the ADR question (no).
 
-- `[DECISION]` Q-4 · Model names in accepted ADRs.
-- The ADR question (proposed "yes" in the header) is the maintainer's.
-
-`[DETAIL]` D-1 to D-8 stand in `decisions.md` with their reasons: the class,
+`[DETAIL]` D-1 to D-10 stand in `decisions.md` with their reasons: the class,
 phase 1 by hand, the one real-Pi test, one change with several pull requests,
-and the treatment of `model-endpoints.yaml` as the maintainer's.
+the treatment of `model-endpoints.yaml` as the maintainer's, slice 6, the
+acceptance of bead coding-harness-1hq7, what a supported protocol is, where
+the ADR 0027 sentence goes, and that no gate ties the contract test to an ADR.
