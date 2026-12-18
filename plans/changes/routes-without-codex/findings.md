@@ -1367,3 +1367,29 @@ Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claud
 > Found 1 error.
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261218T170947873746Z-28321028.md
 > ```
+
+Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1746 files, 8470 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +30 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:40194:73: ARG005 Unused lambda argument: `after`
+>       |
+> 40192 |         monkeypatch.setattr(stage2_review_lenses, "load_phase6_store", lenient_store)
+> 40193 |         disputed_rows = stage2._disputed_loop_rows
+> 40194 |         monkeypatch.setattr(stage2, "_disputed_loop_rows", lambda text, after: disputed_rows(text, 0))
+>       |                                                                         ^^^^^ ARG005
+> 40195 |     base = git(world.root, "rev-parse", "HEAD")
+> 40196 |     earlier = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "rejected — not a defect", "no"]
+>       |
+>
+> Found 1 error.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/routes-without-codex/attempt-1-20261218T171318067201Z-70d59de3.md
+> ```
