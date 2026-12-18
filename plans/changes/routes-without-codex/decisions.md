@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-18
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -205,5 +205,21 @@ context: |
 Not asked of the maintainer: every row is a document, test or record repair inside what `plan.md` gives piece 1b, and the one row outside it goes to a bead.
 
 In the context of a first phase-6 review with one divergent sentence and six small rows, facing a kit template and a prompt that piece 1b may not edit, we decided to repair six rows in 1b and to move the kit template to its own bead, to achieve a re-check over one repair, accepting that the template and one prompt sentence keep the old wording until their own changes. — 2026-12-17
+
+## Q-13 · The orchestrating session lifts a budget park itself
+
+asked: 2026-12-18
+answer: "Ja = Ich darf im Nachtlauf ein Budget-Parken selbst aufheben."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who makes a lane go on that night-run rule 1 parked for a spent Claude budget (loop rows L7-4 and L8-4; the phase-6 marks review of piece 1b marked `disagree` on L8-4, row R1b-12).
+  Intention: rule 1 and the sentences on park marks say one thing, so a night run with a spent budget neither stays parked nor ends.
+  Today (read on 9fb6da155, 2026-12-18): night-run rule 1 (`docs/WORKFLOW.md:2851`) says a lane parked for a spent Claude budget "goes on when the window renews". `docs/WORKFLOW.md:2967-2968` says only `clear` lifts a park mark, lines 3023-3025 say the session never clears one to get a lane running again, and lines 3034-3036 end the run when all remaining work is parked or held. Parking is code (`scripts/lanes.py`, `park`); nothing in code checks the budget window.
+  Repository change: the orchestrating session may lift, with `clear`, a park mark whose recorded reason is the spent Claude budget window, once the window has renewed. Every other park or hold mark stays as it is: the session never clears it to get a lane running. A run does not end while the only parked work waits for the budget window. This change builds no runner mechanism for it (`#Q-5` stays).
+  Architecture change: for the first time the session lifts a park mark itself, for this one reason only. Nothing in code checks the reason; the rule is the only guard.
+  Asked as: "Darf ich im Nachtlauf eine Spur, die nur wegen leerem Claude-Budget geparkt ist, selbst mit `clear` wieder freigeben, sobald das Budget zurück ist?"
+
+In the context of a rule that promises a parked lane goes on while the same document lets nobody lift its mark, facing night runs on one subscription whose budget can run out, we decided that the orchestrating session lifts a budget park itself once the window has renewed, to achieve a night that loses one window and not the run, accepting that only the rule, and no code, keeps the session from clearing other marks. — 2026-12-18
 
 [DETAIL] Phase-6 block of 2026-12-17 in `findings.md` (Opus 5.5 reviewer agent, recorded by hand): the recording sub-agent had added a fifth Where place to row R1a-1, `scripts/stage2.py:6629` (the `review` docstring), which the reviewer did not name, carried the docstring fix in R1a-1's remedy, wrote the reviewer's ranges `8420-8422` and `6605-6608` as single lines, and named three configs as the test cases; repair attempt 1 (job 20261216T231715Z-54625f) then failed the runner's rule of one failing case per listed place (3 cases, 5 places). On 2026-12-17 the orchestrating session decided that R1a-1 keeps exactly the reviewer's four places and that the docstring becomes its own row R1a-4 (`taken — not a test`, from the reviewer's side note); the recording sub-agent changed the block that way, named one failing case per listed place in R1a-1's Status, and added a correction paragraph to the block.
