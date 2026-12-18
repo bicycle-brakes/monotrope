@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-15
 created: 2026-12-15
 last_reviewed: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-18
 supersedes: null
 superseded_by: null
 bead: coding-harness-363r.7
@@ -973,3 +973,17 @@ Kept from the loop record:
 > Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
 
 <!-- End of released loop record -->
+
+## Phase 6 — Opus 5.5 reviewer agent, 2026-12-17
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context for the marks of the 25 loop rows released above; it read the reviewed commit below, read-only, on 2026-12-17. This block comes from that marks review and is no re-check: the reviewer gave 23 marks `agree` and two `disagree`, on L7-1 and L8-4. Recorded here by hand by the orchestrating sub-agent on 2026-12-18 from what the orchestrating session relayed. No mark is entered in the released block yet.
+
+What it holds: the fault that remains on L7-1 is recorded as the new row R1b-11, as a `disagree` on a fixed row asks ("no fault of the finding remains"). The Finding cell carries the reviewer's reason verbatim and, after it, the remedy the orchestrating session set for the repair. The Where cell is the place the reviewer named. The Origin `fix-r1` is measured: `git blame` gives the list at `tests/test_stage2.py:40811` to f9e2f4afc, the first accepted repair of this loop run. The reviewer gave no severity for the remaining fault; MINOR is the orchestrating session's. The `disagree` on L8-4 waits for a decision of the maintainer and has no row here yet.
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R1b-11 | MINOR | MAINT | fix-r1 | tests/test_stage2.py:40811 | From the marks review: the mark on released loop row L7-1 is `disagree`. The reviewer's reason: "no fault of the finding may remain, but one does: rule 1 could name a substitute model that is not on the list and the test would stay green. The fix replaced the six names with a longer fixed list of 17 names (tests/test_stage2.py:40811); it does not check for 'any model name'. Example: rule 1 says 'MiniMax M3.1 takes the step' or 'mimo-v2.6-flash takes the step' in the part before the spec-review sentence, and the test passes. These are models this change's own review loop ran, as are hy4-flash and subq-savant-1.4-free." Remedy: the night-rule test must not rest on a hand-kept name list alone. It derives the forbidden names from the repository's own declarations, the model ids and families in `model-endpoints.yaml` and `model-registry.yaml`, matched case-insensitively and also by their family or brand stem (such as minimax, mimo, hy4, subq, qwen, kimi), in addition to the existing names, so that a model the repository declares can never be named as taking the step. Planted fault: rule 1 names a declared model that is not on today's hand list (for example "MiniMax M3.1 takes the step"). Mechanism: night-rule-name-list-hand-kept | opus-5.5-reviewer-agent | taken — guard test — the forbidden names of the night-rule test come from the models the repository declares, not from a hand-kept list alone |  |
+
+Reviewed commit: 9fb6da155ed3c0f5e74fbecb7ef54b169abd024d
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
