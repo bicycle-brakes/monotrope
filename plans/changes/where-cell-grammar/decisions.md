@@ -31,7 +31,11 @@ context: |
   Architecture change: none. The strict reader and its four spellings stay as they are; the boundary of 2026-11-10 keeps holding for the plain `taken`, the one decision that uses the reading.
   Options shown: (recommended) only a plain `taken` reads the cell, downside a rejected row or a row taken as `not a test` or as a guard test may keep a Where cell nobody ever corrected, in the loop record and later in `findings.md`, and the strict reader's refusal text still says "after correcting the location" for test-only work; (1) only `rejected` skips the reading, as the bead words it, downside `taken — not a test` and `taken — guard test` on a row with an unreadable cell in a record written before this change still need a hand edit; (2) keep the refusal for every decision, downside the same hand edit for rejections too.
 
-The record is open: the question goes to the maintainer through the orchestrating session. The spec is written on the recommendation (criterion 8) and changes with another answer.
+The record stays open; one part is answered.
+
+Partial answer of the maintainer, 2026-12-18, relayed by the orchestrating session from an analysis he sent as his answer, verbatim: "Und zu der erwähnten Frage aus coding-harness-mwzv.19: „Ob triage beim Ablehnen die Ortsangabe gar nicht mehr liest“ → klares Ja, genau das löst die L13-1..L13-3-Blockade sauber." In English: to the question whether `triage`, when it rejects, no longer reads the location at all, a clear yes; exactly that resolves the blockage of rows L13-1 to L13-3 cleanly.
+
+Settled by it: `rejected` is recorded without reading the Where cell (the part options "recommended" and 1 share; option 2 is declined). Still open: whether `taken — not a test` and `taken — guard test` skip the reading too (recommended) or keep it (option 1); the orchestrating session asks the maintainer next. The record becomes `answered`, with its decision statement, when that part is answered. Until then the spec stands on the recommendation (criterion 8, and with it the last clause of criterion 10, criterion 11 and the opening sentence, Opus row R2-6) and changes with the other answer.
 
 ## Decided by the agent
 
