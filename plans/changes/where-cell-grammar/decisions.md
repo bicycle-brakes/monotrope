@@ -138,3 +138,7 @@ No separate downside was shown with 4a; the clause after "accepting" restates wh
 Opus rows R2-1, R2-3 and R2-7 are answered by the maintainer in Q-2, Q-3 and Q-4; R2-6 follows Q-1.
 
 [DETAIL] Opus row R2-6: with Q-1 answered as recommended, the opening sentence, the last clause of criterion 10 and criterion 11 stand as written; the spec's Open decisions no longer call anything open on Q-1.
+
+[DETAIL] Opus row R3-1 (round 2), the orchestrating side's choice: the location sentence says that an answer with an unreadable Where cell is not accepted, and no longer that it is asked again. Reason: whether a second call follows depends on the caller (none for a substitute, for the second call itself or after the deadline), and the maintainer's answer Q-4 wants no model told a rule that does not hold for it; "not accepted" is true in every loop prompt.
+
+Opus row R3-2 (round 2, `[AMBIGUITY]`: whether the `Resumed:` note still names a saved answer that is dropped) waits for the maintainer.
