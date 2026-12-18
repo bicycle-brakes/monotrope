@@ -140,10 +140,16 @@ decision pull requests:
   `muse-ember-1.1` record with its terms and cost value, its
   `model_families` line `muse-ember-1.1: meta`, the `qwen3.7-plus` skip, and
   the fixed-challenger amendment of ADR 0030 — as committed on this branch.
-  After its merge Ember is admitted but sits on no seat: no pool names it.
+  The record is marked `uebersprungen` (2026-12-18): the pinned Pi 1.9.0
+  ships `muse-ember-1.1` only under the provider `meta`, and
+  `tests/test_pi_contract.py::test_real_opencode_provider_contracts` requires a
+  shipped `opencode-go` definition for every admitted rung (CI run
+  50183320190). After the merge Ember is neither admitted nor seated.
 - **The seating, with the implementation:** the line
-  `challenger_pool: [muse-ember-1.1]` and the validator rule of criteria 1
-  to 3. They ride together: the line alone would make the policy validator
+  `challenger_pool: [muse-ember-1.1]`, the validator rule of criteria 1
+  to 3, the lifted skip mark, and a Pi contract that admits a rung the pinned
+  Pi does not ship under `opencode-go` (or a Pi pin that ships it) — an open
+  point for the spec review. They ride together: the line alone would make the policy validator
   refuse every fresh review-loop run.
 
 The five lens `substitutes` lists, `free_pool` and `free_substitutes` stay as

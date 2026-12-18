@@ -191,11 +191,15 @@ Consequences named to the maintainer and accepted:
   accepted and rejected rows are counted, and `finding_cap` stays 5 until then
   (`plans/changes/ember-lens-seat/decisions.md`, Q-3).
 
-This amendment decides the seat and admits the model's terms. Seating it is
-its own step, after this amendment is merged: the review policy validator
-accepts lens substitutes outside a one-member pool, and `challenger_pool`
-then names `muse-ember-1.1` (`plans/changes/ember-lens-seat/spec.md`). Until
-that step merges, seat 2 keeps its random draw and Ember sits on no seat.
+This amendment decides the seat and accepts the model's terms; its record in
+`model-endpoints.yaml` stays marked skipped until the seat is built. Seating
+it is its own step, after this amendment is merged: the review policy
+validator accepts lens substitutes outside a one-member pool; the Pi contract
+admits a rung that the pinned Pi does not ship under `opencode-go` (Pi 1.9.0
+ships `muse-ember-1.1` only under the provider `meta`), or the pin moves to a
+Pi that ships it; the skip mark is lifted; and `challenger_pool` then names
+`muse-ember-1.1` (`plans/changes/ember-lens-seat/spec.md`). Until that step
+merges, seat 2 keeps its random draw and Ember sits on no seat.
 
 Status: proposed until the pull request of change `ember-lens-seat` that
 carries this section merges; it takes effect with that merge.

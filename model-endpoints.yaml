@@ -360,6 +360,8 @@ endpunkte:
       # No `research` or `spec_review_fallback` purpose: neither was asked for.
       muse-ember-1.1:
         purposes: [review_ladder, flash]
+        uebersprungen: "2026-12-18"
+        grund: "not admitted until the seating change: the pinned Pi 1.9.0 ships muse-ember-1.1 only under provider meta (https://api.meta.ai/v1), not under opencode-go, and tests/test_pi_contract.py::test_real_opencode_provider_contracts requires a shipped opencode-go definition for every admitted rung; the fresh Go overlay of 2026-12-16 carries it on the admitted openai-responses base (plans/changes/ember-lens-seat/research.md)"
         gelesen: "2026-12-17"
         valid_until: "2027-01-16"
         quelle: "privacy section of the Go docs page, https://opencode.ai/docs/console/go/, fetched 2026-12-17 by a web-fetch sub-agent and relayed to the orchestrating session, which did not read the page itself: row '| Muse Ember 1.1 | 30 days |' (column 'Data retention') and note 'Muse Ember 1.1: No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta's Geographic Use Policy' (https://ai.developer.meta.com/legal/geographic-use-policy); no end date stated, so gelesen plus 30 days (ADR 0022); the page names no hosting provider; accepted by the maintainer on 2026-12-18 (plans/changes/ember-lens-seat Q-8)"
