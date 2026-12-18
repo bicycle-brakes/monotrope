@@ -1558,7 +1558,8 @@ into a shell. Thirteen verbs exist:
   exception is untouched.
 - `review` — Opus 5.5, phase 6, a headless call with read-only tools whose
   prompt carries the diff. A re-check after an earlier `## Phase 6` block
-  in `findings.md` is a fresh read-only Opus 5.5 call. The first phase-6
+  in `findings.md` since the last loop restart line is a fresh read-only
+  Opus 5.5 call. The first phase-6
   review is fresh too: no phase-6 call resumes a session. It then releases the
   loop rows and has one more fresh call mark each one. Until 2026-12-15 Codex
   gave this review. Whether a re-check reads the whole change or the repair only
@@ -2560,7 +2561,8 @@ round and for the run count; **`Broke a test` stays the orchestrator's mark**,
 written from the run's evidence before the next round or the release. The
 rungs keep their read-only tools. **The exception (ADR 0017):** a reviewer's own
 session never repairs; a phase-6 re-check (a `review` run after an earlier
-`## Phase 6` block) is a fresh read-only Opus 5.5 call, resuming neither the
+`## Phase 6` block since the last loop restart line) is a fresh read-only
+Opus 5.5 call, resuming neither the
 repair nor an earlier call. Until 2026-12-15 Codex both reviewed phase 6 and
 repaired, in separate sessions.
 The sandbox is the CLI's configured `workspace-write`; the tests show the
@@ -2648,6 +2650,16 @@ only when every row of the preceding phase-6 block has Severity exactly
 re-check reads the whole change (bead coding-harness-har2). A fresh full
 `make verify` of the committed head precedes every phase-6 call, scoped or
 not, and the session rules stay as they are.
+
+**A loop restart is the boundary of the phase-6 history** (`release-loop
+--restart`; change routes-without-codex, criterion 20). Every reader that
+asks about the current run's phase 6 reads `findings.md` from the last
+`Loop restarted:` line on, or the whole file when there is none; a line that
+only quotes a restart line is no boundary. So the first `review` after a
+restart is a whole-change first review: it books no re-check, and a
+`## Phase 6` block before that line is no preceding block. Readers of the
+change's history keep the whole file: repair selection, the
+returning-mechanism notice and the findings reader lose no row at a restart.
 
 **The repair** is the non-merge commits on HEAD's first-parent chain after the
 preceding block's `Reviewed commit:`. A merge that `scripts/enqueue_pr.py`
