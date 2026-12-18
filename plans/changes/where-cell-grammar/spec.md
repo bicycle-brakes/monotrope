@@ -14,7 +14,7 @@ produced_by: {kind: llm-session, name: claude-code, version: "2026-12-18", model
 review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, review-loop]
 class: bounded
-appetite: 3
+appetite: 5
 adr_files: []
 ---
 
@@ -122,3 +122,8 @@ Read on `origin/main` at `a751dbb79` (2026-12-18).
 [DETAIL] The second prompt quotes the reviewer's Where cell, not a row ID, and one refused token per row. Reason: the reviewer's ID cell may be empty or repeated and the runner numbers rows only when it writes them; the strict reader stops at its first refusal, and the quoted cell shows the reviewer the rest.
 [DETAIL] The sentence's examples stay placeholders that this repository does not track, and the test tracks them in its own repository. Reason: a real file name in every prompt would draw reviewers to that file.
 [DETAIL] Criteria 3, 5 and 7 rest on the agent's choices and carry no Basis line for that reason; each stands with its reason in `decisions.md`, "Decided by the agent".
+
+[DETAIL] R2-8: the scripted review-loop answers of the tests name a path their test repository tracks: the shared stub `rows()` and the inline loop answers write `plans/changes/demo/spec.md:<n>` instead of the bare `spec.md:<n>`, no root `spec.md` is added to the test world and no loop-only stub is made; measured on `a751dbb79`, 149 of the 210 tests that hand the loop an answer (346 of 486 answers) carry a cell the strict reader refuses, so the appetite in the header is 5 hours instead of 3.
+[DETAIL] R2-2: for an area inside a file this change edits, "untouched" is shown by the pull request's diff, which has no changed line inside `where_locations`, `where_named_tokens`, `where_named_paths`, `repair_scope_locations`, `where_places`, `ANSWER_FORMAT`, the Origin refusals or the phase-6 and spec-review routes; the file list shows it for the areas that are whole paths.
+[DETAIL] R2-4: the cell is normalised once, before anything in the round reads it, so the run's row evidence (`source_row`, its `file` and `line`) and the round statement for a row that is not admitted see the normalised cell as the record does.
+[DETAIL] R2-5: only a refusal that names a token makes a cell unreadable; when the tracked files cannot be read (git fails), intake judges no answer, and the round stops as any `Refused` stops it today, with nothing written and no second call.
