@@ -104,3 +104,29 @@ The answer was not only six-cell rows; what is not one is kept below as it came.
 > No finding.
 
 Stage-2 call, 2026-12-18: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1746 files, 8446 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1746 files, 8456 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1746 files, 8456 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8456 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1746 files, 8458 commits, 12 rules.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1746 files, 8459 commits, 12 rules.
