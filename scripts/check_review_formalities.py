@@ -182,7 +182,9 @@ def run(
         if merged.returncode != 0:
             problems.append(f"merge-base against {resolved} failed: {merged.stderr.strip()}")
             return problems
-        diffed = subprocess.run(["git", "diff", "-U0", merged.stdout.strip()], cwd=root, capture_output=True, text=True)
+        # The prefixes are pinned: the parser reads `a/` and `b/`, whatever the user's git config says.
+        command = ["git", "diff", "-U0", "--src-prefix=a/", "--dst-prefix=b/", merged.stdout.strip()]
+        diffed = subprocess.run(command, cwd=root, capture_output=True, text=True)
         if diffed.returncode != 0:
             problems.append(f"git diff against {resolved} failed: {diffed.stderr.strip()}")
             return problems

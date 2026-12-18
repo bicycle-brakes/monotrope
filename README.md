@@ -244,9 +244,10 @@ workflow.
   hand in the session ("stage 1", [`docs/WORKFLOW.md`](docs/WORKFLOW.md) §3).
   This is the baseline and the place to start.
 - **The runner's routes to other vendors** need your own accounts, set up on
-  your machine: OpenAI Codex (drafts, repairs, final review), GLM through Z.ai
+  your machine: OpenAI Codex (drafts, repairs), GLM through Z.ai
   (exploring small changes, implementing) and OpenCode Go (the review swarms,
-  through the pinned Pi agent). For `explore`, `implement` and `repair`,
+  through the pinned Pi agent). The final review runs on Opus 5.5 through
+  Claude Code. For `explore`, `implement` and `repair`,
   `--stage2-off <REASON>` runs the verb on Anthropic models instead and
   records why; the other runner verbs have no such route.
 - **Local Stage-2 paths:** The repository tracks no credentials. Stage-2 calls

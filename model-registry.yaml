@@ -16,9 +16,11 @@
 #     derived at call time from the endpoint's admitted, reachable models under
 #     the `policy` named here, never frozen in this file.
 #
-# Values: `timeout_seconds: null` means the runner applies no time limit today
-# (an unlimited work call, stated explicitly); `effort: null` means the model
-# takes no effort setting. Manual phases carry no timeout and no attempts.
+# Values: `timeout_seconds: null` means this file sets no time limit. A covered
+# verb (`explore`, `draft`, `review`, `implement`, `repair`) takes its limit
+# from its `call_limits` entry in `model-endpoints.yaml`. `effort: null` means
+# the model takes no effort setting. Manual phases carry no timeout and no
+# attempts.
 #
 # Bootstrap (2026-12-07, orchestrator): the routes below are read from the
 # runner at the branch base (scripts/stage2.py, scripts/stage2_availability.py,
@@ -26,6 +28,12 @@
 # unchanged, except where the spec decides otherwise: the last draft fallback is
 # Sonnet at medium effort (criterion 18, decisions.md S-29), replacing GLM 5.4,
 # whose Z.ai subscription ends on 2026-12-08.
+#
+# Routes without Codex (2026-12-15, maintainer, decisions.md Q-2; change routes-without-codex,
+# slice 1 of 4): the maintainer's ChatGPT subscription behind `openai-codex`
+# ended on 2026-12-15. The `review` step (phase 6) moves from gpt-6.1-terra to
+# Opus 5.5 at effort `high` through `claude-code-plan`. Draft, repair and
+# implement move in the later slices of the same change.
 
 schema_version: 1
 
@@ -140,8 +148,8 @@ steps:
     # Phase 6; a re-check is a fresh read-only session.
     data_class: framework
     routes:
-      - endpoint: openai-codex
-        model: gpt-6.1-terra
+      - endpoint: claude-code-plan
+        model: claude-opus-5-5
         effort: high
         timeout_seconds: null
         attempts: 1

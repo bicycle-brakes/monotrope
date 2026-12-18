@@ -129,8 +129,9 @@ written` from its line. The commit that renames or removes a test a ledger
 names changes that ledger line in the same commit, in an archived plan too.
 The gate `criterion-ledger` turns `make verify` red on either one left behind.
 
-**A foreign finding is taken on evidence.** Where a change ran stage 2, Codex
-and GLM report findings (`docs/WORKFLOW.md` §4). A finding of either is taken
+**A foreign finding is taken on evidence.** Where a change ran stage 2, the
+review loop's models and the phase-6 reviewer (Opus 5.5) report findings
+(`docs/WORKFLOW.md` §4). A finding of either is taken
 only when a test demonstrates it or the spec supports it; otherwise it is
 rejected with its reason and stays in `findings.md` as a disagreement. This
 holds in every repair round, so a finding about something the spec does not
@@ -142,7 +143,7 @@ row to `python3 scripts/stage2.py repair <change>` — Codex (`gpt-6.1-terra`),
 then a fresh Codex attempt and Sonnet 5.5 after failed post-run checks,
 repairs them in one guarded call (ADR 0017). Codex may run tests and
 `make verify` in its configured sandbox but never commits; the phase-6
-re-check is a fresh read-only Codex session. The model answers one fixed line per row:
+re-check is a fresh read-only Opus 5.5 call. The model answers one fixed line per row:
 `<ID>: fixed — tests/<path>::<function>`, or `<ID>: fixed — not a test —
 <reason>` for a row taken as `taken — not a test`. A code row needs a test
 that is red first — it fails on the baseline's code — and the runner runs
