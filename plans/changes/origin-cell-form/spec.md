@@ -20,7 +20,7 @@ adr_files: []
 
 # Spec — origin-cell-form
 
-The orchestrator sets a taken loop row's Origin with the decision it records through `triage`, and reviewers are told to leave the cell empty, so no loop record is edited by hand for it (bead coding-harness-mwzv.14). Research: `research.md`. Decisions: `decisions.md`.
+The orchestrator sets a taken loop row's Origin with the decision it records through `triage`, and reviewers are told to write the placeholder `—` into the cell, so no loop record is edited by hand for it (bead coding-harness-mwzv.14). Research: `research.md`. Decisions: `decisions.md`.
 
 ## Problem
 
@@ -34,7 +34,8 @@ Read on `origin/main` at `0a75d4d3a` (2026-12-18).
 
 - **Valid Origin**: a value `ORIGIN_VALUE` matches in full: `base`, or `fix-r<N>` with N a positive whole number without a leading zero. An `--origin` value is read like a record cell: whitespace around it is dropped first, and the value without it is what is checked and written.
 - **Row readers**: the functions that turn an answer or a table into rows (`parse_rows`, `phase6_rows`, `record_rows`, `findings_rows` and the admission of loop rows). The Origin check (`origin_refusal`, `target_origin_refusal`) is not a row reader.
-- **Origin sentence**: the text this change adds to the answer format, telling the reviewer to leave the Origin cell empty.
+- **Placeholder**: the one character `—` (the dash the runner itself writes where a row has no test mark). It is not blank and it is not a valid Origin.
+- **Origin sentence**: the text this change adds to the answer format, telling the reviewer to write the placeholder in the Origin cell.
 - **Taken decision**: one of the triage decisions `taken`, `taken — not a test` and `taken — guard test`.
 - **Row prompt**: a prompt the runner builds that carries the six-cell row format: every review-loop prompt (focused seat, a focused run's free round, the legacy free swarm, a paid round, the format retry), the phase-6 prompt and the spec-review prompt.
 
@@ -43,11 +44,12 @@ Read on `origin/main` at `0a75d4d3a` (2026-12-18).
 1. When the runner builds a row prompt, the prompt carries the Origin sentence.
    *Refuted by:* a review-loop prompt as the runner sends it, the phase-6 answer format or the spec-review answer format without the Origin sentence.
    *Basis:* decisions.md#Q-1.
-2. The Origin sentence tells the reviewer to leave the Origin cell empty and that the orchestrator fills it, and it offers the reviewer no valid Origin: no backticked token in it is a valid Origin.
-   *Refuted by:* a sentence without one of the two statements, or one that shows `base` or a `fix-r<N>` value as something to write.
-   *Basis:* decisions.md#Q-1.
-3. When a reviewer follows the Origin sentence, the row is read: a six-cell row with an empty Origin cell is a row for the row readers of the review loop, of phase 6 and of the spec review, and the loop record keeps its Origin cell empty. The Origin check is untouched by this: it refuses a taken or fixed row with an empty Origin as before, until criterion 4 has filled it.
-   *Refuted by:* a row reader dropping or refusing a row because its Origin cell is empty, or intake writing a value into it; `review-loop` or `repair` passing the Origin check with a taken row whose Origin is empty.
+2. The Origin sentence tells the reviewer to write the placeholder in the Origin cell and that the orchestrator sets the value when it decides the row. The placeholder is its only backticked token, and its text names no valid Origin in any form: neither the word `base` nor the letters `fix-r` occur in it, backticked or not.
+   *Refuted by:* a sentence without one of the two statements; a second backticked token; the word `base` or the letters `fix-r` anywhere in the sentence, for example "the orchestrator fills it with base or fix-r<N>".
+   *Basis:* decisions.md#Q-1, decisions.md#Q-2.
+3. When a reviewer follows the Origin sentence, the row is read everywhere and still held where it must be: a six-cell row whose Origin cell is the placeholder is a row for the row readers of the review loop, of phase 6 and of the spec review; the loop record keeps the placeholder as written; a released row and a phase-6 row with the placeholder are rows, not gaps, for the findings reader (`scripts/findings_reader.py`, `row_error`), whose rule that Origin is not blank stays as it is; and the Origin check refuses a taken or fixed row whose Origin is the placeholder, until criterion 4 has set it.
+   *Refuted by:* a row reader dropping or refusing a row because its Origin cell is the placeholder; intake replacing the placeholder; `row_error` reporting a released or phase-6 row with the placeholder; `review-loop` or `repair` passing the Origin check with a taken row whose Origin is the placeholder; `row_error` changed to accept a blank Origin.
+   *Basis:* decisions.md#Q-2.
    *Basis:* decisions.md#Q-1.
 4. When `triage` records a taken decision with `--origin <value>` and the value is a valid Origin, it writes that row's Status and Origin cells in one replacement of the record under the record lock, and every other byte of the record stays.
    *Refuted by:* a record after such a call whose row lacks the given Origin or the decided Status; a second replacement; another cell, another row, a line ending or the reviewer's quoted answer changed.
@@ -71,18 +73,20 @@ Read on `origin/main` at `0a75d4d3a` (2026-12-18).
 
 ## Non-goals
 
-- No writer for phase-6 rows: the Origin and the Status of a row in `findings.md` stay hand edits; `triage` keeps taking loop ids only. A follow-up of its own (`decisions.md`, "Decided by the agent", first entry).
+- No writer for phase-6 rows: the Origin and the Status of a row in `findings.md` stay hand edits; `triage` keeps taking loop ids only. A follow-up, its bead to be created by the orchestrating session (`decisions.md`, "Decided by the agent", first entry).
 - Intake does not blank, default or rewrite a reviewer's Origin; `tests/test_stage2.py::test_reviewer_origin_is_not_filled_automatically` stays unchanged.
 - `--origin` is not made mandatory, and no verb infers provenance.
 - No Origin-only update: `triage` does not change the Origin of a `fixed` row or of a row that carries a `Broke a test` mark; such a cell stays a hand edit.
 - `ORIGIN_VALUE`, the repair brake, the scope of the Origin check and the status grammar do not change.
-- The Where cell: the strict reader `where_locations` and the admission's `LOCATION` keep their two grammars; a follow-up of its own.
+- The Where cell: the strict reader `where_locations` and the admission's `LOCATION` keep their two grammars; the follow-up is bead coding-harness-mwzv.19 (intake refuses what triage cannot read).
+- The findings reader's rule that Origin is not blank (maintainer, 2026-11-20) does not change; a reviewer who leaves the cell blank against the sentence produces what a blank cell produces today.
 - `prompts/04b-review-loop.md` is not edited (`human-written`); the proposed text for it goes to the maintainer in the pull request body.
 
 ## Protected areas
 
 - `prompts/`, `templates/`, `provenance.yaml`, `model-endpoints.yaml`, `docs/adr/`, `AGENTS.md`: held or decided by a person; nothing here needs them.
 - The phase-6 and spec-review routes in `scripts/stage2.py`: change routes-without-codex rebuilds the phase-6 route. Their prompts change only through the text of `ANSWER_FORMAT` they are derived from; no line of their code changes.
+- `scripts/findings_reader.py`: the maintainer's rule of 2026-11-20 stands (decisions.md#Q-2); the change only adds a test that reads through it.
 - Other changes' loop records and `findings.md` files: nothing is backfilled.
 
 ## Definition of Done
@@ -90,15 +94,16 @@ Read on `origin/main` at `0a75d4d3a` (2026-12-18).
 - `verify` green.
 - Moved in the same pull request: `docs/WORKFLOW.md` (the `triage` entry of the verb list in §4 and the row-decision paragraph) and the runner's help text in `scripts/stage2.py`.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
-- The pull request body carries the proposed text for `prompts/04b-review-loop.md` (`plan.md`, "Proposed text for the held prompt") and names the two follow-ups (a writer for phase-6 rows; one grammar for the Where cell).
+- The pull request body carries the proposed text for `prompts/04b-review-loop.md` (`plan.md`, "Proposed text for the held prompt") and names the two follow-ups (a writer for phase-6 rows, bead to be created by the orchestrating session; the Where cell, bead coding-harness-mwzv.19).
 - Bead: the pull request closes `coding-harness-mwzv.14`, and its last commit carries the trailer `Closes-Bead: coding-harness-mwzv.14`.
 - Special runs: none; the tests use local model stand-ins.
 
 ## Open decisions
 
-None open. The maintainer's answer stands in `decisions.md#Q-1`; the agent's own choices stand there under "Decided by the agent".
+None open. The maintainer's answers stand in `decisions.md#Q-1` and `decisions.md#Q-2`; the agent's own choices stand there under "Decided by the agent".
 
 [DETAIL] The Origin sentence stands inside `ANSWER_FORMAT`, not in a text of the loop alone. Reason: one place reaches every row prompt, the format retry included, and the phase-6 reviewer invents Origins as well (row P6-1 of change setup-timeout-test-clock, `change`, 2026-12-18).
+[DETAIL] Criterion 2 takes Reading B of spec-review row R4: the sentence names neither value in any form, and the test reads its plain text. Reason: a sentence that hands the reviewer the vocabulary invites a reviewer-written `base`, which the Origin check would pass unseen.
 [DETAIL] Criteria 6 to 10 rest on the agent's choices, not on a maintainer answer, and carry no Basis line for that reason; each choice stands with its reason in `decisions.md`, "Decided by the agent".
 
 [DETAIL] R1: Reading B — the repair paragraph of `docs/WORKFLOW.md` §4 ("Repairing taken findings") changes with the other two places: for a row its refusal names in `loop.md` it points to `triage --origin`, for a row in `findings.md` to a correction by hand; criterion 11 and the Definition of Done cover that third place, because a document that names the command in one paragraph and a hand edit of the same cell in the next contradicts itself.
