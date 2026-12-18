@@ -1055,6 +1055,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/research.md`](changes/drift-lane-branches/research.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/spec.md`](changes/drift-lane-branches/spec.md) | draft | none | 2026-11-21 | coding-harness-l54q |
+| [`changes/ember-lens-seat/decisions.md`](changes/ember-lens-seat/decisions.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
+| [`changes/ember-lens-seat/research.md`](changes/ember-lens-seat/research.md) | draft | none | 2026-12-16 | coding-harness-mwzv.10 |
+| [`changes/ember-lens-seat/spec.md`](changes/ember-lens-seat/spec.md) | draft | none | 2026-12-18 | coding-harness-mwzv.10 |
 | [`changes/flaky-budget-test/decisions.md`](changes/flaky-budget-test/decisions.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
 | [`changes/flaky-budget-test/findings.md`](changes/flaky-budget-test/findings.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
 | [`changes/flaky-budget-test/plan.md`](changes/flaky-budget-test/plan.md) | draft | done | 2026-12-12 | coding-harness-q0l5 |

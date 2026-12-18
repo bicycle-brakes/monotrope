@@ -355,8 +355,25 @@ endpunkte:
         anfragen_5h: 60700
         anfragen_gelesen: "2026-12-11"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, which has moved to the console (see the 2026-12-06 notes above); read in the same console script (hy4-flash requests 60700, Go column) and the landing table landing-go-allowance-C1ZiJMm6.js (go [60700, 100]), read by the watch session with curl 2026-12-11"
+      # Ember holds lens seat 2 (maintainer 2026-12-16 and 2026-12-18, plans/changes/ember-lens-seat
+      # Q-6 and Q-8; ADR 0030, fixed-challenger amendment). It replaced muse-ember-1.1-free on 2026-12-16.
+      # No `research` or `spec_review_fallback` purpose: neither was asked for.
+      muse-ember-1.1:
+        purposes: [review_ladder, flash]
+        uebersprungen: "2026-12-18"
+        grund: "not admitted until the seating change: the pinned Pi 1.9.0 ships muse-ember-1.1 only under provider meta (https://api.meta.ai/v1), not under opencode-go, and tests/test_pi_contract.py::test_real_opencode_provider_contracts requires a shipped opencode-go definition for every admitted rung; the fresh Go overlay of 2026-12-16 carries it on the admitted openai-responses base (plans/changes/ember-lens-seat/research.md)"
+        gelesen: "2026-12-17"
+        valid_until: "2027-01-16"
+        quelle: "privacy section of the Go docs page, https://opencode.ai/docs/console/go/, fetched 2026-12-17 by a web-fetch sub-agent and relayed to the orchestrating session, which did not read the page itself: row '| Muse Ember 1.1 | 30 days |' (column 'Data retention') and note 'Muse Ember 1.1: No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta's Geographic Use Policy' (https://ai.developer.meta.com/legal/geographic-use-policy); no end date stated, so gelesen plus 30 days (ADR 0022); the page names no hosting provider; accepted by the maintainer on 2026-12-18 (plans/changes/ember-lens-seat Q-8)"
+        aufbewahrung: "30 days"
+        training: "Not used"
+        anfragen_5h: 165000
+        anfragen_gelesen: "2026-12-16"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, which has moved to the console https://opencode.ai/console/go (see the 2026-12-06 notes above): row 'Muse Ember 1.1 Neu 41.200 165.000 60 $ 240 $' read and pasted by the maintainer on 2026-12-16, who states 165,000 requests per 5 hours (plans/changes/ember-lens-seat Q-5); the row's other values are not explained, and the docs page names no per-model request count"
       qwen3.7-plus:
         purposes: [research, review_ladder, flash, spec_review_fallback]
+        uebersprungen: "2026-12-15"
+        grund: "switched off in the Go console (seen by the maintainer 2026-12-15); prepare-loop got 403 \"Model access is disabled\" on 2026-12-15 and 2026-12-16 (reported by the orchestrating session; no committed line holds it); marked on the maintainer's word (plans/changes/ember-lens-seat, bead coding-harness-mwzv.10)"
         gelesen: "2026-12-10"
         valid_until: "2027-01-09"
         quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'Qwen3.7 Plus | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl"
@@ -830,6 +847,7 @@ review_loop:
     claude-sonnet-5-5: anthropic
     gpt-6.1-terra: openai
     claude-opus-5-5: anthropic
+    muse-ember-1.1: meta
   lens_seats: 2
   rounds: 2
   free_seats: 3

@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-11-10
 last_reviewed: 2026-12-04
-updated: 2026-12-09
+updated: 2026-12-18
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-11-10"}
@@ -135,3 +135,71 @@ the maintainer's answered experiment and avoids inventing its threshold.
 - Subsequent calibration reports compare candidate stopping signals with
   actual round-2 accepted MAJOR/BLOCKER yield at ten completed changes,
   separating small/full changes and reporting unclear evidence honestly.
+
+## Fixed-challenger amendment — Muse Ember 1.1 holds seat 2, 2026-12-18
+
+The maintainer decided on 2026-12-16, in a dialog of the orchestrating
+session, that the paid OpenCode Go model `muse-ember-1.1` ("Ember") holds
+seat 2 of every lens ("Fester Prüfsitz 2 (Empfohlen)"; the other options shown
+were "Nur im Topf für Sitz 2" and "Vorerst gar nicht"). On 2026-12-18, in a
+second dialog, he decided that 30 days of retention without training is
+enough for that seat and asked for this amendment as a decision pull request
+("Ja, vorbereiten"); Ember reviews nothing until this pull request is merged
+(`plans/changes/ember-lens-seat/decisions.md`, Q-6 and Q-8; bead
+coding-harness-mwzv.10). Ember replaced the free id `muse-ember-1.1-free` in
+the Go catalog on 2026-12-16; the free id is gone.
+
+The terms behind it. The Go documentation page
+`https://opencode.ai/docs/console/go/`, fetched on 2026-12-17 by a web-fetch
+sub-agent and relayed to the orchestrating session, which did not read the page
+itself: the privacy table row "| Muse Ember 1.1 | 30 days |" (column "Data
+retention") and the note "**Muse Ember 1.1:** No data training: your prompts
+and completions are not used to train models. Data is retained for 30 days.
+Availability is limited to regions permitted by Meta's Geographic Use Policy"
+(`https://ai.developer.meta.com/legal/geographic-use-policy`). The same page
+on workspace defaults: "By default, paid endpoints that train on request data
+are blocked, and allowed regions are Europe & United States." Not confirmed by
+the page: who hosts the model (the page names no hosting provider) and its
+request allowance (the page names no per-model request count; the value in
+`model-endpoints.yaml`, 165,000 requests per five hours, is the maintainer's
+reading of the Go console on 2026-12-16).
+
+Decision 2 now reads: each lens has two distinct models, also for a bounded
+change: the fixed `seat1_model` and one challenger drawn with a recorded seed
+from the reachable members of the declared `challenger_pool`. A pool of one
+model fixes the challenger; while that model is not reachable or not admitted,
+the lens's substitutes take seat 2 in their declared order, and the seating is
+reported as before. The challenger is `muse-ember-1.1` from the pull request
+that seats it on. Unchanged: a sole reviewer of the implementer's family is
+excluded, a lens seats at most one, a failed seat is retried, then replaced
+and reported, and without a candidate the run waits. Decision 7 is unchanged:
+the declaration owns the seating, so a later swap of seat 2 is one line of
+`review_loop.challenger_pool`.
+
+Consequences named to the maintainer and accepted:
+
+- Ember reads the worktree with the read tools, as every paid seat does (ADR
+  0021, decision 4); its data are kept for 30 days by the provider, and it is
+  not used for training. ADR 0021 needs no amendment for this: Ember is a paid
+  model with a dated terms reading and a cost value.
+- Availability is limited to the regions Meta's Geographic Use Policy permits;
+  a call outside them fails like any unreachable seat, and the substitutes
+  take over.
+- The shadow calibration compares the fixed seat 1 with one fixed challenger
+  instead of a random challenger among many; its per-model shares say so.
+- Ember's noise is measured before anything is tuned: after five changes its
+  accepted and rejected rows are counted, and `finding_cap` stays 5 until then
+  (`plans/changes/ember-lens-seat/decisions.md`, Q-3).
+
+This amendment decides the seat and accepts the model's terms; its record in
+`model-endpoints.yaml` stays marked skipped until the seat is built. Seating
+it is its own step, after this amendment is merged: the review policy
+validator accepts lens substitutes outside a one-member pool; the Pi contract
+admits a rung that the pinned Pi does not ship under `opencode-go` (Pi 1.9.0
+ships `muse-ember-1.1` only under the provider `meta`), or the pin moves to a
+Pi that ships it; the skip mark is lifted; and `challenger_pool` then names
+`muse-ember-1.1` (`plans/changes/ember-lens-seat/spec.md`). Until that step
+merges, seat 2 keeps its random draw and Ember sits on no seat.
+
+Status: proposed until the pull request of change `ember-lens-seat` that
+carries this section merges; it takes effect with that merge.
