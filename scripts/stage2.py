@@ -30,6 +30,7 @@ between the rule and the call.
     python3 scripts/stage2.py review-loop  <change>   # one round, until clean or a consumed ladder names the next step
     python3 scripts/stage2.py triage       <change> 'L1-1=taken — not a test' 'The finding only strengthens a test.'   # record a decided loop row locally: no model, no proof mark
     # Triage refuses ordinary taken for test-only locations; use taken — not a test — <reason>.
+    # A taken decision takes --origin base or --origin fix-r<N>, which sets the row's Origin cell too.
     # The Broke a test proof mark stays the runner's; triage supplies no repair evidence.
     python3 scripts/stage2.py release-loop <change>   # loop rows into findings.md
     python3 scripts/stage2.py release-loop <change> --restart --reason <text>   # maintainer only: a fresh run
@@ -318,11 +319,16 @@ CODEX_ASK_RULE = (
 )
 
 READ_REQUEST = "Read nothing outside this worktree and the repository's git directory."
+# The reviewer's one instruction on the Origin cell (bead coding-harness-mwzv.14): the placeholder is
+# the character `answer_block` writes for a row without a test mark. The sentence names no valid Origin,
+# so a reviewer cannot hand the Origin check a value it would pass unseen.
+ORIGIN_SENTENCE = "Write `—` in the Origin cell: the orchestrator sets the value when it decides the row."
 ANSWER_FORMAT = (
     "Answer with table rows only: one row per finding, exactly six cells, no header and no other text -\n"
     "`| ID | Severity | Dimension | Origin | Where | Finding |`. Write a `|` inside a cell as `\\|`.\n"
     "The severity cell is free text (BLOCKER, MAJOR or MINOR is the convention); the orchestrator\n"
     "decides what is taken, so a word of your own is not a fault.\n"
+    f"{ORIGIN_SENTENCE}\n"
     "The runner adds the reviewer, the status and the test mark. When there is no finding, answer exactly: No finding."
 )
 # The mechanism contract of the loop rounds and phase 6 (bead coding-harness-har2.1): one row per
@@ -7130,6 +7136,13 @@ def accepted_row(row: list[str]) -> bool:
 # The orchestrator, not a reviewer, sets a decided finding's provenance (bead coding-harness-ywbh): `base`
 # for a finding no repair caused, `fix-r<N>` for one that repair round N caused. The repair brake reads it.
 ORIGIN_VALUE = re.compile(r"base|fix-r[1-9][0-9]*")
+# The one sentence both Origin refusals carry (bead coding-harness-mwzv.14): which command sets the cell,
+# and which cells stay a hand edit. The placeholders are literal.
+ORIGIN_TRIAGE_HINT = (
+    "For a taken row of the loop record, set the cell with "
+    "`python3 scripts/stage2.py triage <change> '<row>=<status>' '<reason>' --origin <value>`; "
+    "correct any other row's cell (a phase-6 row in `findings.md`, a fixed or marked loop row) by hand."
+)
 
 
 def origin_refusal(
@@ -7179,8 +7192,8 @@ def origin_refusal(
     return (
         f"accepted rows carry an invalid Origin: {'; '.join(found)}. The orchestrator sets it when it decides "
         "a row: `base` for a finding no repair caused, or `fix-r<N>` (N a positive whole number without a "
-        "leading zero) for a finding that repair round N caused; correct the cell, not the reviewer's "
-        "answer. Nothing is called, released, repaired or removed."
+        f"leading zero) for a finding that repair round N caused. {ORIGIN_TRIAGE_HINT} "
+        "The reviewer's answer stays as it is. Nothing is called, released, repaired or removed."
     )
 
 
@@ -7202,8 +7215,8 @@ def target_origin_refusal(
     return (
         f"selected repair rows carry an invalid Origin: {'; '.join(found)}. The orchestrator sets it when it "
         "decides a row: `base` for a finding no repair caused, or `fix-r<N>` (N a positive whole number without "
-        "a leading zero) for a finding that repair round N caused; correct the cell, not the reviewer's "
-        "answer. Nothing is called or repaired."
+        f"a leading zero) for a finding that repair round N caused. {ORIGIN_TRIAGE_HINT} "
+        "The reviewer's answer stays as it is. Nothing is called or repaired."
     )
 
 
@@ -14032,21 +14045,26 @@ def triage_status(decision: str, reason: str) -> str:
     return f"{decision} — {escaped}"
 
 
-def _write_triage_row(change: str, ident: str, status: str, record: str, root: Path) -> None:
-    """Splice one row's Status cell in its own physical line and publish the record whole.
+def _write_triage_row(change: str, ident: str, status: str, record: str, root: Path, origin: str | None = None) -> None:
+    """Splice one row's Status cell (and its Origin cell when given) in its own physical line; publish whole.
 
     The caller has validated the physical cells against ROW_COLUMNS with the strict reader under its lock.
-    Preserve the other cells, line spacing and line endings verbatim.
+    Preserve the other cells, line spacing and line endings verbatim. Both cells go in one replacement.
     """
     lines: list[str] = []
     written = False
     status_column = ROW_COLUMNS.index("Status")
+    origin_column = ROW_COLUMNS.index("Origin")
     for original, (line, reviewer) in zip(record.splitlines(keepends=True), _record_lines(record), strict=True):
         cells = None if reviewer else split_row(line)
         if cells and len(cells) == len(ROW_COLUMNS) and cells[0] == ident:
             separators = list(_PIPE.finditer(line))
+            # The later cell first, so the earlier cell's offsets stay valid.
             start, end = separators[status_column].end(), separators[status_column + 1].start()
             original = original[:start] + " " + status + " " + original[end:]
+            if origin is not None:
+                start, end = separators[origin_column].end(), separators[origin_column + 1].start()
+                original = original[:start] + " " + origin + " " + original[end:]
             written = True
         lines.append(original)
     if not written:
@@ -14054,12 +14072,13 @@ def _write_triage_row(change: str, ident: str, status: str, record: str, root: P
     replace_record(record_dir(change, root) / "loop.md", "".join(lines))
 
 
-def triage(root: Path, change: str, row_status: str | None, reason: str | None) -> None:
+def triage(root: Path, change: str, row_status: str | None, reason: str | None, origin: str | None = None) -> None:
     """Record one already-made loop-row decision in this worktree's own loop record, and nothing else.
 
     The orchestrator has decided; this local command writes the decision down. It starts no model and
     reads no credential, works on a dirty tree, and changes no repository file and no git state. Only
-    the named row's `Status` cell changes; every proof mark stays where it is, so a row marked `taken`
+    the named row's `Status` cell changes (and, with `origin` on a taken decision, its `Origin` cell);
+    every proof mark stays where it is, so a row marked `taken`
     still waits for its `Broke a test` mark before the next round or the release. Invalid input, a
     damaged record and a held lock refuse with exit 2; a failed replacement reports exit 1 and leaves
     the prior record whole.
@@ -14082,6 +14101,15 @@ def triage(root: Path, change: str, row_status: str | None, reason: str | None) 
             + ", ".join(f"`{item}`" for item in TRIAGE_STATUSES)
             + "."
         )
+    if origin is not None:
+        origin = origin.strip()
+        if decision == "rejected":
+            raise Refused("--origin sets the Origin of a taken row; a `rejected` decision needs no provenance.")
+        if not ORIGIN_VALUE.fullmatch(origin):
+            raise Refused(
+                f"`{origin}` is no valid Origin; --origin takes `base` for a finding no repair caused, or "
+                "`fix-r<N>` (N a positive whole number without a leading zero) for one that repair round N caused."
+            )
     folder_of(root, change)
     status = triage_status(decision, reason)
     if decision != "taken — guard test" and guard_authorised(status):
@@ -14120,11 +14148,18 @@ def triage(root: Path, change: str, row_status: str | None, reason: str | None) 
                     f"loop row `{row}` names only test locations (`{targets[0][4]}`); an ordinary `taken` would send "
                     "a repair that cannot exist. Write `taken — not a test — <reason>` instead."
                 )
-            _write_triage_row(change, row, status, record, root)
+            existing_origin = targets[0][ROW_COLUMNS.index("Origin")].strip()
+            _write_triage_row(change, row, status, record, root, origin)
             drop_next_step(root, change)
     except OSError as error:
         raise CallFailed(f"the loop record could not be replaced ({error}); the prior record stands.") from error
-    print(f"triage: {row} recorded as {status}")
+    suffix = f", Origin {origin}" if origin is not None else ""
+    print(f"triage: {row} recorded as {status}{suffix}")
+    if origin is None and decision.startswith("taken") and not ORIGIN_VALUE.fullmatch(existing_origin):
+        print(
+            f"notice: {row} has no valid Origin; set it with --origin base or --origin fix-r<N>.",
+            file=sys.stderr,
+        )
 
 
 # The explorer's role, stated by the runner in every exploration prompt (bead coding-harness-e7m): on
@@ -19593,6 +19628,12 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--origin",
+        default=None,
+        metavar="VALUE",
+        help="triage only: the Origin of a taken row, `base` or `fix-r<N>`",
+    )
+    parser.add_argument(
         "--stage2-off",
         default=None,
         metavar="REASON",
@@ -19723,6 +19764,7 @@ def _run(args: argparse.Namespace) -> int:
                         args.reason,
                         args.row_status,
                         args.reason_text,
+                        args.origin,
                     )
                 )
                 or args.restart
@@ -19756,6 +19798,8 @@ def _run(args: argparse.Namespace) -> int:
             raise Refused("--supersedes belongs to release-loop --restart alone.")
         if args.verb != "triage" and (args.row_status is not None or args.reason_text is not None):
             raise Refused("the ROW=STATUS and REASON operands belong to the triage verb alone.")
+        if args.origin is not None and args.verb != "triage":
+            raise Refused("--origin belongs to the triage verb alone.")
         if args.verb == "session":
             if not args.model:
                 raise Refused("session needs --model <id>: name the model exactly as model-endpoints.yaml lists it.")
@@ -19773,7 +19817,7 @@ def _run(args: argparse.Namespace) -> int:
         elif args.verb == "triage":
             # A local record write, dispatched before any preflight or model call: no endpoint, no leak
             # check, no credential - the record lock is triage's only shared resource.
-            triage(Path(args.root), args.change, args.row_status, args.reason_text)
+            triage(Path(args.root), args.change, args.row_status, args.reason_text, args.origin)
         elif args.verb == "prepare-explore":
             prepare_explore(Path(args.root), args.change, args.klass, args.seats)
         elif args.verb == "explore":

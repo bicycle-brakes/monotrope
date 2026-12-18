@@ -13710,7 +13710,244 @@ def test_origin_workflow_assigns_provenance_to_the_orchestrator() -> None:
     assert "`base` for a finding that existed before any repair and that no repair caused" in paragraph
     assert "`fix-r<N>` (N a positive whole number without a leading zero)" in paragraph
     assert "for a finding that repair round N caused" in paragraph
-    assert "the orchestrator corrects the cell" in paragraph
+    assert "`triage --origin`" in paragraph
+    assert "corrects the cell by hand" in paragraph
+
+
+# ---------------------------------------------------------------------------
+# The Origin cell form: the reviewer's placeholder and `triage --origin` (bead coding-harness-mwzv.14)
+# ---------------------------------------------------------------------------
+
+PLACEHOLDER = "—"
+
+
+def origin_sentence_problems(sentence: str) -> list[str]:
+    """What makes an Origin sentence wrong: a second token, a valid Origin named, or a missing statement."""
+    found = []
+    if re.findall(r"`([^`]*)`", sentence) != [PLACEHOLDER]:
+        found.append("the placeholder is not the only backticked token")
+    if "the orchestrator sets the value" not in sentence:
+        found.append("the orchestrator's ownership is not stated")
+    lowered = sentence.lower()
+    if "base" in lowered or "fix-r" in lowered:
+        found.append("a valid Origin is named")
+    return found
+
+
+def test_every_row_prompt_carries_the_origin_sentence(world: World) -> None:
+    """Criterion 1. Planted fault: a row prompt or format loses the Origin sentence."""
+    sentence = stage2.ORIGIN_SENTENCE
+    for name in (
+        "ANSWER_FORMAT",
+        "PHASE6_ANSWER_FORMAT",
+        "PHASE6_MECHANISM_ANSWER_FORMAT",
+        "SPEC_REVIEW_ANSWER_FORMAT",
+    ):
+        assert sentence in getattr(stage2, name), name
+    world.script(pi=[{"stdout": rows(1)}] * 4)
+    world.run("review-loop")
+    calls = world.reviews("pi")
+    assert calls, "no review-loop prompt was sent"
+    for call in calls:
+        assert sentence in call["prompt_file"], "a review-loop prompt as sent lacks the Origin sentence"
+
+
+def test_the_origin_sentence_offers_no_valid_origin() -> None:
+    """Criterion 2. Planted fault: the sentence names base or fix-r, a second token, or drops a statement."""
+    assert origin_sentence_problems(stage2.ORIGIN_SENTENCE) == []
+    assert stage2.ORIGIN_VALUE.fullmatch(PLACEHOLDER) is None
+    planted = (
+        "Write `—` in the Origin cell: the orchestrator sets the value when it decides the row, base or fix-r<N>.",
+        "Write `—` or `x` in the Origin cell: the orchestrator sets the value when it decides the row.",
+        "Write `—` in the Origin cell.",
+        "Write the dash in the Origin cell: the orchestrator sets the value when it decides the row.",
+    )
+    for text in planted:
+        assert origin_sentence_problems(text), text
+
+
+def test_the_placeholder_origin_is_read_and_still_refused_when_taken(world: World) -> None:
+    """Criterion 3. Planted fault: a reader drops the placeholder row, or the Origin check passes it when taken."""
+    answer = f"| X-1 | MAJOR | MAINT | {PLACEHOLDER} | src/app.py:1 | a finding |"
+    expected = [["X-1", "MAJOR", "MAINT", PLACEHOLDER, "src/app.py:1", "a finding"]]
+    assert stage2.parse_rows(answer)[0] == expected
+    assert stage2.parse_rows(answer, ambiguity=True)[0] == expected
+    assert stage2.phase6_rows(answer) == expected
+    block = stage2.answer_block(expected, answer, "deepseek-v4.1-flash")
+    assert f"MAINT | {PLACEHOLDER} | src/app.py:1" in block, "intake replaced the placeholder"
+    reader = stage2.findings_reader
+    released = released_cells("L1-1", "rejected — out of scope", "no", "released finding")
+    phase6 = phase6_cells("F-1", "rejected — out of scope", "phase finding")
+    for cells, kind in ((released, "released"), (phase6, "phase6")):
+        cells[3] = PLACEHOLDER
+        assert reader.row_error(cells, kind) is None, kind
+        cells[3] = ""
+        assert reader.row_error(cells, kind) == "blank origin", kind
+    world.write_record([("L1-1", "taken — test_a", "no")])
+    set_row_origin(world, "L1-1", PLACEHOLDER)
+    text = world.record().read_text(encoding="utf-8")
+    assert stage2.record_rows(text)[0][3] == PLACEHOLDER
+    for refusal in (stage2.origin_refusal(text, ""), stage2.target_origin_refusal(text, "")):
+        assert refusal is not None and "L1-1" in refusal
+    set_row_origin(world, "L1-1", "base")
+    text = world.record().read_text(encoding="utf-8")
+    assert stage2.origin_refusal(text, "") is None and stage2.target_origin_refusal(text, "") is None
+
+
+def triage_with_origin(world: World, *options: str, decision: str = "taken", reason: str = "why") -> int:
+    return world.run("triage", "demo", f"L1-1={decision}", reason, *options)
+
+
+@pytest.mark.usefixtures("triage_tracked_paths")
+def test_triage_writes_origin_and_status_in_one_replacement(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 4. Planted fault: two replacements, or another byte of the record changes."""
+    triage_record(world, [triage_row("L1-1"), triage_row("L1-2", where="src/db.py:9")])
+    before = world.record().read_text(encoding="utf-8")
+    old = "| L1-1 | MAJOR | MAINT | impl | src/app.py:1 | finding of L1-1 | deepseek-v4.1-flash |  |  |"
+    new = "| L1-1 | MAJOR | MAINT | fix-r2 | src/app.py:1 | finding of L1-1 | deepseek-v4.1-flash | taken — why |  |"
+    assert old in before
+    replaced: list[object] = []
+    real = stage2.replace_record
+    monkeypatch.setattr(stage2, "replace_record", lambda *a, **k: (replaced.append(a), real(*a, **k))[1])
+    capsys.readouterr()
+    assert triage_with_origin(world, "--origin", "fix-r2") == 0
+    assert len(replaced) == 1, "the Status and Origin cells need one replacement"
+    assert world.record().read_text(encoding="utf-8") == before.replace(old, new)
+    assert capsys.readouterr().out == "triage: L1-1 recorded as taken — why, Origin fix-r2\n"
+
+
+@pytest.mark.usefixtures("triage_tracked_paths")
+def test_triage_origin_accepts_exactly_the_checked_values(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 5. Planted fault: triage writes a value the Origin check refuses, or refuses one it accepts."""
+    candidates = [
+        "base",
+        "fix-r1",
+        "fix-r12",
+        " base ",
+        "  fix-r3",
+        *INVALID_ORIGINS,
+        "fix-r0",
+        "base base",
+        "prose here",
+    ]
+    for candidate in candidates:
+        triage_record(world, [triage_row()])
+        before = world.record().read_bytes()
+        capsys.readouterr()
+        accepted = bool(stage2.ORIGIN_VALUE.fullmatch(candidate.strip()))
+        code = triage_with_origin(world, "--origin", candidate)
+        assert code == (0 if accepted else 2), repr(candidate)
+        if accepted:
+            text = world.record().read_text(encoding="utf-8")
+            assert stage2.record_rows(text)[0][3] == candidate.strip(), repr(candidate)
+            assert stage2.origin_refusal(text, "") is None, repr(candidate)
+        else:
+            error = capsys.readouterr().err
+            assert "base" in error and "fix-r<N>" in error, repr(candidate)
+            assert world.record().read_bytes() == before, repr(candidate)
+
+
+@pytest.mark.usefixtures("triage_tracked_paths")
+def test_triage_refuses_origin_with_rejected(world: World) -> None:
+    """Criterion 6. Planted fault: a rejected row's Origin changes."""
+    triage_record(world, [triage_row()])
+    before = world.record().read_bytes()
+    for value in ("base", "fix-r1", "nonsense"):
+        assert triage_with_origin(world, "--origin", value, decision="rejected") == 2, value
+        assert world.record().read_bytes() == before, value
+    assert triage_with_origin(world, decision="rejected") == 0
+
+
+@pytest.mark.usefixtures("triage_tracked_paths")
+def test_triage_without_origin_leaves_the_cell_and_keeps_its_refusals(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 7. Planted fault: the cell changes without the option, or a fixed or marked row's Origin changes."""
+    for origin in ("impl", "criterion 1", "base", PLACEHOLDER):
+        triage_record(world, [triage_row()])
+        set_row_origin(world, "L1-1", origin)
+        before = world.record().read_text(encoding="utf-8")
+        capsys.readouterr()
+        assert triage_with_origin(world) == 0
+        assert capsys.readouterr().out == "triage: L1-1 recorded as taken — why\n"
+        after = world.record().read_text(encoding="utf-8")
+        assert stage2.record_rows(after)[0][3] == origin
+        assert after == before.replace("|  |  |", "| taken — why |  |")
+    for status, mark in ((FIXED, "yes"), ("taken — old", "no")):
+        triage_record(world, [triage_row(status=status, broke=mark)])
+        before = world.record().read_bytes()
+        assert triage_with_origin(world, "--origin", "base") == 2, status
+        assert triage_with_origin(world) == 2, status
+        assert world.record().read_bytes() == before, status
+
+
+@pytest.mark.usefixtures("triage_tracked_paths")
+def test_triage_notice_names_the_origin_option(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 8. Planted fault: no notice for an invalid Origin, or one where it does not belong."""
+    triage_record(world, [triage_row()])
+    capsys.readouterr()
+    assert triage_with_origin(world) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "triage: L1-1 recorded as taken — why\n"
+    lines = captured.err.splitlines()
+    assert len(lines) == 1 and lines[0].startswith("notice:"), captured.err
+    assert "L1-1" in lines[0] and "--origin" in lines[0] and "base" in lines[0] and "fix-r<N>" in lines[0]
+    for options, decision, origin in (
+        ((), "taken", "base"),
+        (("--origin", "base"), "taken", "impl"),
+        ((), "rejected", "impl"),
+    ):
+        triage_record(world, [triage_row()])
+        set_row_origin(world, "L1-1", origin)
+        capsys.readouterr()
+        assert triage_with_origin(world, *options, decision=decision) == 0
+        assert "notice:" not in capsys.readouterr().err, (options, decision, origin)
+
+
+def test_origin_option_belongs_to_triage_alone(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 9. Planted fault: another verb or the inventory starts with `--origin`."""
+    world.script(pi=[{"stdout": rows(1)}] * 4, claude=[opus("No finding.")], make=[{"stdout": "green\n"}])
+    before = origin_state(world)
+    for verb in ("review-loop", "review", "release-loop", "repair"):
+        capsys.readouterr()
+        assert world.run(verb, "demo", "--origin", "base") == 2, verb
+        assert "--origin" in capsys.readouterr().err, verb
+    capsys.readouterr()
+    assert stage2.main(["--spec-review-inventory", "--origin", "base", "--root", str(world.root)]) == 2
+    assert "takes no other option" in capsys.readouterr().err
+    assert [call for call in world.calls() if call["name"] in MODEL_STANDINS] == []
+    assert origin_state(world) == before
+
+
+def test_origin_refusals_carry_the_triage_command_form(world: World) -> None:
+    """Criterion 10. Planted fault: a refusal without the command form, or a placeholder filled in."""
+    hint = stage2.ORIGIN_TRIAGE_HINT
+    for needle in ("<change>", "'<row>=<status>'", "'<reason>'", "--origin <value>", "findings.md", "by hand"):
+        assert needle in hint, needle
+    world.write_record([("L1-1", "taken — test_a", "no")])
+    set_row_origin(world, "L1-1", "impl")
+    text = world.record().read_text(encoding="utf-8")
+    first = stage2.origin_refusal(text, "")
+    second = stage2.target_origin_refusal(text, "")
+    for refusal in (first, second):
+        assert refusal is not None and hint in refusal and "L1-1" in refusal
+        assert "`base`" in refusal and "`fix-r<N>`" in refusal
+    assert "correct the cell, not" not in (first or "") + (second or "")
+
+
+def test_workflow_and_help_describe_the_origin_option(capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 11. Planted fault: the verb list, the repair paragraph or the help omits the option."""
+    text = flat(WORKFLOW.read_text(encoding="utf-8"))
+    assert "only that row's `Status` cell changes and, with `--origin` on a taken decision, its `Origin` cell" in text
+    assert "sets the cell with `triage --origin` for a taken, unmarked row of `loop.md`" in text
+    assert "corrects it by hand for any other row" in text
+    with pytest.raises(SystemExit):
+        stage2.main(["--help"])
+    usage = flat(capsys.readouterr().out)
+    assert "--origin VALUE" in usage and "triage only: the Origin of a taken row" in usage
+    assert "--origin base" in flat(stage2.__doc__ or "")
 
 
 @pytest.mark.parametrize("verb", ORIGIN_VERBS)
@@ -13900,7 +14137,7 @@ def test_origin_refusal_identifies_rows_sources_and_correction(
     assert "F-1 (phase-6 table, Origin `fix-r0`)" in error
     assert "L1-2" not in error and "F-2" not in error, "a valid or rejected row was named"
     assert "`base`" in error and "`fix-r<N>`" in error and "positive whole number" in error
-    assert "The orchestrator sets it" in error and "not the reviewer's answer" in error
+    assert "The orchestrator sets it" in error and "The reviewer's answer stays as it is" in error
     assert world.reviews("pi") == []
 
 
@@ -16192,8 +16429,8 @@ def test_repair_origin_refusal_locates_every_selected_block(
     assert "F-2 (findings.md, Origin `BASE`)" in error
     assert "F-ok" not in error, "a valid selected row was accused"
     assert "`base`" in error and "`fix-r<N>`" in error and "positive whole number" in error
-    assert "The orchestrator sets it" in error and "correct the cell" in error
-    assert "not the reviewer's answer" in error
+    assert "The orchestrator sets it" in error and stage2.ORIGIN_TRIAGE_HINT in error
+    assert "The reviewer's answer stays as it is" in error
     assert world.calls() == []
 
 

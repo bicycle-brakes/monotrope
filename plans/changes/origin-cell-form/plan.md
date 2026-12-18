@@ -48,18 +48,18 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_every_row_prompt_carries_the_origin_sentence — `ORIGIN_SENTENCE` missing from `ANSWER_FORMAT`, from the phase-6 or spec-review format, or from a review-loop prompt as sent
-- 2: not yet written tests/test_stage2.py::test_the_origin_sentence_offers_no_valid_origin — the sentence names base or fix-r in any form, carries a second backticked token, or loses the placeholder or "the orchestrator sets the value"
-- 3: not yet written tests/test_stage2.py::test_the_placeholder_origin_is_read_and_still_refused_when_taken — a row reader drops the row, intake replaces the placeholder, `findings_reader.row_error` reports a released or phase-6 row with it or stops reporting a blank Origin, or the Origin check passes a taken row with it
-- 4: not yet written tests/test_stage2.py::test_triage_writes_origin_and_status_in_one_replacement — two replacements, or another byte of the record changed
-- 5: not yet written tests/test_stage2.py::test_triage_origin_accepts_exactly_the_checked_values — an `INVALID_ORIGINS` member written, a valid value refused, a padded value refused or written padded, or a value `origin_refusal` then refuses
-- 6: not yet written tests/test_stage2.py::test_triage_refuses_origin_with_rejected — a rejected row's Origin changed
-- 7: not yet written tests/test_stage2.py::test_triage_without_origin_leaves_the_cell_and_keeps_its_refusals — the cell emptied or filled without the option, or a fixed or marked row's Origin changed with it
-- 8: not yet written tests/test_stage2.py::test_triage_notice_names_the_origin_option — no `notice:` line on standard error, or one for a valid Origin, a call with `--origin` or a rejected decision
-- 9: not yet written tests/test_stage2.py::test_origin_option_belongs_to_triage_alone — another verb or the inventory starting with `--origin`
-- 10: not yet written tests/test_stage2.py::test_origin_refusals_carry_the_triage_command_form — one refusal without `ORIGIN_TRIAGE_HINT`, or a placeholder filled in
+- 1: tests/test_stage2.py::test_every_row_prompt_carries_the_origin_sentence — `ORIGIN_SENTENCE` missing from `ANSWER_FORMAT`, from the phase-6 or spec-review format, or from a review-loop prompt as sent
+- 2: tests/test_stage2.py::test_the_origin_sentence_offers_no_valid_origin — the sentence names base or fix-r in any form, carries a second backticked token, or loses the placeholder or "the orchestrator sets the value"
+- 3: tests/test_stage2.py::test_the_placeholder_origin_is_read_and_still_refused_when_taken — a row reader drops the row, intake replaces the placeholder, `findings_reader.row_error` reports a released or phase-6 row with it or stops reporting a blank Origin, or the Origin check passes a taken row with it
+- 4: tests/test_stage2.py::test_triage_writes_origin_and_status_in_one_replacement — two replacements, or another byte of the record changed
+- 5: tests/test_stage2.py::test_triage_origin_accepts_exactly_the_checked_values — an `INVALID_ORIGINS` member written, a valid value refused, a padded value refused or written padded, or a value `origin_refusal` then refuses
+- 6: tests/test_stage2.py::test_triage_refuses_origin_with_rejected — a rejected row's Origin changed
+- 7: tests/test_stage2.py::test_triage_without_origin_leaves_the_cell_and_keeps_its_refusals — the cell emptied or filled without the option, or a fixed or marked row's Origin changed with it
+- 8: tests/test_stage2.py::test_triage_notice_names_the_origin_option — no `notice:` line on standard error, or one for a valid Origin, a call with `--origin` or a rejected decision
+- 9: tests/test_stage2.py::test_origin_option_belongs_to_triage_alone — another verb or the inventory starting with `--origin`
+- 10: tests/test_stage2.py::test_origin_refusals_carry_the_triage_command_form — one refusal without `ORIGIN_TRIAGE_HINT`, or a placeholder filled in
 - 11: tests/test_stage2.py::test_origin_workflow_assigns_provenance_to_the_orchestrator — the row-decision paragraph still directs a hand correction of a taken loop row's cell
-- 11: not yet written tests/test_stage2.py::test_workflow_and_help_describe_the_origin_option — the verb list still says only the Status cell changes, the repair paragraph lacks the option, or the help omits it
+- 11: tests/test_stage2.py::test_workflow_and_help_describe_the_origin_option — the verb list still says only the Status cell changes, the repair paragraph lacks the option, or the help omits it
 
 ## What stays untouched
 
@@ -76,4 +76,10 @@ For the maintainer, to carry in the pull request body; `prompts/04b-review-loop.
 
 On 2026-12-18 exploration ran through the runner's Stage-1 route, model `claude-haiku-5-5` (job `20261218T000259Z-2dc331`, exit 0), with `--stage2-off`, reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex. The orchestrating sub-agent (Fable 5.2) added a section of its own. Phases 2 and 3 were written by hand: the `draft` verb takes no `--stage2-off` (`docs/WORKFLOW.md` §4, "The draft").
 
+## Runner route — 2026-12-18
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex.
+
 ## Time used
+
+2026-12-18 11:55:59–12:22:30 UTC, 1592 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

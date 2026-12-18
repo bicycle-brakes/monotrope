@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-17
+updated: 2026-12-18
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1541,12 +1541,16 @@ into a shell. Thirteen verbs exist:
   the accounting line and records `Loop rows: superseded by <key>` (bead coding-harness-e82i).
 - `triage` — the orchestrator records one already-made decision on the loop
   record: `python3 scripts/stage2.py triage <change> '<row>=<status>'
-  '<reason>'` takes one row and one of `taken`, `rejected`, `taken — not a
+  '<reason>' [--origin <value>]` takes one row and one of `taken`, `rejected`, `taken — not a
   test` or `taken — guard test` with a single-line reason, finds exactly that
   row in this worktree's own record under the record lock, and replaces the
   record atomically. It calls no model, reads no credential and works on a
-  dirty tree; only that row's `Status` cell changes — every other byte, the
-  reviewers' words and the final newline stay as they are. Invalid input, a
+  dirty tree; only that row's `Status` cell changes and, with `--origin` on a
+  taken decision, its `Origin` cell (`base` or `fix-r<N>`; any other value, and
+  `--origin` with `rejected`, refuse with exit 2 and write nothing) — every
+  other byte, the reviewers' words and the final newline stay as they are. A
+  taken decision without `--origin` on a row whose `Origin` is not valid prints
+  a `notice:` line on standard error and still succeeds. Invalid input, a
   damaged record, a `fixed` row and a held lock refuse with exit 2; a failed
   write reports exit 1 and leaves the prior record whole. A plain `taken` on
   a row whose `Where` cell names only locations below `tests/` is refused with
@@ -2256,8 +2260,11 @@ existed before any repair and that no repair caused, or `fix-r<N>` (N a
 positive whole number without a leading zero) for a finding that repair round
 N caused. `review-loop`, `review`, ordinary `release-loop` and `repair` refuse,
 naming the row and its place, while a taken or fixed row in the loop record
-or a phase-6 table carries any other value; the orchestrator corrects the cell
-and runs the verb again. These checks read the loop record and the newest
+or a phase-6 table carries any other value. Reviewers are told to write the
+placeholder `—` in the cell. For a taken loop row without a `Broke a test`
+mark the orchestrator sets it with `triage --origin`; for a `fixed` or marked
+loop row and for a phase-6 row in `findings.md` it corrects the cell by hand;
+then it runs the verb again. These checks read the loop record and the newest
 phase-6 table. Repair uses one resolver for target selection and the
 target-Origin check: the latest row of each finding ID across tables is current,
 with the active loop record after findings history. Repeated IDs across tables
@@ -2369,7 +2376,9 @@ block — the loop record, a released block, any phase-6 table — whose
 complete trimmed cell is not `base` or `fix-r<N>` (N a positive whole
 number without a leading zero) refuses the repair, which names every
 offending row by ID and file (`loop.md` or `findings.md`), and the
-orchestrator corrects the cell and starts the repair again. Released and
+orchestrator sets the cell with `triage --origin` for a taken, unmarked row
+of `loop.md`, corrects it by hand for any other row (a row of `findings.md`,
+a fixed or marked loop row), and starts the repair again. Released and
 superseded rows that no repair selects keep their exemption: history is
 never swept for provenance, and no other verb gains this check.
 
