@@ -50,6 +50,10 @@ Four Opus rows, all taken; S-6 is MAJOR and changes the spec, so a third round r
 
 The third and last reviewed round: three Opus rows, none a BLOCKER. S-9 and S-10 (`[AMBIGUITY]`) are answered by one `[DETAIL]` line each in the spec's Open decisions, which keeps this review current; S-11 (MAJOR) needs no spec edit and is held by the plan, which makes both timeout tests share one helper carrying every check, and named there as a limit. No further round is needed, so none is asked of the maintainer.
 
+## Spec review round 4 — settled by the orchestrator (2026-12-18)
+
+The fourth round, released by Q-3: four Opus rows, none a BLOCKER. S-12, S-13 and S-15 (`[AMBIGUITY]`) are answered by one `[DETAIL]` line each in the spec's Open decisions (readings B, A, A), which keeps this review current; S-14 (MAJOR) needs no spec edit and is held by the plan: the writer wait is one function with its limit as a parameter, and the positive control calls it with a limit of 0 s, so the branch that reports a writer at the limit is under test. Measured before the commit on 7cfb27ffb: with only the three eligible answers added, `review_admission` admits; with an S-14 line or a body edit added as well, it asks the maintainer to settle S-12 or to authorize round 5. No further round is needed, so none is asked.
+
 ## Loop record corrections
 
 [DETAIL] L1-3 (review-loop round 1, taken — not a test): its Origin cell in the local loop record was changed from `change` to `base` by the orchestrating session by hand on 2026-12-17, under the maintainer's standing consent of 2026-12-16 for setting a taken row's Origin to `base` while no repair round has run in the loop (until bead coding-harness-mwzv.14 is merged); no repair had run, one cell changed — 2026-12-17
