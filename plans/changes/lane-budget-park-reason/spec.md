@@ -100,6 +100,8 @@ Read on `origin/main` at `a751dbb79` and on this machine's state, both on 2026-1
 
 ## Open decisions
 
-None open.
+[DETAIL] R3-1: in both cases the step ended on something else than the failed call (the moved HEAD that the runner refuses to build on, the failed save of the attempt), so it is not an ending failure and writes no cause file, as the term already says for a failed save; reason: this keeps a stop that is meant for a person out of rule 1, as the maintainer decided for the other cases.
+[DETAIL] R3-3: an empty list of credentials from `secret_values` counts as "cannot read": the call is then not a spent-window failure and its message and mark stay as today; reason: the plainest check, on the safe side; a missed recognition costs what every budget failure costs today.
+[DETAIL] R3-4: a `draft` has no ending failure that is a call (it ends on "the draft failed after the allowed attempts"), so it writes no cause file, and the `draft` clause of criterion 1 is read against the draft's attempt block in `findings.md`, which carries the addition within the cut of criterion 2; reason: that block is the only place where a failed draft call is recorded.
 
 The maintainer's answers of 2026-12-18 to rows R2-2 to R2-6 of the first Opus review are worked into the terms and criteria above (`decisions.md`, Q-1 to Q-5).
