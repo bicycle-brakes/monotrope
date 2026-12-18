@@ -100,3 +100,7 @@ None open. The maintainer's answer stands in `decisions.md#Q-1`; the agent's own
 
 [DETAIL] The Origin sentence stands inside `ANSWER_FORMAT`, not in a text of the loop alone. Reason: one place reaches every row prompt, the format retry included, and the phase-6 reviewer invents Origins as well (row P6-1 of change setup-timeout-test-clock, `change`, 2026-12-18).
 [DETAIL] Criteria 6 to 10 rest on the agent's choices, not on a maintainer answer, and carry no Basis line for that reason; each choice stands with its reason in `decisions.md`, "Decided by the agent".
+
+[DETAIL] R1: Reading B — the repair paragraph of `docs/WORKFLOW.md` §4 ("Repairing taken findings") changes with the other two places: for a row its refusal names in `loop.md` it points to `triage --origin`, for a row in `findings.md` to a correction by hand; criterion 11 and the Definition of Done cover that third place, because a document that names the command in one paragraph and a hand edit of the same cell in the next contradicts itself.
+
+[DETAIL] R2: Reading B — "a loop row" in criterion 11 and its refutation means a taken loop row without a `Broke a test` mark; `docs/WORKFLOW.md` names `triage --origin` for that row and, as the refusal sentence of criterion 10 does, the correction by hand for a `fixed` or marked loop row and for a phase-6 row, so the refutation is met only by a text that directs a hand correction of a taken, unmarked loop row's cell.
