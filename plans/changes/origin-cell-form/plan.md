@@ -75,3 +75,5 @@ For the maintainer, to carry in the pull request body; `prompts/04b-review-loop.
 ## Explore route
 
 On 2026-12-18 exploration ran through the runner's Stage-1 route, model `claude-haiku-5-5` (job `20261218T000259Z-2dc331`, exit 0), with `--stage2-off`, reason: Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex. The orchestrating sub-agent (Fable 5.2) added a section of its own. Phases 2 and 3 were written by hand: the `draft` verb takes no `--stage2-off` (`docs/WORKFLOW.md` §4, "The draft").
+
+## Time used
