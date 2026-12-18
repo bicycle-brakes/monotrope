@@ -1073,6 +1073,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/lane-budget-park-reason/decisions.md`](changes/lane-budget-park-reason/decisions.md) | draft | none | 2026-12-18 | coding-harness-363r.12 |
+| [`changes/lane-budget-park-reason/findings.md`](changes/lane-budget-park-reason/findings.md) | draft | none | 2026-12-18 | coding-harness-363r.12 |
 | [`changes/lane-budget-park-reason/research.md`](changes/lane-budget-park-reason/research.md) | draft | none | 2026-12-18 | coding-harness-363r.12 |
 | [`changes/lane-budget-park-reason/spec.md`](changes/lane-budget-park-reason/spec.md) | draft | none | 2026-12-18 | coding-harness-363r.12 |
 | [`changes/lens-evidence-filter/decisions.md`](changes/lens-evidence-filter/decisions.md) | draft | none | 2026-12-13 | coding-harness-5lpq |

@@ -20,7 +20,7 @@ adr_files: []
 
 # Spec — lane-budget-park-reason
 
-When a runner step fails because the Claude budget window is spent, the runner says so in its failure line and the lane driver records it as the lane's park reason, with the vendor's sentence that names when the window renews, so that night-run rule 1 has a mark to key on (bead coding-harness-363r.12). Research: `research.md`. Decisions: `decisions.md`.
+When a runner step fails because the Claude budget window is spent, the runner says so in its failure message and in its job record, and the lane driver records it as the lane's park reason, with the vendor's sentence that names when the window renews, so that night-run rule 1 has a mark to key on (bead coding-harness-363r.12). Research: `research.md`. Decisions: `decisions.md`.
 
 ## Problem
 
@@ -34,33 +34,42 @@ Read on `origin/main` at `a751dbb79` and on this machine's state, both on 2026-1
 
 - **Claude work call**: one start of Claude Code by the runner's `run_work_model` (`scripts/stage2.py`), on any verb.
 - **Limit sentence**: one line of at most 200 characters that begins `You've hit your ` (plain apostrophe), continues with a limit name that ends in ` limit`, then ` · resets ` (U+00B7 with one space on each side) and a non-empty rest. Example: `You've hit your 5-hour limit · resets 10:50pm (Europe/Berlin)`.
-- **Spent-window failure**: a Claude work call that ended with a non-zero exit status and whose whole standard output, without the whitespace around it, is a limit sentence.
+- **Spent-window failure**: a Claude work call whose program ended by itself with a positive exit status and whose whole standard output, after the runner's credential scrubbing (`scrub`, as `run_work_model` applies it to a failed call's output today) and without the whitespace around it, is a limit sentence. A call killed by a signal or stopped by a time limit is not one. **The limit sentence of the failure** is that scrubbed line; wherever this spec says the sentence is carried "unchanged", it means this scrubbed line, byte for byte.
 - **Budget phrase**: the fixed words `the Claude budget window is spent`.
+- **Call-failure message**: the message of the failure `run_work_model` raises for a failed call: today `claude call failed: exit <N>`, followed by the last standard-error line in parentheses when there is one.
 - **Exit-code reason**: the reason the driver records today for a failed step: "the step failed with exit code N.", or its signal forms (`scripts/lanes.py`, `step_failure_reason`).
-- **Ending failure**: the failed call that makes the runner step end with exit status 1; an earlier failed attempt of the same step, after which the runner went on to a further attempt, is not it.
+- **Ending failure**: the failed call that makes the runner step end with exit status 1 and that the step's `failed:` line reports; a failed call after which the runner went on (a further attempt, a retry, a fallback, a notice) is not it.
+- **Job record**: the record `scripts/jobs.py` keeps for one detached job (`<job id>.json` in the jobs state directory, validated against `SCHEMA` in `scripts/jobs.py`); a runner step inside a job finds its own record through `HARNESS_JOB_RECORD`, as `jobs.register_group` does today.
+- **Cause field**: a field `failure_cause` of the job record, an object with exactly two members: `kind`, the string `claude-budget-window`, and `sentence`, a limit sentence.
 
 ## Acceptance criteria
 
-1. When a Claude work call is a spent-window failure, the failure text the runner prints for that call on standard error contains the budget phrase and, after it, the limit sentence verbatim, on every verb that makes Claude work calls.
-   *Refuted by:* the standard error of an `implement`, `repair`, `review`, `draft` or `explore` step whose ending failure is a spent-window failure, without the budget phrase or without the limit sentence; the spec review's retry notice for such a call without them.
-2. If a failed Claude work call is not a spent-window failure, the runner's failure text for it is byte for byte what it is today.
-   *Refuted by:* the budget phrase printed for a failed call whose standard output holds a limit sentence beside other lines, holds the sentence's first half without ` · resets `, holds a line longer than 200 characters of that form, or is empty; the budget phrase printed for a call that ended with exit status 0.
-3. When a step ends on a spent-window failure, everything else about the step stays as it is today: its exit status is 1, the attempt and the answer are saved where the verb saves them today, the worktree is restored as today, and the verb makes the same further attempts or none as today.
+1. When a Claude work call is a spent-window failure, its call-failure message is today's message followed by `; the Claude budget window is spent (<limit sentence>)`, with the limit sentence of the failure unchanged in place of `<limit sentence>`. Every text the runner prints or writes from that message today carries the addition, in the place and on the stream it uses today: the `failed:` line on standard error when the call is the step's ending failure, the spec review's retry notice on standard output, a phase-6 language notice and an attempt's diagnostics in `findings.md`.
+   *Refuted by:* the `failed:` line of an `implement`, `repair`, `review`, `draft` or `explore` step whose ending failure is a spent-window failure, without the addition; the spec review's retry notice for such a call without it; an addition whose sentence differs from the scrubbed standard output.
+2. The runner prints no new line and moves no existing text to another stream for a spent-window failure: a failed call the runner prints nothing about today stays silent.
+   *Refuted by:* a line on standard error or standard output that names the spent window for a caught call (an earlier attempt of `implement`, `repair` or `draft`, the second Opus call of a spec review before a successful fallback) where today nothing is printed for that call; the spec review's retry notice on standard error.
+3. If a failed Claude work call is not a spent-window failure, its call-failure message is byte for byte what it is today.
+   *Refuted by:* the budget phrase in the message of a failed call whose standard output holds a limit sentence beside other lines, holds the sentence's first half without ` · resets `, holds a line of that form longer than 200 characters, or is empty; the budget phrase for a call that was killed by a signal or stopped by a time limit after printing a limit sentence; the budget phrase for a call that ended with exit status 0.
+4. When a step ends on a spent-window failure, everything else about the step stays as it is today: its exit status is 1, the attempt and the answer are saved where the verb saves them today, the worktree is restored as today, and the verb makes the same further attempts or none as today.
    *Refuted by:* another exit status; a missing saved attempt or saved answer for `implement` or `repair`; an attempt chain that is shorter or longer than for the same failure without a limit sentence; the spec review skipping its retry or its declared fallback.
-4. The limit sentence is printed and recorded only after the credential scrubbing the runner applies to the other failure text.
-   *Refuted by:* a credential the runner knows appearing in the printed failure text or in a park reason because it stood in the limit sentence.
-5. When a step the driver started ends with exit status 1 and its ending failure is a spent-window failure, the lane's park reason is exactly `the step failed with exit code 1: the Claude budget window is spent (<limit sentence>).`, with the limit sentence of that failure in place of `<limit sentence>`, and the driver's stop line on standard error carries the same reason.
-   *Refuted by:* a park reason that is only the exit-code reason after such a step; a park reason without the limit sentence or with a changed one; a stop line whose reason differs from the recorded mark.
-6. If a step the driver started fails and its ending failure is not a spent-window failure, the driver records exactly today's exit-code reason, and its other outcomes stay as today: no mark after exit status 2 or a refused launch, the lane advanced after exit status 3 of `review-loop`, the signal forms for a killed step.
+5. A credential the runner knows never reaches the call-failure message, the cause field or a park reason through the limit sentence: it stands there as the scrubbing replaces it.
+   *Refuted by:* a spent-window failure whose standard output carries a known credential inside the sentence, with that credential readable in the `failed:` line, in the job record or in the lanes file.
+6. When a runner step that runs inside a detached job ends with exit status 1 and its ending failure is a spent-window failure, the runner writes the cause field, with the limit sentence of that failure, into its own job record before it exits. In every other case it writes no cause field. Outside a job, or when the record cannot be updated, the step ends as it does today, with the same exit status and output.
+   *Refuted by:* the job record of such a step without the cause field or with another sentence; a cause field in the record of a step that succeeded, was refused, or failed with another ending failure, an earlier spent-window attempt of the same step included; a step that fails or prints something new because `HARNESS_JOB_RECORD` is unset or its file cannot be written.
+7. The job record's schema admits the cause field as optional: a record without it and a record with a valid one are both valid, `jobs.py list` and `jobs.py wait` print for both what they print today, and a record whose `failure_cause` has another `kind`, lacks a member, carries a further member or carries a `sentence` that is not a limit sentence is invalid like any other schema fault.
+   *Refuted by:* an existing job record that no longer validates; a record with a valid cause field refused by `jobs.py list`, `jobs.py wait` or `scripts/run_report.py`; a record with `kind` `other` accepted.
+8. When a step the driver started ends with exit status 1 and the record of the job the driver started for it carries a valid cause field, the lane's park reason is exactly `the step failed with exit code 1: the Claude budget window is spent (<limit sentence>).`, with the field's `sentence` unchanged in place of `<limit sentence>`, and the driver's stop line on standard error carries the same reason.
+   *Refuted by:* a park reason that is only the exit-code reason after such a step; a park reason without the sentence or with a changed one; a stop line whose reason differs from the recorded mark.
+9. If a step the driver started fails and its job record carries no cause field, the driver records exactly today's exit-code reason, and its other outcomes stay as today: no mark after exit status 2 or a refused launch, the lane advanced after exit status 3 of `review-loop`, the signal forms for a killed step.
    *Refuted by:* the budget phrase in the park reason of a step that failed in verification, failed with another Claude error, timed out or was killed; a mark after exit status 2.
-7. The park reason names a spent window only for the step that has just failed: an earlier spent-window failure of the same change, whether in an earlier attempt of the same step, in an earlier step of the lane or in a step started by hand in the same worktree, never reaches the mark of a later step that failed for another cause.
-   *Refuted by:* a lane parked with the budget phrase after a step whose ending failure was not a spent-window failure, because an earlier call or step of that change was one; a lane parked with the limit sentence of an earlier failure.
-8. If the driver cannot establish the cause of a failed step, because what the runner left about it is missing, unreadable or invalid, it records the exit-code reason and ends the lane's turn as it does today.
-   *Refuted by:* `advance` refusing, raising or leaving the lane without a mark in that case; a park reason with the budget phrase in that case.
-9. A lane parked for a spent window is a parked lane like any other: its entry is valid under `scripts/lanes_schema.json` as that file stands today, `advance` skips it and prints its reason, and `clear` lifts the mark.
-   *Refuted by:* a changed `scripts/lanes_schema.json`; a lanes file the driver refuses after such a park; `clear` refusing or leaving the mark.
-10. `docs/WORKFLOW.md` describes the new behaviour: night-run rule 1 says that the lane driver records a spent budget window as the park reason, with the vendor's sentence that names the renewal, and that the session lifts a mark whose reason names the spent window; it no longer says that the driver records only the exit code; for a step a session started by hand it names the runner's failure line in the job log as the place to read the cause. The five phrases of rule 1 that `tests/test_stage2.py` (`test_night_rule_parks_the_lane_on_a_spent_claude_budget`) pins stay, and the rule names no model.
-    *Refuted by:* `docs/WORKFLOW.md` still containing "since the lane driver records only the exit code"; rule 1 without the statement that the driver records the reason; that test red or changed to drop one of its five phrases.
+10. The driver reads the cause only from the record of the job it started for the step that has just failed; no other job record, no log and no saved answer decides the reason.
+    *Refuted by:* a lane parked with the budget phrase after a step whose own job record has no cause field, because the record of an earlier job of that change or worktree has one; a lane parked with the sentence of an earlier job.
+11. If the record of the job the driver started cannot be read or is invalid, or the step's exit status is not 1 although a cause field is present, the driver records the exit-code reason it records today for that outcome and ends the lane's turn as today.
+    *Refuted by:* `advance` refusing, raising or leaving the lane without a mark in that case; a park reason with the budget phrase in that case.
+12. A lane parked for a spent window is a parked lane like any other: its entry is valid under `scripts/lanes_schema.json` as that file stands today, `advance` skips it and prints its reason, and `clear` lifts the mark.
+    *Refuted by:* a changed `scripts/lanes_schema.json`; a lanes file the driver refuses after such a park; `clear` refusing or leaving the mark.
+13. Night-run rule 1 in `docs/WORKFLOW.md` describes the new behaviour: it says that the lane driver records a spent budget window as the park reason, with the vendor's sentence that names the renewal, and that the session lifts a mark whose reason names the spent window; it no longer says that the driver records only the exit code; for a step a session started by hand it names the runner's `failed:` line in the job log as the place to read the cause. The test `test_night_rule_parks_the_lane_on_a_spent_claude_budget` (`tests/test_stage2.py`) stays as it is and stays green.
+    *Refuted by:* `docs/WORKFLOW.md` still containing "since the lane driver records only the exit code"; rule 1 without the statement that the driver records the reason; that test red or edited.
 
 ## Non-goals
 
@@ -76,13 +85,14 @@ Read on `origin/main` at `a751dbb79` and on this machine's state, both on 2026-1
 
 - `prompts/` and `templates/`: runner-held paths; this change needs no text there.
 - `docs/adr/`: human-decided; ADR 0021's lane-driver amendment already covers a failed step's park mark and is not edited.
-- `scripts/lanes_schema.json` and `lane-driver.yaml`: the lanes file's contract and the driver's central setting stay as they are (criterion 9; the setting is the maintainer's).
+- `scripts/lanes_schema.json` and `lane-driver.yaml`: the lanes file's contract and the driver's central setting stay as they are (criterion 12; the setting is the maintainer's).
+- The job record's existing fields and the behaviour of `scripts/jobs.py` beyond admitting the one optional cause field (criterion 7).
 - `model-registry.yaml`, `model-endpoints.yaml`, `provenance.yaml`, `decisions/`: no route, admission or provenance class changes.
 
 ## Definition of Done
 
 - `verify` green.
-- Moved in the same pull request: `docs/WORKFLOW.md` ("Night runs": rule 1 and the paragraph on the lane driver's stops) and the module description of `scripts/lanes.py`; no model and no ADR.
+- Moved in the same pull request: night-run rule 1 in `docs/WORKFLOW.md` (criterion 13) and the module description of `scripts/lanes.py`, which lists the driver's stops; no other paragraph of `docs/WORKFLOW.md`, no model and no ADR.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
 - Bead: the pull request closes `coding-harness-363r.12`, and its last commit carries the trailer `Closes-Bead: coding-harness-363r.12` (`prompts/07-commit.md`).
 - Special runs: none.
