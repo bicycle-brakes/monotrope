@@ -322,3 +322,33 @@ Verified on `2026-12-18` against `origin/main` `f41032226` after auditing the se
 ### Addendum validation (`2026-12-18`, worktree on `f41032226`)
 
 - Re-ran `.venv/bin/python -m pytest tests/test_feedback_channel.py tests/test_provenance.py -q`, `scripts/check_frontmatter_current.py`, `scripts/check_dangling_bead_ids.py`, and `scripts/check_docs.py` after appending this addendum (all green; 0 broken links, 0 absolute home-directory paths).
+
+## Addendum — 2026-12-18, Local vs. GitHub CI split and transferable principles from Anthropic's Rattle
+
+Verified on `2026-12-18` against `decisions/gates.yaml` at `origin/main` `f41032226` (26 gates total: 24 in `verify`, 2 in `drift`) and online research on `github.com/anthropics/rattle` (unmaintained December 2026 research preview; source repository not cloned). Prior sections remain unchanged.
+
+### 1. Target Local vs. GitHub Actions split (`decisions/gates.yaml` audit)
+
+Measured at `f41032226`: 20 `verify` gates carry `placement: both`, of which 18 are `seconds` gates (~45 s combined) and only **two** (`pytest` 18.6 min + `leerprobe` 5.3 min) cause 99% of local `make verify` duration. Target division:
+
+- **Local (writer machine, target `< 2 min` — eliminates local lock contention):**
+  - **Writer-only (secrets/admin auth):** `leakcheck` / `harness leakcheck` (local denylist) and `ruleset` live test only (maintainer `gh` auth).
+  - **Fast static guardrails (§5):** `ruff check`, `ruff format --check`, `pyright`, `tsc --noEmit` (Pi `.mjs`), and on Rust edits `cargo clippy --locked -- -D warnings`, `cargo fmt --check`, and `cargo test --locked`.
+  - **Fast process/doc seconds-gates (~20–30 s with one shared bead render):** `plans-registry`, `frontmatter-current`, `dangling-beads`, `decision-continuity`, `adr-answers`, `interview-minimums`, `question-context`, `criterion-ledger` (live-only), `research-handoff`, `gate-schema`, `agent-policy-drift`, `ci-drift`, `ramp-valves`, `finding-duplicates`, `guard-test-environment`, and the Rust↔Python JSON Schema contract test.
+  - **Targeted tests + red-first / guard proofs** (Runner v2 80/15 unit+fake pyramid `< 10 s`); `leerprobe` locally **only** when kit files changed (with `-n auto`, ~1 min).
+  - **Drop locally:** `markdownlint` (advisory/report only; avoids local `npx` latency and noisy logs).
+- **GitHub Actions (hosted CI, parallel & free on public repo, target `< 8–10 min`):**
+  - Full `pytest` suite sharded across 3–4 parallel jobs (`coding-harness-7so`), full `leerprobe` (`-n auto`) as a parallel job (`coding-harness-w2ay`), 3-platform Rust builds + `clippy`/`fmt` + release binaries (`coding-harness-yv9i.5`), text-only fast path (`~1 min`, `coding-harness-cqwd`), no redundant third `push` run on `main` (`coding-harness-dmmy`), plus `markdownlint`, `lychee`, and nightly `drift`.
+- **Tracker proposal addition (Table D.7):** Promote existing P3 bead `coding-harness-u3qg` (full verify runs in hosted CI instead of the single local slot) to **P2** alongside `coding-harness-2afq`, `coding-harness-w2ay`, `coding-harness-7so`, and `coding-harness-dmmy`. Over time this allows retiring local queue complexity (`verify_lock.py`, `coding-harness-x9o8`, `coding-harness-wpb0`).
+
+### 2. Transferable principles from Anthropic's Rattle (without adopting Rattle itself)
+
+Rattle itself is explicitly **not** adopted (unmaintained research preview, unaudited, known soundness holes; violates Polyglot Guideline §1 and §4). Four of its core principles already align with Pilot A and Runner v2 (minimal trusted Rust kernel, contract-first interfaces, opaque black-box module boundaries under `coding-harness-l7i7`, and fast incremental cached feedback). **Three concrete additions** to carry into Pilot A and Phase 0/1:
+
+1. **Property-based invariant tests (`proptest`) in Pilot A (`tools/harness/`):** Pragmatic 80/20 counterpart to Rattle's `requires`/`ensures` contracts — test thousands of generated inputs against hard invariants (e.g. `harness leakcheck` output never emits matched secret bytes or rule patterns; `TriageDecision::Rejected` never fails on `Where`; `loop.json` ↔ `loop.md` rendering is deterministic and idempotent).
+2. **Explicit verification-level receipts (`verified: targeted` vs. `verified: full`):** Mirror Rattle's explicit `proved` vs. `unproved` boundary so a fast local targeted check can never masquerade as a full hosted CI merge proof (pairs with `coding-harness-8etv`, `coding-harness-u3qg`, and named exceptions under `coding-harness-z8eq`).
+3. **Compact harness-neutral Agent Skills beside `tools/harness/`:** Ship focused `skills/` definitions for the `harness` CLI contract (e.g. triage and Pilot A Rust workflows) usable across Claude Code, Codex, Antigravity, and Pi, rather than expanding prose rules in `AGENTS.md` and `docs/WORKFLOW.md`.
+
+### Second addendum validation (`2026-12-18`, worktree on `f41032226`)
+
+- Re-ran `.venv/bin/python -m pytest tests/test_feedback_channel.py tests/test_provenance.py -q`, `scripts/check_frontmatter_current.py`, `scripts/check_dangling_bead_ids.py`, `scripts/check_docs.py`, and the 134/134 coverage / zero-home-path check after appending this addendum (all green).
