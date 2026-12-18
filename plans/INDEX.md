@@ -1141,6 +1141,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/where-cell-grammar/decisions.md`](changes/where-cell-grammar/decisions.md) | draft | none | 2026-12-18 | coding-harness-mwzv.19 |
 | [`changes/where-cell-grammar/findings.md`](changes/where-cell-grammar/findings.md) | draft | none | 2026-12-18 | coding-harness-mwzv.19 |
+| [`changes/where-cell-grammar/plan.md`](changes/where-cell-grammar/plan.md) | draft | none | 2026-12-18 | coding-harness-mwzv.19 |
 | [`changes/where-cell-grammar/research.md`](changes/where-cell-grammar/research.md) | draft | none | 2026-12-18 | coding-harness-mwzv.19 |
 | [`changes/where-cell-grammar/spec.md`](changes/where-cell-grammar/spec.md) | draft | none | 2026-12-18 | coding-harness-mwzv.19 |
 | [`specs/implementation-verification/spec.md`](specs/implementation-verification/spec.md) | accepted | done | 2026-10-08 | coding-harness-mfv |
