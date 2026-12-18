@@ -3000,7 +3000,10 @@ lane looks busy, and lane idleness alone triggers nothing.
 window of the dedicated tmux server `coding-harness`, so the job outlives
 the orchestrating session. At each wake the session reads a job's
 completion with `python3 scripts/jobs.py list`: `running`, `finished` with
-its exit status or `signal N`, `lost`, or `failed to start`; the job's log
+its exit status or `signal N`, `lost`, or `failed to start`. A session that
+waits for a job calls `python3 scripts/jobs.py wait <id>` (or without an id,
+for the first active job to end) in the harness's background mode instead of
+looping over `sleep` and `list`. The job's log
 lies beside its record in the jobs state directory, and
 `scripts/run_report.py` shows the same records. The lane driver starts each
 watched lane's runner step through the same launcher in the lane's worktree, waits for the job to finish and uses its

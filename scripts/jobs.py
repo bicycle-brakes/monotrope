@@ -4,6 +4,7 @@
     python3 scripts/jobs.py start [--] COMMAND [ARGUMENT...]   # one window on the dedicated tmux server
     python3 scripts/jobs.py list [--all]                       # running, lost and recent (24 h) jobs
     python3 scripts/jobs.py stop JOB_ID                        # end the job's processes; the wrapper records `signal 15`
+    python3 scripts/jobs.py wait [JOB_ID] [--timeout SECONDS]  # block until the job (or the first active one) ends
 
 A job runs in its own window of the `tmux -L coding-harness` server (a server
 that is created detached when none exists) under a small wrapper of this file.
@@ -27,8 +28,18 @@ by a word that is not an option) is recorded as such; model starts stay routed
 through the runner. It writes no lane or busy marker, schedules nothing and
 restarts nothing.
 
-Exit status: 0 success; 1 a start that failed; 2 a refusal (usage, missing tmux,
-a stop on a job that is not running); 3 stop signalled but not yet recorded.
+`wait` prints the ended job's state, its recorded exit and the end of its log. Without an id it waits for the
+jobs active at the call and reports the first one found ended. It reads only: it prunes and writes nothing.
+A record that turns unreadable during the wait is named in one line and no longer awaited. Only the job's own
+`<id>.log` in the jobs directory is read, as a regular file.
+
+Exit status per verb:
+    start  0 started; 1 the start failed; 2 a refusal (usage, missing tmux or ps)
+    list   0; 2 a refusal (usage)
+    stop   0 stopped; 2 a refusal (usage, a job that is not running); 3 signalled but not yet recorded, or survivors
+    wait   0 the reported job finished with exit 0; 1 it ended any other way, or no awaited record stayed
+           readable; 2 a refusal (usage, no such readable job, no active job); 3 the timeout expired while every
+           awaited job was still active
 """
 
 from __future__ import annotations
@@ -40,12 +51,14 @@ sys.dont_write_bytecode = True  # readers of the records (run report, machine fa
 import contextlib  # noqa: E402
 import fcntl  # noqa: E402
 import json  # noqa: E402
+import math  # noqa: E402
 import os  # noqa: E402
 import re  # noqa: E402
 import secrets  # noqa: E402
 import shlex  # noqa: E402
 import shutil  # noqa: E402
 import signal  # noqa: E402
+import stat  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 import time  # noqa: E402
@@ -64,6 +77,13 @@ FINISH_WAIT = 10.0  # seconds a stop waits for the wrapper's end record
 KEEP_SECONDS = 14 * 86400
 RECENT_SECONDS = 86400
 STALE_START_SECONDS = 3 * START_WAIT  # a record still `starting` after this is lost
+POLL_SECONDS = 0.5  # how often `wait` reads the awaited records
+PROBE_SECONDS = 10.0  # the longest one `ps` probe of a process may take
+PROBE_GRACE = 1.0  # how far past its timeout `wait` still lets a `ps` probe run
+_probe_deadline: float | None = None  # set only while `wait --timeout` runs: no `ps` probe outlasts it
+LOG_END_LINES = 20
+LOG_END_CHARS = 4000
+LOG_END_BYTES = 64 * 1024  # `wait` never reads more of a log than this
 RECORD_ENV = "HARNESS_JOB_RECORD"
 TOKEN_ENV = job_containment.TOKEN_ENV
 _launch_deadline: float | None = None
@@ -77,6 +97,7 @@ EXCLUDED_ENV = (
 ID_PATTERN = r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}"
 ID_RE = re.compile(ID_PATTERN)
 STATES = ("starting", "running", "finished", "failed to start")
+ACTIVE = ("starting", "running")  # the effective states of a job that has not ended
 
 
 class JobError(Exception):
@@ -292,8 +313,15 @@ def _stamp(epoch: float) -> str:
 
 
 def process_start(pid: int | None) -> str | None:
-    """The start time `ps` reports for `pid` - with the pid, the identity of a process - or None when it is gone."""
-    return job_containment.process_start(pid)
+    """The start time `ps` reports for `pid` - with the pid, the identity of a process - or None when it is gone.
+
+    Under a probe deadline it is also None when `ps` has not answered by then, or when no time is left to ask."""
+    if _probe_deadline is None:
+        return job_containment.process_start(pid, timeout=PROBE_SECONDS)
+    left = _probe_deadline - time.monotonic()
+    if left <= 0:
+        return None
+    return job_containment.process_start(pid, timeout=min(PROBE_SECONDS, left))
 
 
 def alive(pid: int | None, start: str | None) -> bool:
@@ -339,15 +367,42 @@ def is_runner_verb(argv: list[str]) -> bool:
     )
 
 
+def _unprobed(pid: int | None) -> bool:
+    """True when `ps` names no start time for a pid the kernel still knows: the probe failed, the process did not."""
+    if pid is None or pid <= 0 or process_start(pid) is not None:
+        return False
+    try:
+        os.kill(pid, 0)  # signal 0 only asks whether the process exists
+    except PermissionError:
+        return True
+    except (ProcessLookupError, OverflowError):
+        return False
+    return True
+
+
 def effective_state(record: dict, now: float | None = None) -> str:
     """The record's state, with `lost` derived: a running record whose wrapper is gone or replaced."""
     state = record["state"]
     if state in ("finished", "failed to start"):
         return state
     if state == "running":
-        return "running" if alive(record["wrapper_pid"], record["wrapper_start"]) else "lost"
+        pid = record["wrapper_pid"]
+        return "running" if alive(pid, record["wrapper_start"]) else "lost"
     current = _now() if now is None else now
     return "starting" if current - record["started_epoch"] <= STALE_START_SECONDS else "lost"
+
+
+def confirmed_state(path: Path, record: dict) -> tuple[dict, str]:
+    """The record and its effective state as `wait` judges it: `lost` holds only when a second reading derives it
+    too (the wrapper may have recorded its start or its end between the first reading and the process check), and
+    a running record stays running when the process probe itself failed."""
+    state = effective_state(record)
+    if state == "lost":
+        record = read_record(path)
+        state = effective_state(record)
+    if state == "lost" and record["state"] == "running" and _unprobed(record["wrapper_pid"]):
+        state = "running"
+    return record, state
 
 
 def new_job_id(now: float | None = None) -> str:
@@ -733,6 +788,17 @@ def _signal_pid(pid: int, signum: int) -> None:
         os.kill(pid, signum)
 
 
+def _named_path(job_id: str) -> Path:
+    """The record path of a job a caller named; refused when the word is no job id."""
+    if not ID_RE.fullmatch(job_id):
+        raise Refused(f"not a job id: {job_id[:40]!r}")  # repr keeps the reason on one line
+    return state_dir() / f"{job_id}.json"
+
+
+def _no_record(job_id: str, error: JobError) -> Refused:
+    return Refused(f"no readable record for job {job_id}: {' '.join(str(error).split())}")
+
+
 def stop(job_id: str, out: Callable[[str], None] = print) -> int:
     """End a running job's processes through `job_containment.end`: record the request first, then signal;
     every process still alive afterwards is written into the record as a survivor and named."""
@@ -742,7 +808,7 @@ def stop(job_id: str, out: Callable[[str], None] = print) -> int:
     try:
         record = read_record(path)
     except JobError as error:
-        raise Refused(f"no readable record for job {job_id}: {error}") from None
+        raise _no_record(job_id, error) from None
     state = effective_state(record)
     if state != "running":
         raise Refused(f"job {job_id} is {state}, not running; nothing was signalled")
@@ -783,10 +849,142 @@ def stop(job_id: str, out: Callable[[str], None] = print) -> int:
 
 
 # ---------------------------------------------------------------------------
+# wait (reads only: no prune, no update, no lock)
+# ---------------------------------------------------------------------------
+
+
+def log_end(path: Path, job_id: str) -> list[str]:
+    """The last lines of a job's log: at most 20 lines and 4,000 characters, the end kept.
+
+    Only the job's own `<id>.log` in the jobs directory is read, as a regular file; anything else, and every
+    failed read, raises OSError, ValueError or RuntimeError."""
+    target = path.resolve()
+    if target != state_dir().resolve() / f"{job_id}.log":
+        raise PermissionError("the log is not this job's own log in the jobs directory")
+    descriptor = os.open(target, os.O_RDONLY | os.O_NONBLOCK)  # a FIFO must not block the open
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError("the log is not a regular file")
+        size = os.lseek(descriptor, 0, os.SEEK_END)
+        os.lseek(descriptor, max(0, size - LOG_END_BYTES), os.SEEK_SET)
+        data = os.read(descriptor, LOG_END_BYTES)
+    finally:
+        os.close(descriptor)
+    lines = data.decode("utf-8", errors="replace").splitlines()[-LOG_END_LINES:]
+    text = "\n".join(lines)[-LOG_END_CHARS:]
+    return text.split("\n") if text else []
+
+
+def _active_now() -> list[str]:
+    """The ids of the jobs active at this moment; an unreadable record is not one of them."""
+    active = []
+    for job_id, record in read_all():
+        if record is None or record["state"] not in ACTIVE:
+            continue
+        try:
+            _, state = confirmed_state(_named_path(job_id), record)
+        except JobError:
+            continue
+        if state != "lost":  # `finished` here: it ended during this call and is still to be reported
+            active.append(job_id)
+    return active
+
+
+def _end_time(record: dict) -> float:
+    return record["started_epoch"] if record["ended_epoch"] is None else record["ended_epoch"]
+
+
+def _report(job_id: str, record: dict, state: str, out: Callable[[str], None]) -> int:
+    finished = state == "finished"
+    out(f"{job_id}  {state}" + (f"  exit {record['exit']}" if finished else ""))
+    try:
+        lines = log_end(Path(record["log"]), job_id)
+    except (OSError, ValueError, RuntimeError) as error:
+        lines = [f"(log not readable: {type(error).__name__})"]
+    for line in lines:
+        out(line)
+    return 0 if finished and record["exit"] == "0" else 1
+
+
+def wait(job_id: str | None, timeout: float | None, out: Callable[[str], None] = print) -> int:
+    """Block until the named job, or the first of the jobs active now, has ended, and report it.
+
+    Returns the exit status: 0 or 1 for the reported job, 3 when `timeout` seconds pass first. A `ps` probe that
+    has not answered by then is abandoned; the job whose process the kernel still knows counts as running."""
+    global _probe_deadline
+    deadline = None if timeout is None else time.monotonic() + timeout
+    _probe_deadline = None if deadline is None else deadline + PROBE_GRACE
+    try:
+        return _wait_until(job_id, deadline, out)
+    finally:
+        _probe_deadline = None
+
+
+def _wait_until(job_id: str | None, deadline: float | None, out: Callable[[str], None]) -> int:
+    """The polling loop of `wait`; `deadline` is a `time.monotonic` value or None."""
+    if job_id is None:
+        awaited = _active_now()
+        if not awaited:
+            raise Refused("no job is active; nothing to wait for")
+    else:
+        _named_path(job_id)
+        awaited = [job_id]
+    refusable = job_id is not None  # only the first reading of a named job refuses the call
+    while True:
+        seen = []
+        for other_id in list(awaited):
+            path = _named_path(other_id)
+            try:
+                seen.append((other_id, *confirmed_state(path, read_record(path))))
+            except JobError as error:
+                if refusable:
+                    raise _no_record(other_id, error) from None
+                out(f"{other_id}  unreadable record; no longer awaited")
+                awaited.remove(other_id)
+        refusable = False
+        ended = [row for row in seen if row[2] not in ACTIVE]
+        if ended:
+            first = min(ended, key=lambda row: (_end_time(row[1]), row[0]))
+            return _report(*first, out)
+        if not awaited:
+            return 1
+        pause = POLL_SECONDS
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                for other_id in awaited:
+                    out(f"{other_id}  still active")
+                return 3
+            pause = min(pause, remaining)
+        time.sleep(pause)
+
+
+def _wait_arguments(words: list[str]) -> tuple[str | None, float | None]:
+    """`[JOB_ID] [--timeout SECONDS]`, in either order; anything else is refused."""
+    rest = list(words)
+    job_id: str | None = None
+    timeout: float | None = None
+    while rest:
+        word = rest.pop(0)
+        if word == "--timeout" and timeout is None and rest:
+            try:
+                timeout = float(rest.pop(0))
+            except ValueError:
+                raise Refused("--timeout needs a positive number of seconds") from None
+            if not (math.isfinite(timeout) and timeout > 0):
+                raise Refused("--timeout needs a positive number of seconds")
+        elif job_id is None and not word.startswith("-"):
+            job_id = word
+        else:
+            raise Refused(USAGE)
+    return job_id, timeout
+
+
+# ---------------------------------------------------------------------------
 # Entry
 # ---------------------------------------------------------------------------
 
-USAGE = "usage: jobs.py start [--] COMMAND [ARG...] | list [--all] | stop JOB_ID"
+USAGE = "usage: jobs.py start [--] COMMAND [ARG...] | list [--all] | stop JOB_ID | wait [JOB_ID] [--timeout SECONDS]"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -812,6 +1010,8 @@ def main(argv: list[str] | None = None) -> int:
             if len(rest) != 1:
                 raise Refused(USAGE)
             return stop(rest[0])
+        if verb == "wait":
+            return wait(*_wait_arguments(rest))
         if verb == "_wrap" and len(rest) == 1:
             return wrap(Path(rest[0]))
         raise Refused(USAGE)
@@ -820,7 +1020,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except (JobError, OSError, subprocess.TimeoutExpired) as error:
         print(f"jobs: {str(error)[:300]}", file=sys.stderr)
-        return 2 if verb == "stop" else 1
+        return 2 if verb in ("stop", "wait") else 1
 
 
 if __name__ == "__main__":
