@@ -992,3 +992,27 @@ Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-17
 Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Codex subscription ended 2026-12-15; the implement retry moves in slice 4 of routes-without-codex · leak check clean over 1741 files, 8411 commits, 12 rules.
 
 Runner restoration, 2026-12-18: repair · attempt 1 · route stage-1 — lifecycle fields: plans/changes/routes-without-codex/plan.md, plans/changes/routes-without-codex/spec.md — unchanged
+
+## Phase 6 — Opus 5.5 reviewer agent, 2026-12-18
+
+Reviewer: Claude Opus 5.5 through Claude Code's read-only `reviewer` agent, started by the orchestrating session in a fresh context as the re-check after the marks-review block above; it ran no tests. Scope: rows R1b-11 and R1b-12, the diff 9fb6da155..1f47701a7, and the marks of the 25 released loop rows. Recorded here by hand by the orchestrating sub-agent from the result the orchestrating session relayed; the reviewer's two new notes are rows R1b-13 and R1b-14 below, with the Where cells as relayed. The reviewer graded R1b-14 `NIT` and labelled its rows `DOC` and `TEST`; the table uses the runner's severities and the template's two dimensions.
+
+What it found: R1b-11 and R1b-12 resolved; no BLOCKER and no MAJOR, two smaller notes.
+
+- R1b-11 resolved. R1b-12 resolved; its severity was meant MAJOR, as booked.
+- Marks: L7-1 now `agree`, L8-4 now `agree`, the other 23 unchanged, so all 25 released loop rows are marked `agree`. The marks are not entered in the released block yet; they follow after the last narrow re-check.
+- The five punctuation edits of the Status cells of L9-2, L9-5, L10-4, L10-5 and L10-6 are punctuation only.
+- Noted, not a row: `subq-savant-1.4-free`, a model this change's review loop ran, is declared in neither `model-endpoints.yaml` nor `model-registry.yaml` and so stands beyond any pin of the night-rule test.
+
+Not checked: any test run; the 51 names that `declared_model_names()` gives on the reviewed commit, which were reported to it, not observed by it; and the loop record.
+
+Settled by the orchestrating session on 2026-12-18. R1b-13 is repaired by hand as a document-only fix after the reviewed commit below, in commit e420362de: the new sentence of rule 1 reads "The orchestrating session lifts, with `clear`, a park mark set when the step failed because the budget window was spent — the step's job log shows it, since the lane driver records only the exit code — once the window has renewed, and names that reason in the run's handover file (maintainer, 2026-12-18)."; the two sentences that except the budget park by reference to rule 1 stay as they are. Checked after the edit by the recording sub-agent: `tests/test_stage2.py::test_night_rule_parks_the_lane_on_a_spent_claude_budget` passes and goes red under `STAGE2_PLANT_FAULT=1`, the 49 doctrine and routing tests selected by name pass, and the gates `frontmatter-current`, `finding-duplicates` and `plans-registry` are green; no full `make verify` ran on that commit. One more narrow re-check reads that edit. R1b-14 is an accepted remainder that bead coding-harness-363r.11 carries. The Origin `fix-r3` of both rows is the recording sub-agent's reading: the third accepted repair of this loop run, 1f47701a7, wrote both places.
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R1b-13 | MINOR | SPEC | fix-r3 | docs/WORKFLOW.md:2853 docs/WORKFLOW.md:2854 docs/WORKFLOW.md:3026 docs/WORKFLOW.md:3038 scripts/lanes.py:438 scripts/lanes.py:444 scripts/lanes.py:582 | The exception applies to "a park mark whose recorded reason is the spent budget window". The lane driver never records that reason: a step that fails on a spent Claude budget is parked through `park_and_stop(change, step_failure_reason(code))`, which writes "the step failed with exit code N." The session, following the text literally, finds no such mark; it lifts none, or lifts on its own inference, which the text does not grant. Remedy: name the evidence and where the session records it; no code needed. Mechanism: budget-park-reason-unrecorded | opus-5.5-reviewer-agent | fixed — not a test — orchestrator hand edit e420362de: rule 1 of the night runs in `docs/WORKFLOW.md` names the step's job log as the evidence and the run's handover file as the place the session names the reason; the code side, a lane driver that records a spent budget window as the park reason, is bead coding-harness-363r.12 | no — not a test |
+| R1b-14 | MINOR | MAINT | fix-r3 | tests/test_stage2.py:40790 tests/test_stage2.py:40800 tests/test_stage2.py:40812 model-endpoints.yaml:803 model-endpoints.yaml:810 | (a) The docstring of `declared_model_names()` says "every model id, family and brand", but brand values are not collected; (b) the exclusion "cat" is not needed and lets a bare "Cat Jam" pass. Mechanism: derived-name-set-narrower-than-docstring | opus-5.5-reviewer-agent | rejected — follow-up: bead coding-harness-363r.11; an accepted remainder by the orchestrating session's decision of 2026-12-18, no test change |  |
+
+Reviewed commit: 1f47701a71d31b84ff643e2cc891e75beeb24f4e
+
+Phase 6 verdict: Opus 5.5 reviewer agent, 2026-12-18
