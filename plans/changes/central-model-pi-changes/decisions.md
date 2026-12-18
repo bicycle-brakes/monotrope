@@ -19,10 +19,11 @@ tags: [decisions, interview]
 
 # Decisions — central-model-pi-changes
 
-Five questions are open and none is answered. They are written here for the
-interview; the orchestrating session asks them one at a time, in the order
-below (Q-2 first: it alone decides whether Ember can be admitted, and its
-answer brings Q-3 and Q-5 onto the frontier). Every measurement they cite
+Q-1, Q-3 and Q-5 were answered by the maintainer on 2026-12-18. Q-2 is open:
+he asked back whether a central and reliable source for a model's definition
+exists ("gibt es eine zentrale und zuverlässige quelle für diese infos?"),
+and the orchestrating session is answering and re-asking. Q-4 and the ADR
+question are not asked yet. Every measurement they cite
 stands in `research.md` (read on `origin/main` `a751dbb79`, 2026-12-18).
 
 The ADR question of this feature (does the change need an ADR?) is the
@@ -32,9 +33,9 @@ his literal answer is recorded with `python3 scripts/harness.py decide adr`.
 ## Q-1 · One file, or two files with one clear split
 
 asked: 2026-12-18
-answer:
-answered_by:
-status: open
+answer: 'Wähle Option 1 (ggf. mit dem kurzen Zusatz: „1 – und mittelfristig die 10 Stellen innerhalb von model-endpoints.yaml abbauen, sodass Sitze/Pools nur noch in model-registry.yaml stehen.“).' (dialog, 2026-12-18, relayed by the orchestrating session; option 1 is option A as shown)
+answered_by: maintainer
+status: answered
 context: |
   Topic: what "central" means for models: one file that holds everything, or the two existing files with one rule for what goes where.
   Intention: you asked on 2026-12-18 to change models and Pi versions "leicht und einfach zentral". Before a command can write a model in "the one place", the place must be named.
@@ -45,6 +46,8 @@ context: |
     A (recommended): two files, one split. `model-endpoints.yaml`: what may be called (endpoint, model definition, terms, purposes, address). `model-registry.yaml`: who sits where (steps, seats, pools, counts). `tools/pi/package.json`: the Pi version. One command per kind of change writes all of them. Downside: "central" is one command and one check, not one file; until the seat blocks have moved, a model still stands in several places of the first file.
     B: one new file for models, seats and the Pi version. Downside: a large move of files that are both held, which collides with the parked registry slice (bead coding-harness-psfl) and anticipates the central-configuration bead; Ember waits for it.
   Question: Ja (A: two files with the split above), or B?
+
+In the context of a requirement to change models and Pi versions centrally, facing two declaration files whose split is not clean, we decided to keep two files with one split (`model-endpoints.yaml`: what may be called; `model-registry.yaml`: who sits where; `tools/pi/package.json`: the Pi version) and, in the medium term, to remove the ten places inside `model-endpoints.yaml` so that seats and pools stand only in `model-registry.yaml`, to achieve one place per kind of fact behind one command, accepting that "central" is one command and one check, not one file, and that until the seat blocks have moved a model still stands in several places of the first file. — 2026-12-18
 
 ## Q-2 · A definition held in the repository may stand in for the one Pi ships
 
@@ -67,9 +70,9 @@ context: |
 ## Q-3 · What a lean pull request may contain, and whether a Pi move is one
 
 asked: 2026-12-18
-answer:
-answered_by:
-status: open
+answer: "Grenze wie beschrieben, mit Pi (Empfohlen)" (dialog, 2026-12-18, relayed by the orchestrating session; option A as shown)
+answered_by: maintainer
+status: answered
 context: |
   Topic: the limits of the short way you agreed to on 2026-12-15 ("Ja, kurzer Weg": admission check, one probe call, the fast tests, your merge; no review loop, no phase 6; a gate checks that no code is touched).
   Intention: the short way needs an exact border before a gate can enforce it, and its rule text changes `AGENTS.md` and `docs/WORKFLOW.md`, which are yours; so the path itself arrives as a decision pull request.
@@ -81,6 +84,8 @@ context: |
     B: the same border, Pi moves excluded (a Pi move stays a full change). Downside: the "hin und her" stays for Pi versions, the part that cost most.
     C: lean only for strikes, skips and renewals; every new model stays a full change. Downside: a new model keeps its change folder and interview.
   Question: Ja (A), or B or C, or a changed border ("change the border to …")?
+
+In the context of the short way agreed on 2026-12-15, facing the need for an exact border a gate can enforce, we decided that a lean pull request is one a command of this change wrote, touching only `model-endpoints.yaml`, `model-registry.yaml`, `tools/pi/package.json` and its lock, inside the border shown with the question, Pi moves included when the whole contract suite passes without a test edit, to achieve model and Pi changes without bead, spec, review loop or phase 6 and with the maintainer's merge, accepting that a new Pi version runs the reviewer calls after the contract suite and CI alone, with no review of what else changed in Pi, and that a model with terms inside the accepted range needs no question, only the merge. — 2026-12-18
 
 ## Q-4 · Model names in accepted ADRs
 
@@ -103,9 +108,9 @@ context: |
 ## Q-5 · The order of the slices and the beads this change takes over
 
 asked: 2026-12-18
-answer:
-answered_by:
-status: open
+answer: "1 bis 5, mit Kartenvorschlägen (Empfohlen)" (dialog, 2026-12-18, relayed by the orchestrating session; option A as shown)
+answered_by: maintainer
+status: answered
 context: |
   Topic: in which order the parts are built, and which open beads (tracker cards) are closed or folded in so that one card carries the topic.
   Intention: Ember is waiting, and fourteen open beads touch this topic (all read on 2026-12-18; the table is in `research.md`). Without an order each of them could start a lane of its own.
@@ -117,6 +122,10 @@ context: |
     B: commands first (slice 3 before 1 and 2). Downside: Ember waits longer, and the commands would be built against tests that still hold version literals.
     C: slice 1 only now, everything else back to the backlog. Downside: Ember runs, but the next Pi move is a full lane again.
   Question: Ja (A, with the three bead proposals), or B or C?
+
+In the context of fourteen open beads on one topic and a model that is waiting, facing the risk of a lane per bead, we decided to build the five slices in the order shown, with the three bead proposals, to achieve Ember first and one card for the topic, accepting that the commands come third, so slices 1 and 2 are still made by hand as ordinary changes, and that "one edit changes a step's model" is complete only after the registry lane (bead coding-harness-psfl), which this change does not speed up. — 2026-12-18
+
+Applied by the orchestrating session on 2026-12-18 (relayed): bead coding-harness-gvgw closed as superseded; bead coding-harness-mwzv.10 renamed to the paid id. Bead coding-harness-1hq7 stays open until its acceptance is checked; that check is part of slice 2 (D-7).
 
 ## Recorded for information (no defensible alternative)
 
@@ -135,9 +144,9 @@ context: |
 - **D-1 · Class `feature`, ADR question proposed "yes".** The change alters
   how the system is checked (the Pi contract) and adds entry points, which is
   a feature by `docs/WORKFLOW.md`; it founds no subsystem and breaks no
-  interface as long as Q-1 is answered A. It would amend ADR 0019, so the
+  interface: Q-1 was answered A on 2026-12-18. It would amend ADR 0019, so the
   interview owes five answered records in total, which the five questions
-  above are. If Q-1 is answered B, the class becomes `architectural`.
+  above are.
 - **D-2 · Phase 1 by hand.** A `feature` would explore through the research
   swarm (ADR 0020). It did not: the maintainer's standing rule is to measure
   the facts of a model switch directly, and the orchestrating session
@@ -160,3 +169,17 @@ context: |
   request that changed it this month was a decision pull request. This change
   keeps that practice and proposes the missing provenance entry in slice 4,
   in the same decision pull request as the rule text.
+- **D-6 · Where the addition to Q-1 is built.** The maintainer's addition
+  (seats and pools leave `model-endpoints.yaml`) is a named sixth slice of
+  this change, after slice 5 and outside slice 1. Reason: the seat blocks are
+  read by the review policy and the research preparation and named by ADR
+  0030 and `AGENTS.md` as living in `model-endpoints.yaml`, so the move edits
+  readers, held rule text and an ADR; slice 5 settles first how ADRs point to
+  the declaration. It is not folded into bead coding-harness-psfl, which
+  moves routes of runner verbs and is parked. The `flash_swarm` removal of
+  bead coding-harness-1nuy goes with it.
+- **D-7 · The acceptance check of bead coding-harness-1hq7 is part of slice
+  2.** Slice 2 already rewrites the tests of the free rule
+  (`tests/test_pi_pin_1_9_0.py`); it adds the witness that the review loop's
+  free round and the research swarm's free seats read the one exclusion list,
+  and the bead closes with that slice if the witness holds.
