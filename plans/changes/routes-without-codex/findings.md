@@ -1325,3 +1325,5 @@ Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" 
 Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
 
 The answers of deepseek-v4.1-flash are saved with the run; the next call resumes this round on the same input without calling them again.
+
+Stage-2 call, 2026-12-18: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1746 files, 8462 commits, 12 rules.
