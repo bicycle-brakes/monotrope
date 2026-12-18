@@ -40179,18 +40179,38 @@ def test_phase6_after_a_loop_restart_is_a_first_review(world: World, monkeypatch
 def test_phase6_recheck_after_a_restart_reads_only_its_own_blocks(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): a quoted restart line is taken as the boundary."""
+    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): a quoted restart line is taken as the boundary, the budget
+    an earlier run spent is applied to the fresh run, and the reader of disputed loop rows takes the whole file."""
+    load_store = stage2_review_lenses.load_phase6_store
     if plant_requested():
         monkeypatch.setattr(stage2, "RESTART_LINE", re.compile(stage2.RESTART_LINE.pattern.lstrip("^"), re.M))
+
+        def lenient_store(directory: Path) -> dict | None:
+            store = load_store(directory)
+            return None if store is None else {**store, "run": "run-1"}
+
+        monkeypatch.setattr(stage2_review_lenses, "load_phase6_store", lenient_store)
+        disputed_rows = stage2._disputed_loop_rows
+        monkeypatch.setattr(stage2, "_disputed_loop_rows", lambda text, _after: disputed_rows(text, 0))
     base = git(world.root, "rev-parse", "HEAD")
-    world.write_findings(scope_block([scope_row()], base), LOOP_RESTART)
+    earlier = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "rejected — not a defect", "no"]
+    world.write_findings(
+        released_block([[*earlier, "disagree — defect"]]), scope_block([scope_row()], base), LOOP_RESTART
+    )
     _focused_phase6_world(world, number=2)
     spent = stage2_review_lenses.fresh_phase6()
     spent["rechecks_used"], spent["night_used"] = 1, True
+    # The earlier run's store: it stands for "run-0", the fresh run is "run-1", so it must not apply.
     stage2_review_lenses.save_phase6_store(stage2.record_dir("demo", world.root), "run-0", spent)
     scope_commit(world, "src/app.py", "value = 2\n")
     minor = "| E1 | MINOR | MAINT | base | src/app.py:1 | a stale message Mechanism: stale-message |"
     scope_review(world, minor, "L2-1: agree")
+    own = load_store(stage2.record_dir("demo", world.root))
+    assert own is not None and own["run"] == "run-1", "the fresh run's budget was not its own"
+    assert own["phase6"]["rechecks_used"] == 0 and not own["phase6"]["night_used"], "an earlier run's budget applied"
+    # The earlier run's spent store stands again when the re-check starts, as after a lost store of
+    # the fresh run: the re-check below must not be refused for it.
+    stage2_review_lenses.save_phase6_store(stage2.record_dir("demo", world.root), "run-0", spent)
     new = world.text().partition(LOOP_RESTART)[2]
     (reviewed,) = re.findall(rf"^{re.escape(stage2.REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})$", new, re.M)
     commit_review_findings(world)
@@ -40207,9 +40227,11 @@ def test_phase6_recheck_after_a_restart_reads_only_its_own_blocks(
 
 
 def test_current_run_readers_stop_at_the_last_restart(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): the readers take the whole file."""
+    """Criterion 20. Planted fault (STAGE2_PLANT_FAULT=1): the readers start at the first restart line, not the last."""
     if plant_requested():
-        monkeypatch.setattr(stage2, "_current_run", lambda _text: 0)
+        monkeypatch.setattr(
+            stage2, "_current_run", lambda text: first.start() if (first := stage2.RESTART_LINE.search(text)) else 0
+        )
     row = scope_row("F-1", status="taken — test_a")
     row[3] = "later"
     old = phase6_block([row])
@@ -40228,6 +40250,13 @@ def test_current_run_readers_stop_at_the_last_restart(world: World, monkeypatch:
     refusal = stage2.origin_refusal(None, both) or ""
     assert "G-1" in refusal and "F-1" not in refusal
     assert stage2.unresolved_phase6_ids(both) == ["G-1"]
+
+    # Two restart lines with a verdict between them: the readers start at the last one, not the first.
+    between = [*row]
+    between[0] = "G-1"
+    twice = f"{old}\n\n{LOOP_RESTART}\n\n{phase6_block([between])}\n\n{LOOP_RESTART}\n"
+    assert stage2.origin_refusal(None, twice) is None, "a block between two restart lines was read"
+    assert stage2.unresolved_phase6_ids(twice) == []
 
     world.write_findings(old, LOOP_RESTART)
     _focused_phase6_world(world, number=2)
