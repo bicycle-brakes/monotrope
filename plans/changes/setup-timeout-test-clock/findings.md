@@ -182,3 +182,15 @@ Stage-2 call, 2026-12-18: repair · attempt 1 · route stage-1 · endpoint claud
 > Found 1 error.
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/setup-timeout-test-clock/attempt-1-20261217T235337125636Z-82ec3202.md
 > ```
+
+Stage-2 call, 2026-12-18: review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1746 files, 8419 commits, 12 rules.
+
+## Rejected phase-6 answer — Opus 5.5, 2026-12-18
+
+The review call's answer was neither six-cell findings nor exactly `No finding.`; no verdict was recorded and nothing was released (call id: c5f906d2d1b2). The answer, as it came:
+
+> No finding. I checked the test file and the hook source, not just the diff. The test pipe reaches every process the step starts, because the hook's Perl wrapper forks and execs without closing extra descriptors, the stubs inherit them, and the hook redirects only descriptors 0 to 2. A hook that waits for the step, or signals only the stub's shell instead of its process group, turns both timeout tests red; a working hook leaves them green no matter how far the stub got. The slow test's at-least-6 s bound holds from fixed sleeps alone (2 s alarm, 1 s grace, 4 s `bd` sleep). Neither timeout test has an upper time bound or a `time.sleep` (criterion 5). The cleanup in `_end_overdue_make` sends no signal in a green run and checks the process before killing its group. Every 2a row arrived in `spec.md` as `findings.md` records it, and the other tests' calls to `add_worktree`/`git` still work with the new `pass_fds` keyword.
+> 
+> Guard evidence: tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine — fault: the `bd` stub never gets its sleep, as a stub that ignores its sleep variable would (`STUB_BD_SLEEP_IGNORED` passed instead of `STUB_BD_SLEEP`), so the slow-machine simulation does not take effect — catches without switch: yes; if `BD_STUB` ignored `STUB_BD_SLEEP`, no `bd-slept` record would be written and the call would last about 3 s, so both the `lane.record("bd-slept") == ["slept"]` check and the `elapsed >= 6` check go red. A `make` stub that ignored its stall would also fail the `lane.record("make") == []` check.
+> 
+> Guard evidence: tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child — fault: the test pipe's write end is held back from `git worktree add` (`inherit=False`), so no process under the hook holds it — catches without switch: yes; if the write end did not reach the stub's background `sleep 60` (for example `Lane.add_worktree` dropping `pass_fds`, or Git, the hook or Perl closing the descriptor), `writer_left` would be false and the test's `assert writer_left` goes red. That is the same failure that would make the timeout tests' writer check pass on a hook that leaves the step running.
