@@ -435,7 +435,10 @@ def _lane_owns(lane: Lane, member: list[str]) -> bool:
         return True
     if re.fullmatch(r"sleep \d+", member[2]) is None:
         return False
-    cwd = subprocess.run(["lsof", "-a", "-p", member[0], "-d", "cwd", "-Fn"], capture_output=True, text=True)
+    try:
+        cwd = subprocess.run(["lsof", "-a", "-p", member[0], "-d", "cwd", "-Fn"], capture_output=True, text=True)
+    except OSError:
+        return False  # without `lsof` the sleep cannot be shown to be this lane's, so it is not signalled
     return any(line[1:].startswith(f"{lane.root}{os.sep}") for line in cwd.stdout.splitlines() if line[:1] == "n")
 
 

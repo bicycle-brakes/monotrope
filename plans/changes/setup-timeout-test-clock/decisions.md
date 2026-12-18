@@ -141,3 +141,5 @@ $ env -u STAGE2_PLANT_FAULT ... tests/test_worktree_setup_hook.py::test_setup_ti
 ```
 
 Runs from 2026-12-18 02:00 UTC on 929dba563 plus the uncommitted repair, load average 1.48 at the start.
+
+[DETAIL] Follow-up the same day: `_lane_owns` returns False when `lsof` cannot be started, so a red run on a machine without `lsof` keeps its own assertion message instead of an `OSError` from the cleanup; reruns after it: probe 6 passed in 9.19s, the whole file 55 passed three times (34.85s, 34.87s, 35.09s), the guard legs red then green for `test_test_pipe_reports_a_running_child` (0.32s, 0.28s) and `test_setup_timeout_holds_on_a_slow_machine` (3.23s, 7.24s) — 2026-12-18
