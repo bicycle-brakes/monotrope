@@ -301,3 +301,24 @@ Measured on `2026-12-18` against `origin/main` `f41032226` in worktree `.claude/
   - `.venv/bin/python scripts/check_docs.py` — **0 broken links** in this handover (only the standard `last_reviewed`/`owner` advisory lines common to all handovers).
   - Automated audit cross-check — **134/134** P1+P2 beads explicitly covered with full `coding-harness-*` IDs and **0** absolute home-directory paths.
 - **Not run locally:** Full `make verify` (skipped by `AGENTS.md` text-only rule for Markdown outside `scripts/`, `tests/`, `prompts/`, `decisions/`; hosted CI is the merge gate).
+
+## Addendum — 2026-12-18, Polyglot-Governance §5–§7 Rust and cross-language contract completion
+
+Verified on `2026-12-18` against `origin/main` `f41032226` after auditing the second half of the maintainer's *Guideline: Sprachwahl & Polyglot-Governance im Agentic SWE* (§5 Rust row and mandatory review focus, §6 two-language interface standard, §7 quick-check) against the repository. Three concrete gaps are added to the Phase 0/1 plan and Pilot A contract (Sections A and B above remain unchanged):
+
+1. **Close the verified Rust CI gap in `scripts/supervisor_leg.py` (§5 Rust check loop):**
+   - Measured at `f41032226`: `tools/supervisor/rust-toolchain.toml` (`channel = "1.100.1"`) already installs `components = ["rustfmt", "clippy"]`, yet `scripts/supervisor_leg.py` (`COMMANDS`, lines 24–27) runs only `cargo build --release --locked` and `cargo test --locked`.
+   - **Action (fold into the Rust workspace / delivery slice under bead `coding-harness-yv9i.5`):** Add `cargo clippy --locked -- -D warnings` (and `cargo fmt --check`) to `scripts/supervisor_leg.py` so every platform leg enforces the §5 Rust check loop (`cargo check` / build + `cargo clippy -- -D warnings` + `cargo test`).
+2. **Tighten Rust anti-escape-hatch lints and domain newtypes in `tools/harness/` (§5):**
+   - Add `redundant_clone = "deny"` and `cloned_ref_to_slice_refs = "deny"` under `[workspace.lints.clippy]` in `tools/harness/Cargo.toml`, paired with a review focus against reflexive `.clone()` used to work around the borrow checker.
+   - Enforce explicit domain newtypes (`RepoRelativePath`, `FindingId`, `RoundNumber`, `ChangeSlug`) alongside `enum` state models and `Result` error returns across `harness-schema` and `harness-triage`.
+3. **Add a blocking Rust↔Python JSON Schema contract test (§6 interface standard & §5 contract consistency):**
+   - **Boundary choice (§6):** Pilot A deliberately uses **CLI + JSON Schema** (aligned with bead `coding-harness-l7i7`) rather than PyO3/C-ABI because the runner is not an in-process high-throughput data pipeline and must remain callable uniformly from Claude Code, Codex, Antigravity, and Pi without Python-ABI coupling. If an in-process hot path is ever required later, §6 prescribes PyO3/C-ABI/Arrow (never embedding Go).
+   - **Mechanical enforcement:** `harness findings schema` (`schemars`) is the single source of truth. Pilot A must include a blocking CI contract test that verifies the generated Rust JSON Schema and shared golden round-trip fixtures directly against the Python `pydantic` boundary models, preventing cross-language schema drift mechanically.
+4. **Mandatory review focus (§5) vs. existing review lenses (`model-endpoints.yaml`, lines 774–819) & §7 quick-check:**
+   - Business/domain logic (`spec-fidelity-and-scope`) and security/isolation (`hostile-input-and-failure-paths`) are covered; `state-retry-and-abort` covers retries and limits and should explicitly watch for missing timeouts, unbounded queues, and resource leaks in Rust/process changes; cross-language contract consistency is enforced by the CI contract test above rather than prose alone.
+   - The §7 30-second quick-check (item 2 orchestration/eval → Python; item 4 parser/verifier/safety core → Rust; item 5 two-language subset + Gate 4 + upfront §6 contract) confirms `Python + Rust` as the exact fit.
+
+### Addendum validation (`2026-12-18`, worktree on `f41032226`)
+
+- Re-ran `.venv/bin/python -m pytest tests/test_feedback_channel.py tests/test_provenance.py -q`, `scripts/check_frontmatter_current.py`, `scripts/check_dangling_bead_ids.py`, and `scripts/check_docs.py` after appending this addendum (all green; 0 broken links, 0 absolute home-directory paths).
