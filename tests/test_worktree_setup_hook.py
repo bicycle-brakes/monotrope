@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import select
 import shutil
 import signal
 import stat
@@ -29,6 +30,8 @@ REPO = Path(__file__).resolve().parents[1]
 VERSIONED_HOOK = REPO / ".beads" / "hooks" / "post-checkout"
 ZERO = "0" * 40
 PIN = "1.2.3"
+# The writer wait's emergency limit (spec Terms): half the 60 s an overdue stub sleeps.
+WRITER_WAIT_LIMIT = 30.0
 
 
 MAKE_STUB = r"""#!/bin/sh
@@ -466,15 +469,31 @@ def _end_overdue_make(lane: Lane, writer_left: bool) -> None:
             os.killpg(int(group), signal.SIGKILL)
 
 
-def _add_worktree_with_pipe(lane: Lane, inherit: bool = True, **extra: str):
+def _writer_wait(read: int, limit: float) -> bool:
+    """Read the test pipe until end of file; whether a writer was still left when `limit` seconds ran out.
+
+    `select` blocks for what is left of the limit, so the wait ends as soon as the last writer is gone
+    and sleeps for no fixed time; data in the pipe is drained and counts for nothing. A limit of 0 is
+    one look without waiting.
+    """
+    deadline = time.monotonic() + limit
+    while True:
+        ready, _, _ = select.select([read], [], [], max(0.0, deadline - time.monotonic()))
+        if not ready:
+            return True  # the limit ran out while some process still held the write end
+        if os.read(read, 65536) == b"":
+            return False  # end of file: no process holds the write end any more
+
+
+def _add_worktree_with_pipe(lane: Lane, inherit: bool = True, wait: float | None = None, **extra: str):
     """Add a worktree while every process under the hook holds the write end of a test pipe.
 
     Returns the finished `git worktree add`, the worktree path and whether a writer was still left
-    when it returned, that is, whether some process still held its inherited write end. The read
-    drains what is in the pipe and decides on end of file alone, so data a process wrote into it
-    counts for nothing. A step that closed that descriptor while running would not show; the positive
-    control (`test_test_pipe_reports_a_running_child`) shows that the end reaches a live child.
-    `inherit=False` withholds the write end from `git`, which only that control's planted fault uses.
+    when the writer wait (`_writer_wait`, limit `wait`, by default `WRITER_WAIT_LIMIT`) ended, that is,
+    whether some process still held its inherited write end. A step that closed that descriptor while
+    running would not show; the positive control (`test_test_pipe_reports_a_running_child`) shows that
+    the end reaches a live child. `inherit=False` withholds the write end from `git`, which only that
+    control's planted fault uses.
     """
     read, write = os.pipe()
     try:
@@ -482,15 +501,7 @@ def _add_worktree_with_pipe(lane: Lane, inherit: bool = True, **extra: str):
             proc, worktree = lane.add_worktree(pass_fds=(write,) if inherit else (), **extra)
         finally:
             os.close(write)
-        os.set_blocking(read, False)
-        writer_left = False
-        while True:
-            try:
-                if os.read(read, 65536) == b"":
-                    break  # end of file: no process holds the write end any more
-            except BlockingIOError:
-                writer_left = True  # empty but still open: some process holds the write end
-                break
+        writer_left = _writer_wait(read, WRITER_WAIT_LIMIT if wait is None else wait)
     finally:
         os.close(read)
     return proc, worktree, writer_left
@@ -501,8 +512,12 @@ def _assert_overdue_make_stopped(
 ) -> None:
     """The overdue `make venv` was stopped and reported; no check needs a record the stub writes."""
     assert proc.returncode == 0, proc.stderr
-    assert lane.record("make-woke") == [], f"git waited for the overdue step: {proc.stderr}"
-    assert not writer_left, f"a process of the overdue step still runs: {proc.stderr}"
+    # Read after the writer wait (spec [DETAIL] S-12): a step that reached its end at any time is caught.
+    assert lane.record("make-woke") == [], f"the overdue step reached its end: {proc.stderr}"
+    assert not writer_left, (
+        f"a process of the overdue step still held the test pipe when the writer wait's emergency limit "
+        f"of {WRITER_WAIT_LIMIT:.0f}s ran out: {proc.stderr}"
+    )
     assert lane.record("make") in ([], [f"{worktree}|venv"]), proc.stderr
     assert "not started" not in proc.stderr, proc.stderr
     failures = _failures(proc.stderr)
@@ -554,7 +569,7 @@ def test_test_pipe_reports_a_running_child(lane: Lane) -> None:
     The child is not signalled: in a green run it is the expected leftover, and it ends after its sleep.
     """
     inherit = os.environ.get("STAGE2_PLANT_FAULT") != "1"  # the planted fault: git never gets the write end
-    proc, _worktree, writer_left = _add_worktree_with_pipe(lane, inherit=inherit, STUB_MAKE_CHILD="60")
+    proc, _worktree, writer_left = _add_worktree_with_pipe(lane, inherit=inherit, wait=0, STUB_MAKE_CHILD="60")
     assert proc.returncode == 0, proc.stderr
     assert writer_left, f"the test pipe did not reach the running child: {proc.stderr}"
 

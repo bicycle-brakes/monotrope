@@ -187,3 +187,37 @@ context: |
 The maintainer chose the long-term solution in the session's dialog on 2026-12-18 ("Gleich klug") and with it released a fourth spec-review round: the check does not test against time; it waits until every process has gone, seen as end of file on the pipe, returning at once when all writers are gone, with a generous upper bound only as an emergency brake.
 
 In the context of a writer check that reads once and can see a killed process whose exit has not finished, facing a spec frozen after round three, we decided to replace the immediate read by a wait for end of file with an emergency limit and to review the spec a fourth time, to achieve a stop proof without a timing window, accepting a fourth review round and a wait of up to 30 s in a red run. — 2026-12-18
+
+## Hand change: the writer wait (2026-12-18)
+
+The orchestrating session decided on 2026-12-18 that the writer wait of Q-3 is written by hand, with proof runs, and that the whole-change phase-6 re-check follows, not `implement` with a new review loop. Reasons: the maintainer already chose a hand finish for this change's repair on 2026-12-18 after two failed runner attempts (Q-1); the change is about 15 lines in one test file; the phase-6 re-check reads the whole change on Opus; a new five-lens loop for it costs more than the risk it covers. `repair` could not run in any case: the phase-6 release consumed the loop record.
+
+Written by the lane's sub-agent (Claude Opus 5.5) on e5e13bfc0: `_writer_wait(read, limit)` reads the test pipe with `select` until end of file and reports a writer when the limit runs out; `_add_worktree_with_pipe` takes the limit as `wait` (default `WRITER_WAIT_LIMIT`, 30 s); the timeout tests' message at the limit names it ("… when the writer wait's emergency limit of 30s ran out"), and `make-woke` is read after the wait (`[DETAIL] S-12`); the positive control calls the same function with `wait=0` (S-14). No `time.sleep`; no other test changes.
+
+```text
+$ for i in 1 2 3; do env -u STAGE2_PLANT_FAULT LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py | tail -1; done
+55 passed in 35.80s
+55 passed in 36.74s
+55 passed in 35.09s
+
+$ env STAGE2_PLANT_FAULT=1 ... tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child
+E       AssertionError: the test pipe did not reach the running child: ...
+1 failed in 0.30s
+$ env -u STAGE2_PLANT_FAULT ... tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child
+1 passed in 0.28s
+$ env STAGE2_PLANT_FAULT=1 ... tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine
+E           AssertionError: the slow bd stub did not finish its sleep: ...
+1 failed in 3.20s
+$ env -u STAGE2_PLANT_FAULT ... tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine
+1 passed in 7.23s
+
+$ PYTHONPATH=tests .venv/bin/python -m pytest -q -p no:cacheprovider .../cleanup-probe/test_cleanup_probe.py .../cleanup-probe/test_wait_probe.py
+11 passed in 18.93s
+  S-14 fault (a wait that takes "no data yet" for end of file, monkeypatched in): the positive control fails on "did not reach the running child"; without it, the control passes
+  a planted staying writer (a child holding the write end for 10 s) with a limit of 0.5 s: the wait ends after 0.5 to 2 s reporting a writer
+  a writer that ends after 1 s, default limit: the wait ends after 0.9 to 3 s with end of file, not at the limit
+  a hook whose alarm handler neither signals nor reaps, limit patched to 3 s: the fast timeout test fails on "emergency limit of 3s ran out" within 20 s, and the cleanup leaves nothing of the stub's group
+  the six cleanup and drain probes of 2026-12-18 still pass, with short limits where a writer stays
+```
+
+Runs from 2026-12-18 17:02 UTC on e5e13bfc0 plus the uncommitted change, load average 2.20 at the start; the probes are scratch files, not committed. `ruff check` and `ruff format --check` clean.
