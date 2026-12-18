@@ -143,3 +143,25 @@ $ env -u STAGE2_PLANT_FAULT ... tests/test_worktree_setup_hook.py::test_setup_ti
 Runs from 2026-12-18 02:00 UTC on 929dba563 plus the uncommitted repair, load average 1.48 at the start.
 
 [DETAIL] Follow-up the same day: `_lane_owns` returns False when `lsof` cannot be started, so a red run on a machine without `lsof` keeps its own assertion message instead of an `OSError` from the cleanup; reruns after it: probe 6 passed in 9.19s, the whole file 55 passed three times (34.85s, 34.87s, 35.09s), the guard legs red then green for `test_test_pipe_reports_a_running_child` (0.32s, 0.28s) and `test_setup_timeout_holds_on_a_slow_machine` (3.23s, 7.24s) — 2026-12-18
+
+## Q-2 · Phase-6 row P6-1 and the spec half of loop row L1-3 are settled here, not in the spec
+
+asked: 2026-12-18
+answer: 'option (c): keep the spec body as reviewed and settle P6-1 and L1-3 (a) in decisions.md'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: phase-6 row P6-1 (MINOR: the Definition of Done's diff check does not name the positive control `test_test_pipe_reports_a_running_child`) and part (a) of the phase-6 `disagree` mark on loop row L1-3 (the Test pipe term at spec.md line 36 still claims that a writer is left exactly while a process runs).
+  Intention: close both without a fourth spec-review round.
+  Today (measured 2026-12-18 on 929dba563): two `[DETAIL]` lines in the spec's Open decisions pass `detail_body_transition` as detail-only, but `review_admission` then answers "the newest qualifying spec review of setup-timeout-test-clock is stale: it names sha256:9f1d5a47973e3541825b26b3f4c19291b7171c2ed96986ba821026fd061f52d3 and the spec body on disk hashes to sha256:9c1d99696befde349e4c689b13b054cde66f88151ccee3ec0f23acbd0f7d695c; the spec body changed after the review. The final draft after the third round admits one spec body edit only. The maintainer authorizes round 4 in decisions.md with a question headed `Q-<n> · Fourth spec-review round` or `Q-<n> · Further spec-review round 4` and an answer beginning `authorized`, or the change is re-sliced."; the spec is frozen after spec-review round 3.
+  Repository change: this entry; spec.md stays as reviewed. The reading below holds for P6-1 and L1-3 (a); the code half of L1-3 and the L3-4 cleanup are repaired by hand in 0cae226ce and 1894ef308.
+  Architecture change: none.
+
+The reading that holds, in the words of the two lines that were not added to the spec:
+
+- P6-1: the positive control `test_test_pipe_reports_a_running_child` belongs to the change, as the control that criterion 2's pipe proof needs (the test pipe reaches a live child under the hook); the Definition of Done's diff check reads "no test other than the two timeout tests and this control changes", and the control's assertion message may carry the hook's stderr as theirs do.
+- L1-3 (a): the Test pipe term is read as what the check can show: a writer left after the return means that some process still holds its inherited write end (data in the pipe is drained and counts for nothing); the reverse does not hold for a step that closed that descriptor and runs on, and the positive control shows that the write end reaches a live child under the hook.
+
+Not asked of the maintainer: the reading narrows the spec to what the reviewed tests already show and changes no criterion; P6-1's Origin cell is the maintainer's to set.
+
+In the context of a phase-6 row and a disagree mark that both ask for spec text, facing a spec frozen after its third review round, we decided to settle both in decisions.md with the reading quoted above, to achieve a closed phase-6 row without a fourth spec-review round, accepting that the spec body keeps its wider wording and points here only through this entry. — 2026-12-18
