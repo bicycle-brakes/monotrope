@@ -423,35 +423,54 @@ def test_setup_finishes_before_worktree_add_returns(lane: Lane) -> None:
     assert "lane setup: ok" in log or "lane setup: failed (" in log
 
 
+def _lane_owns(lane: Lane, member: list[str]) -> bool:
+    """Whether a `ps` line (pid, stat, command) is a live process of this lane's `make` stub.
+
+    The stub's shell names this lane's stub file in its command; a stub `sleep` is taken only when its
+    working directory lies inside this lane's directory, where the stub changed before sleeping.
+    """
+    if len(member) != 3 or member[1].startswith("Z"):
+        return False
+    if str(lane.root / "stubbin" / "make") in member[2]:
+        return True
+    if re.fullmatch(r"sleep \d+", member[2]) is None:
+        return False
+    cwd = subprocess.run(["lsof", "-a", "-p", member[0], "-d", "cwd", "-Fn"], capture_output=True, text=True)
+    return any(line[1:].startswith(f"{lane.root}{os.sep}") for line in cwd.stdout.splitlines() if line[:1] == "n")
+
+
 def _end_overdue_make(lane: Lane, writer_left: bool) -> None:
     """End what the overdue `make` stub left running, and only in a run that is already red.
 
     Kill condition: nothing is signalled unless the test pipe still had a writer, so a green run sends
-    no signal at all. Even then the signal goes only to the process group that the stub's own shell
-    leads, and only after `ps` shows that pid alive, leading its own group and running this lane's stub
-    file; a pid that was reaped and reused fails that check and is never signalled.
+    no signal at all. Even then the signal goes only to the process group the stub's shell was started
+    to lead (the hook's Perl wrapper makes the step a group leader), and only after `ps` shows a live
+    member of that group that belongs to this lane (`_lane_owns`), so the group is ended also when a
+    hook killed only the shell. A group id that was freed and reused fails that check and is never
+    signalled.
     """
     if not writer_left:
         return
     pid_file = lane.records / "make-pid"
     if not pid_file.exists():
         return
-    pid = pid_file.read_text(encoding="utf-8").strip()
-    shown = subprocess.run(["ps", "-o", "pgid=,stat=,command=", "-p", pid], capture_output=True, text=True)
-    fields = shown.stdout.split(None, 2)
-    stub = str(lane.root / "stubbin" / "make")
-    if len(fields) == 3 and fields[0] == pid and not fields[1].startswith("Z") and stub in fields[2]:
+    group = pid_file.read_text(encoding="utf-8").strip()
+    shown = subprocess.run(["ps", "-A", "-o", "pid=,pgid=,stat=,command="], capture_output=True, text=True)
+    rows = [line.split(None, 3) for line in shown.stdout.splitlines()]
+    in_group = [[row[0], row[2], row[3]] for row in rows if len(row) == 4 and row[1] == group]
+    if any(_lane_owns(lane, member) for member in in_group):
         with contextlib.suppress(ProcessLookupError):
-            os.killpg(int(pid), signal.SIGKILL)
+            os.killpg(int(group), signal.SIGKILL)
 
 
 def _add_worktree_with_pipe(lane: Lane, inherit: bool = True, **extra: str):
     """Add a worktree while every process under the hook holds the write end of a test pipe.
 
     Returns the finished `git worktree add`, the worktree path and whether a writer was still left
-    when it returned, that is, whether some process still held its inherited write end. A step that
-    closed that descriptor while running would not show; the positive control
-    (`test_test_pipe_reports_a_running_child`) shows that the end reaches a live child.
+    when it returned, that is, whether some process still held its inherited write end. The read
+    drains what is in the pipe and decides on end of file alone, so data a process wrote into it
+    counts for nothing. A step that closed that descriptor while running would not show; the positive
+    control (`test_test_pipe_reports_a_running_child`) shows that the end reaches a live child.
     `inherit=False` withholds the write end from `git`, which only that control's planted fault uses.
     """
     read, write = os.pipe()
@@ -461,10 +480,14 @@ def _add_worktree_with_pipe(lane: Lane, inherit: bool = True, **extra: str):
         finally:
             os.close(write)
         os.set_blocking(read, False)
-        try:
-            writer_left = os.read(read, 1) != b""
-        except BlockingIOError:
-            writer_left = True
+        writer_left = False
+        while True:
+            try:
+                if os.read(read, 65536) == b"":
+                    break  # end of file: no process holds the write end any more
+            except BlockingIOError:
+                writer_left = True  # empty but still open: some process holds the write end
+                break
     finally:
         os.close(read)
     return proc, worktree, writer_left

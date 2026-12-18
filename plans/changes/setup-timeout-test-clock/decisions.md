@@ -104,3 +104,40 @@ $ env -u STAGE2_PLANT_FAULT LC_ALL=C .venv/bin/python -m pytest -q -p no:cachepr
 ```
 
 A scratch probe (not committed; it imports the test module) showed the kill condition: with the hook's alarm handler stripped of its kill and reap, `_end_overdue_make` sent exactly one SIGKILL, to the stub's group, and no process of that group was left; after a green run it ran no command and sent no signal; with `make-pid` naming a live process that is not this lane's stub, it sent nothing (3 passed in 6.11s).
+
+## Phase-6 hand repair of L3-4 and L1-3 (2026-12-18)
+
+The phase-6 verdict (Opus 5.5, call e7dd658b0c60, reviewed commit bd7e8a5ec) marked L1-3 and L3-4 `disagree`. The orchestrating session decided on 2026-12-18 that the lane's sub-agent (Claude Opus 5.5) repairs both by hand in the test file; the re-check is the runner's `review`.
+
+- L3-4: `_end_overdue_make` now also ends the stub's group when its leader is gone but a member still runs (a hook that kills only the stub's shell leaves its `sleep 60`). Kill condition, unchanged in substance: no signal unless the test pipe still had a writer, so a green run sends none; then SIGKILL only to the group the stub's shell was started to lead, and only after `ps` shows a live member of that group that belongs to this lane (`_lane_owns`: its command names this lane's stub file, or it is a `sleep <n>` whose working directory, read with `lsof`, lies inside this lane's directory). The window between that check and the signal stays, as named in Q-1.
+- L1-3 (b): the pipe read now drains what is in the pipe and decides on end of file alone. No process of this file writes into the inherited descriptor (the hook redirects only descriptors 0 to 2, and no stub knows the descriptor's number), so the old single-byte read had no false-red path in practice; one would need a process writing to a descriptor number it never opened. The drain removes even that.
+- L1-3 (a) and P6-1: the two `[DETAIL]` lines the orchestrating session asked for are held back, uncommitted: with them, `review_admission` reports the spec review stale ("The final draft after the third round admits one spec body edit only"), which would need the maintainer's round-4 authorization; `detail_body_transition` alone classes the edit as detail-only.
+
+```text
+$ (scratch probe, not committed, importing the test module) pytest .../cleanup-probe/test_cleanup_probe.py
+6 passed in 8.57s
+  red run (alarm handler without kill and reap): one SIGKILL to the stub's group, nothing of the group left
+  green run: no command run, no signal
+  make-pid naming a live `sleep 30` group leader outside the lane: no signal
+  hook that kills only the shell: the shell is gone, its `sleep` lives on in the group; one SIGKILL to that group, nothing left
+  data written into the pipe, no writer left: writer_left is False
+  data written into the pipe, a writer still open: writer_left is True
+
+$ for i in 1 2 3; do env -u STAGE2_PLANT_FAULT LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py | tail -1; done
+55 passed in 36.39s
+55 passed in 35.37s
+55 passed in 35.45s
+
+$ env STAGE2_PLANT_FAULT=1 ... tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child
+E       AssertionError: the test pipe did not reach the running child: ...
+1 failed in 0.31s
+$ env -u STAGE2_PLANT_FAULT ... tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child
+1 passed in 0.28s
+$ env STAGE2_PLANT_FAULT=1 ... tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine
+E           AssertionError: the slow bd stub did not finish its sleep: ...
+1 failed in 3.24s
+$ env -u STAGE2_PLANT_FAULT ... tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine
+1 passed in 7.24s
+```
+
+Runs from 2026-12-18 02:00 UTC on 929dba563 plus the uncommitted repair, load average 1.48 at the start.
