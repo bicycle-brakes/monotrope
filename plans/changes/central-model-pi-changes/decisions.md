@@ -19,11 +19,8 @@ tags: [decisions, interview]
 
 # Decisions — central-model-pi-changes
 
-Q-1, Q-3 and Q-5 were answered by the maintainer on 2026-12-18. Q-2 is open:
-he asked back whether a central and reliable source for a model's definition
-exists ("gibt es eine zentrale und zuverlässige quelle für diese infos?"),
-and the orchestrating session is answering and re-asking. Q-4 and the ADR
-question are not asked yet. Every measurement they cite
+Q-1, Q-2, Q-3 and Q-5 were answered by the maintainer on 2026-12-18. Q-4 and
+the ADR question are not asked yet. Every measurement they cite
 stands in `research.md` (read on `origin/main` `a751dbb79`, 2026-12-18).
 
 The ADR question of this feature (does the change need an ADR?) is the
@@ -52,9 +49,10 @@ In the context of a requirement to change models and Pi versions centrally, faci
 ## Q-2 · A definition held in the repository may stand in for the one Pi ships
 
 asked: 2026-12-18
-answer:
-answered_by:
-status: open
+answer: |
+  Nein zur strengen Kopie, Ja zum Wegfall des Pi-Pakets als Modellquelle: 1. Der Vertragstest prüft nicht mehr konkrete Modell-IDs im ausgelieferten Pi-Paket (sondern nur das Pi-Protokoll / den Katalog-Lader offline gegen ein Fixture). 2. Keine vollständige pi.dev-Kopie im Repo, die bei harmlosen Feld-Änderungen (cost, contextWindow, name, Pfad auf opencode.ai) Modelle überspringt. 3. Sicherheitsgrenze bleibt stage2_go.py + model-endpoints.yaml: Im Repo stehen nur erlaubter Host (opencode.ai), zugelassene Modell-ID und Datenbedingungen; technische Aufrufdaten kommen frisch aus dem Live-Katalog. Übersprungen wird nur bei fremdem Host, fehlender Zulassung, nicht unterstütztem Protokoll oder wenn das Modell im Live-Katalog verschwunden ist. (Maximal: nur api + Host prüfen, nie den ganzen Eintrag.)
+answered_by: maintainer
+status: answered
 context: |
   Topic: what proves that the runner may call a Go model with a given protocol at a given address: the file the pinned Pi package ships, or a checked record in this repository.
   Intention: Ember (`muse-ember-1.1`) cannot be admitted today, and no Pi update can change that. The newest Pi, 1.10.0 of 2026-12-11, ships only the dead id `muse-ember-1.1-free`; the provider renamed the model on 2026-12-16 (both package files read on 2026-12-18).
@@ -66,6 +64,18 @@ context: |
     B: keep the rule and wait for a Pi release that ships `muse-ember-1.1`. Downside: no such release exists, nobody here controls when one comes, and every future rename at the provider repeats this.
     C: keep the rule and name single exempt ids in the test. Downside: a list of exceptions in a test file, edited for every new model, which is the "hin und her" you asked to end.
   Question: Ja (A: the checked record counts, ADR 0019 is amended), or B or C?
+
+Recorded on 2026-12-18 as relayed by the orchestrating session: the maintainer
+first asked back ("gibt es eine zentrale und zuverlässige quelle für diese
+infos?") and then pasted the text above as his answer. His reasons in the same
+paste, as relayed: a strict copy would switch models off overnight on any
+harmless pi.dev field change until a pull request merges, and the address
+policy in `scripts/stage2_go.py` already blocks foreign hosts. The answer
+takes option A's direction and narrows it: the record gains no copy of the
+catalog entry and no dated measurement per model; the context above still
+shows the wider form that was asked.
+
+In the context of a Go model the provider serves and no Pi release ships, facing an offline contract that demands each admitted id inside the pinned Pi package, we decided that the Pi package is no longer the source of model definitions: the contract checks the Pi protocol and the catalog loader offline against a fixture and no concrete model id in the shipped package; the repository holds only the admitted host, the admitted model id and its data terms, and the technical call data come fresh from the live catalog; a model is skipped only for a foreign host, a missing admission, an unsupported protocol or its absence from the live catalog, checking at most the wire API and the host and never the whole entry, to achieve admission of a served model without a Pi move and without models switching off on a harmless catalog field change, accepting that the offline suite no longer shows that the pinned package knows each id by itself, so a mistyped id or a model the provider withdrew is found at the probe before a run, not in CI. — 2026-12-18
 
 ## Q-3 · What a lean pull request may contain, and whether a Pi move is one
 
@@ -153,14 +163,18 @@ Applied by the orchestrating session on 2026-12-18 (relayed): bead coding-harnes
   instructed so on 2026-12-18. `research.md` says what was read and measured.
 - **D-3 · The one test that keeps reading the real pinned Pi.** Tests of the
   runner's own logic use synthetic records (`tests/terms_fixtures.py`). One
-  contract keeps the real installation and the real declaration together:
-  for every admitted Go model of `model-endpoints.yaml`, the real pinned Pi
-  resolves the declared definition offline through the production activation
-  path, and for every measured wire API it completes one native exchange
-  against the loopback stand-in. It is derived from the declaration, so a new
-  model adds a case without a test edit. This answers the lesson of bead
-  coding-harness-z4oo (synthetic worlds hid two real Pi format failures)
-  without keeping literal ids. Revisable; reason recorded here.
+  contract keeps the real installation and the real declaration together
+  without asking the package for an id: for every admitted Go model id of
+  `model-endpoints.yaml` it writes a fixture catalog row with that id, a wire
+  API the address record maps and that API's recorded base, sends it through
+  the production activation path, and the real pinned Pi must resolve
+  `opencode-go/<id>` offline to exactly that API and base. Where the installed
+  package ships the id, the row takes the shipped API, so real package data
+  stays in the test; where it does not, the case runs once per mapped API.
+  A new model adds its cases without a test edit. This keeps the lesson of
+  bead coding-harness-z4oo (synthetic worlds hid two real Pi format failures)
+  with no literal id. Revisable; rewritten on 2026-12-18 after the answer to
+  Q-2.
 - **D-4 · One change, several pull requests.** The slices of Q-5 ship as
   separate pull requests of this one change, as `routes-without-codex` does;
   only the last one closes bead coding-harness-dra6.
@@ -183,3 +197,15 @@ Applied by the orchestrating session on 2026-12-18 (relayed): bead coding-harnes
   (`tests/test_pi_pin_1_9_0.py`); it adds the witness that the review loop's
   free round and the research swarm's free seats read the one exclusion list,
   and the bead closes with that slice if the witness holds.
+- **D-8 · "Supported protocol" means a wire API the address record maps.**
+  Q-2 names "nicht unterstütztes Protokoll" as a skip reason and allows at
+  most a check of API and host. The address record (`adresse.apis` in
+  `model-endpoints.yaml`) already lists the wire APIs with their dated
+  sources, and the offline suite exercises each natively on the real Pi; no
+  per-model API field is added. Q-1's context sentence that a model's wire API
+  becomes a field of its record is superseded by Q-2. Measured on
+  `a751dbb79`: the research swarm already skips such a row
+  (`stage2_swarm.py`, reason `wire-api-not-measured`); the review loop, the
+  probes of `prepare-loop` and the session do not, because
+  `stage2_go.assess` admits an explicit on-host base on an unmapped API with
+  a notice. Slice 1 turns that notice into a skip at the one shared check.
