@@ -91,6 +91,24 @@ In the context of a location sentence that from now on goes to every review-loop
 
 No separate downside was shown with 4a; the clause after "accepting" restates what the answer itself brings. The maintainer checked at `scripts/stage2.py:19292` that `admit_loop_rows` runs only for the stage kinds `focused` and `free-round`; the sub-agent read the same lines at `origin/main` `a751dbb79`. He names `LOCATION_SENTENCE` at `scripts/stage2_review_lenses.py:47`; at `a751dbb79` the constant begins at line 54.
 
+## Q-5 · Ambiguity R3-2
+
+asked: 2026-12-18
+answer: "Frage A: ganz klar a (logisch konsistent, keine 3. Spec-Runde, geht sofort in Plan & Bauen)." (the maintainer's answer, verbatim; relayed by the orchestrating session on 2026-12-18)
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the `Resumed:` note of a resumed review-loop round still names a saved answer that the round drops because its Where cell is unreadable, and where the new line for that answer stands.
+  Intention: Opus row R3-2 of the spec review, round 2 (2026-12-18): criterion 5 adds one line per unreadable saved answer "where the `Resumed:` note stands" and has the model called again, but does not say whether the dropped model stays in the `Resumed:` note.
+  Today: `_resumed_seats` in `scripts/stage2.py` writes the note "Resumed: <models> answered in an earlier attempt of this round on the same input; they are not called again." and names every saved answer it returns.
+  Repository change: reading B of the row (option a below): the `Resumed:` note names only the saved answers that are replayed, a dropped model gets a line of its own, and when no saved answer is left the `Resumed:` note is not written. A test of the round's notes expects the replayed model only in the note and the dropped model in its own line.
+  Architecture change: none.
+  Options shown, in the orchestrating session's words: a) "Die Notiz nennt nur die wirklich wiederverwendeten Antworten (empfohlen). Das verworfene Modell bekommt eine eigene Zeile. Ist keine Antwort mehr übrig, entfällt die Notiz." (the note names only the answers that are really reused (recommended); the dropped model gets a line of its own; when no answer is left the note is dropped); b) "Die Notiz nennt weiter alle gespeicherten Antworten, und die neue Zeile kommt dahinter. Das Protokoll sagt dann über dasselbe Modell „nicht erneut gefragt“ und „erneut gefragt“." (the note keeps naming all saved answers and the new line follows; the record then says "not asked again" and "asked again" of the same model). Option a is reading B of the row, option b is reading A.
+
+In the context of a resumed round whose saved answer holds a Where cell the strict reader refuses, facing a `Resumed:` note that says of every saved answer that its model is not called again, we decided that the `Resumed:` note names only the saved answers that are replayed and is not written when none is left, and that each dropped answer gets one line of its own that names the model, to achieve that the record never says of one model both that it was not called again and that it was, accepting that the note is no longer a list of every answer the run saved. — 2026-12-18
+
+No separate downside was shown with option a; the clause after "accepting" restates what the answer itself does to the note. The downside shown with option b was the contradiction in the record. The maintainer's reason in his words: logically consistent, no third spec round, goes straight into plan and build.
+
 ## Decided by the agent
 
 [DETAIL] Class `bounded`: the change makes an existing flow (answer intake, the format retry, `triage`) apply a rule the repository already has, the strict reader; it adds no verb, no option and no record field. Appetite 3 hours of phase 4, repairs included: one check at intake, a small normaliser, one branch in `triage`, the sentence and their tests.
@@ -141,4 +159,4 @@ Opus rows R2-1, R2-3 and R2-7 are answered by the maintainer in Q-2, Q-3 and Q-4
 
 [DETAIL] Opus row R3-1 (round 2), the orchestrating side's choice: the location sentence says that an answer with an unreadable Where cell is not accepted, and no longer that it is asked again. Reason: whether a second call follows depends on the caller (none for a substitute, for the second call itself or after the deadline), and the maintainer's answer Q-4 wants no model told a rule that does not hold for it; "not accepted" is true in every loop prompt.
 
-Opus row R3-2 (round 2, `[AMBIGUITY]`: whether the `Resumed:` note still names a saved answer that is dropped) waits for the maintainer.
+Opus row R3-2 (round 2, `[AMBIGUITY]`: whether the `Resumed:` note still names a saved answer that is dropped) is answered by the maintainer in Q-5: reading B.
