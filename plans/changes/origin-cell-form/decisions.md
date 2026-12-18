@@ -48,3 +48,11 @@ With the answer the maintainer stated: his ownership answer of 2026-10-25 stays;
 [DETAIL] The unparseable Where cell named beside the bead (change setup-timeout-test-clock, loop row L2-2) stays out. It was held by the strict reader `where_locations`, not by the Origin check: two readers with two grammars for one cell (`research.md`, "The Where case named beside it"). That is another rule with another choke point and needs a bead of its own.
 
 [DETAIL] Appetite: 2 hours of phase 4, repairs included. Reason: one option, one sentence, their tests and two documentation paragraphs; the precedent change review-loop-where-form took 1 hour for the sentence alone.
+
+[DETAIL] `--origin` on any invocation other than the verb `triage` is refused, the verb-less inventory included (spec, criterion 9). Reason: the runner already refuses every option outside its verb; an option that is silently ignored would look as if it had set something.
+
+[DETAIL] The Origin refusal carries one fixed sentence with the `triage` command form in placeholders, the same for every refused row (spec, criterion 10). Reason: the runner cannot know the value, since only the orchestrator decides causality, and a text that depends on which rows are refused would need a second reading of the rows for a hint.
+
+[DETAIL] `triage` keeps its refusals for a `fixed` row and for a row that carries a `Broke a test` mark, with `--origin` too (spec, criterion 7). Reason: a row reaches those states only after a repair, and `repair` refuses before any call while a selected row's Origin is invalid, so the case arises only in legacy records; re-deciding finished repair evidence is what those refusals exist to prevent.
+
+[DETAIL] An `--origin` value is trimmed like a record cell before it is checked and written, and the notice of criterion 8 goes to standard error as a `notice:` line. Reason: the Origin check reads trimmed cells, so trimming keeps one meaning of "valid"; the runner's other notices go to standard error, and standard output keeps the one line callers already read.
