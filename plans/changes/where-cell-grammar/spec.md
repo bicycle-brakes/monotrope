@@ -70,8 +70,9 @@ Read on `origin/main` at `a751dbb79` (2026-12-18).
 7. The admission of the focused stages keeps its rule and its reasons: a row whose cell is readable but holds no `path:line` is left out with the reason it gets today, its answer is not asked again for that, and the MINOR cap holds.
    *Refuted by:* a focused answer whose only row has the cell `the retry path` asked again, or that row written; a changed reason text; the cap no longer applied.
 8. When `triage` records `rejected`, `taken — not a test` or `taken — guard test`, it does not read the row's Where cell: the decision is written whatever the cell holds, and every other refusal of `triage` stands. For a plain `taken` it reads the cell with the strict reader as today and refuses an unreadable cell and a test-only row as today.
-   *Refuted by:* `triage <change> 'L1-1=rejected' '<reason>'` or `'L1-1=taken — not a test'` refused with "unrecognised Where location" on a row whose cell is `a.py:1 / a.py:2`; the same row accepted for a plain `taken`; a plain `taken` accepted on a test-only row; a rejection written on a `fixed` row.
-   *Basis:* decisions.md#Q-1 (open; the criterion follows its recommendation).
+   *Refuted by:* `triage <change> 'L1-1=rejected' '<reason>'` or `'L1-1=taken — not a test'` refused with "unrecognised Where location" on a row whose cell is `a.py:1 / a.py:2`; the same row accepted for a plain `taken`; a plain `taken` accepted on a test-only row; a rejection written on a `fixed` row; one of the ten spellings removed from the test or no longer refused for a plain `taken`; no test that records the three other decisions on an unrecognised token.
+   The test of the spellings moves with it: `tests/test_stage2.py::test_triage_refuses_unrecognised_path_spellings_without_prefix_matching` keeps its ten spellings and asserts the refusal (exit 2, the record unchanged) for a plain `taken` only, and one further test asserts that `rejected`, `taken — not a test` and `taken — guard test` are each recorded with exit 0 on a row whose cell holds an unrecognised token.
+   *Basis:* decisions.md#Q-1, decisions.md#Q-2.
 9. Every loop prompt carries the location sentence, and the sentence allows no form the strict reader refuses. It states at least: the cell begins with `path:line`; a path is the exact path of a file that git tracks, written from the repository root, so a file not yet added, a deleted file and a directory cannot be named; further places follow after a comma, each a path with an optional `:line`, `:line-line`, `#L<line>` or `#L<line>-L<line>`; the cell holds places only, no sentence, no bracket or parenthesis, no section or function name; line 0 names an item that is absent from a tracked file; and an answer with a Where cell that cannot be read is asked again. It keeps its statement of the characters a path cannot hold and at least one example with a line above 0 and one with line 0. The sentence may forbid a form the strict reader tolerates. The phase-6 answer format and the spec-review answer format do not carry it.
    *Refuted by:* a loop prompt of any stage kind without the sentence; a sentence without one of the statements or without the two examples; a sentence that offers a form the strict reader refuses, such as places joined by a slash; the sentence inside `ANSWER_FORMAT`, the phase-6 prompt or the spec-review prompt.
    *Basis:* bead coding-harness-mwzv.19, point 4.
@@ -98,7 +99,7 @@ Read on `origin/main` at `a751dbb79` (2026-12-18).
 ## Protected areas
 
 - `prompts/`, `templates/`, `provenance.yaml`, `model-endpoints.yaml`, `docs/adr/`, `AGENTS.md`: held or decided by a person; nothing here needs them.
-- The body of `where_locations` and the tests of its spellings: the maintainer's boundary. The readers `where_named_tokens`, `where_named_paths`, `repair_scope_locations` and `where_places`: not this change's.
+- The body of `where_locations` and the tests of its spellings: the maintainer's boundary. One split, decided by the maintainer (decisions.md#Q-2): in `test_triage_refuses_unrecognised_path_spellings_without_prefix_matching` the list of ten spellings and the refusal it asserts are protected; its decision parameter is narrowed to the plain `taken` (criterion 8). The readers `where_named_tokens`, `where_named_paths`, `repair_scope_locations` and `where_places`: not this change's.
 - `ANSWER_FORMAT` and the Origin refusals in `scripts/stage2.py`: change origin-cell-form edits them.
 - The phase-6 and spec-review routes in `scripts/stage2.py`: change routes-without-codex rebuilds the phase-6 route (its piece 1c edits the phase-6 history readers).
 - Loop records of other changes: nothing is backfilled or edited.
@@ -115,7 +116,7 @@ Read on `origin/main` at `a751dbb79` (2026-12-18).
 
 ## Open decisions
 
-[DECISION] decisions.md#Q-1, open: whether `triage` may record a decision other than a plain `taken` without reading the Where cell. It narrows the boundary of 2026-11-10 and is the maintainer's; criterion 8 follows the recommendation and changes with another answer.
+None open. The maintainer's answers stand in `decisions.md#Q-1` (only a plain `taken` reads the Where cell) and `decisions.md#Q-2` (the test of the ten spellings is narrowed to the plain `taken`). The ambiguity rows R2-3 and R2-7 of the spec review are with the maintainer.
 
 [DETAIL] The normalised cell is stored, and the strict reader stays as it is. Reason: the bead says "at intake", and `triage` then accepts nothing it refused before (`decisions.md`, "Decided by the agent").
 [DETAIL] A second unreadable answer fails the member; the member's readable rows are not kept. Reason: the settled rule for a malformed answer (bead coding-harness-70rw), and a round must not count clean after a finding was left out for its form.
@@ -127,3 +128,4 @@ Read on `origin/main` at `a751dbb79` (2026-12-18).
 [DETAIL] R2-2: for an area inside a file this change edits, "untouched" is shown by the pull request's diff, which has no changed line inside `where_locations`, `where_named_tokens`, `where_named_paths`, `repair_scope_locations`, `where_places`, `ANSWER_FORMAT`, the Origin refusals or the phase-6 and spec-review routes; the file list shows it for the areas that are whole paths.
 [DETAIL] R2-4: the cell is normalised once, before anything in the round reads it, so the run's row evidence (`source_row`, its `file` and `line`) and the round statement for a row that is not admitted see the normalised cell as the record does.
 [DETAIL] R2-5: only a refusal that names a token makes a cell unreadable; when the tracked files cannot be read (git fails), intake judges no answer, and the round stops as any `Refused` stops it today, with nothing written and no second call.
+[DETAIL] R2-6: Q-1 is answered as recommended (2026-12-18), so the opening sentence, the last clause of criterion 10 and criterion 11 stand as written and no longer depend on an open answer.
