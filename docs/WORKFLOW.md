@@ -2850,8 +2850,10 @@ ask:
    repair or phase-6 step fails because the plan's budget window is spent,
    the lane parks with the reason and goes on when the window renews. No
    substitute model takes the step, and no question goes to the maintainer.
-   The orchestrating session lifts, with `clear`, a park mark whose recorded
-   reason is the spent budget window, once the window has renewed
+   The orchestrating session lifts, with `clear`, a park mark set when the
+   step failed because the budget window was spent — the step's job log shows
+   it, since the lane driver records only the exit code — once the window has
+   renewed, and names that reason in the run's handover file
    (maintainer, 2026-12-18). This rule does not cover the spec review (phase 2a): its declared fallback
    through Pi stays ("When Opus fails") (maintainer, 2026-12-15).
 2. **A further case of the same mechanism at a phase-6 re-check:** record
