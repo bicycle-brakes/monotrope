@@ -1088,6 +1088,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
 | [`changes/origin-cell-form/decisions.md`](changes/origin-cell-form/decisions.md) | draft | none | 2026-12-18 | coding-harness-mwzv.14 |
 | [`changes/origin-cell-form/findings.md`](changes/origin-cell-form/findings.md) | draft | none | 2026-12-18 | coding-harness-mwzv.14 |
+| [`changes/origin-cell-form/plan.md`](changes/origin-cell-form/plan.md) | draft | none | 2026-12-18 | coding-harness-mwzv.14 |
 | [`changes/origin-cell-form/research.md`](changes/origin-cell-form/research.md) | draft | none | 2026-12-18 | coding-harness-mwzv.14 |
 | [`changes/origin-cell-form/spec.md`](changes/origin-cell-form/spec.md) | draft | none | 2026-12-18 | coding-harness-mwzv.14 |
 | [`changes/queue-test-red-in-probe/decisions.md`](changes/queue-test-red-in-probe/decisions.md) | draft | none | 2026-12-14 | coding-harness-wy5q |
