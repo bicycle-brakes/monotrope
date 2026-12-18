@@ -12,9 +12,11 @@ unchanged into the shared hooks directory.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import time
@@ -30,6 +32,7 @@ PIN = "1.2.3"
 
 
 MAKE_STUB = r"""#!/bin/sh
+echo $$ >"$STUB_RECORD_DIR/make-pid"
 if [ "$1" = "-C" ]; then cd "$2" || exit 1; shift 2; fi
 if [ -n "${STUB_MAKE_STALL_FIRST:-}" ]; then sleep "$STUB_MAKE_STALL_FIRST"; fi
 printf '%s|%s\n' "$(pwd -P)" "$*" >>"$STUB_RECORD_DIR/make"
@@ -82,7 +85,10 @@ printf '%s\n' "${STUB_PI_VERSION:-1.2.3}"
 
 BD_STUB = r"""#!/bin/sh
 printf '%s\n' "$*" >>"$STUB_RECORD_DIR/bd"
-if [ -n "${STUB_BD_SLEEP:-}" ]; then sleep "$STUB_BD_SLEEP"; fi
+if [ -n "${STUB_BD_SLEEP:-}" ]; then
+  sleep "$STUB_BD_SLEEP"
+  echo slept >>"$STUB_RECORD_DIR/bd-slept"
+fi
 exit "${STUB_BD_EXIT:-0}"
 """
 
@@ -417,16 +423,41 @@ def test_setup_finishes_before_worktree_add_returns(lane: Lane) -> None:
     assert "lane setup: ok" in log or "lane setup: failed (" in log
 
 
-def _add_worktree_with_pipe(lane: Lane, **extra: str):
+def _end_overdue_make(lane: Lane, writer_left: bool) -> None:
+    """End what the overdue `make` stub left running, and only in a run that is already red.
+
+    Kill condition: nothing is signalled unless the test pipe still had a writer, so a green run sends
+    no signal at all. Even then the signal goes only to the process group that the stub's own shell
+    leads, and only after `ps` shows that pid alive, leading its own group and running this lane's stub
+    file; a pid that was reaped and reused fails that check and is never signalled.
+    """
+    if not writer_left:
+        return
+    pid_file = lane.records / "make-pid"
+    if not pid_file.exists():
+        return
+    pid = pid_file.read_text(encoding="utf-8").strip()
+    shown = subprocess.run(["ps", "-o", "pgid=,stat=,command=", "-p", pid], capture_output=True, text=True)
+    fields = shown.stdout.split(None, 2)
+    stub = str(lane.root / "stubbin" / "make")
+    if len(fields) == 3 and fields[0] == pid and not fields[1].startswith("Z") and stub in fields[2]:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(int(pid), signal.SIGKILL)
+
+
+def _add_worktree_with_pipe(lane: Lane, inherit: bool = True, **extra: str):
     """Add a worktree while every process under the hook holds the write end of a test pipe.
 
     Returns the finished `git worktree add`, the worktree path and whether a writer was still left
-    when it returned, that is, whether a process started under the hook was still running.
+    when it returned, that is, whether some process still held its inherited write end. A step that
+    closed that descriptor while running would not show; the positive control
+    (`test_test_pipe_reports_a_running_child`) shows that the end reaches a live child.
+    `inherit=False` withholds the write end from `git`, which only that control's planted fault uses.
     """
     read, write = os.pipe()
     try:
         try:
-            proc, worktree = lane.add_worktree(pass_fds=(write,), **extra)
+            proc, worktree = lane.add_worktree(pass_fds=(write,) if inherit else (), **extra)
         finally:
             os.close(write)
         os.set_blocking(read, False)
@@ -461,25 +492,45 @@ def _assert_overdue_make_stopped(
 # Criterion 11 (worktree-setup-hook-race, criteria 3 and 4)
 def test_setup_timeout_stops_and_reports_step_and_limit(lane: Lane) -> None:
     proc, worktree, writer_left = _add_worktree_with_pipe(lane, HARNESS_LANE_SETUP_TIMEOUT="2", STUB_MAKE_SLEEP="60")
-    _assert_overdue_make_stopped(lane, proc, worktree, writer_left)
+    try:
+        _assert_overdue_make_stopped(lane, proc, worktree, writer_left)
+    finally:
+        _end_overdue_make(lane, writer_left)
 
 
 def test_setup_timeout_holds_on_a_slow_machine(lane: Lane) -> None:
     """setup-timeout-test-clock: the same verdict when `make` starts late and the rest of the hook is slow."""
+    # The planted fault: the bd stub never gets its sleep, as a stub that ignores its sleep variable would.
+    bd_sleep = "STUB_BD_SLEEP_IGNORED" if os.environ.get("STAGE2_PLANT_FAULT") == "1" else "STUB_BD_SLEEP"
     started = time.monotonic()
     proc, worktree, writer_left = _add_worktree_with_pipe(
         lane,
         HARNESS_LANE_SETUP_TIMEOUT="2",
         STUB_MAKE_SLEEP="60",
         STUB_MAKE_STALL_FIRST="60",
-        STUB_BD_SLEEP="4",
+        **{bd_sleep: "4"},
     )
     elapsed = time.monotonic() - started
-    _assert_overdue_make_stopped(lane, proc, worktree, writer_left)
-    # The simulation took effect: the stub wrote nothing, and the fixed sleeps made the call slow.
-    assert lane.record("make") == [], f"the make stub did not stall: {proc.stderr}"
-    assert lane.record("bd"), f"the slow bd stub did not run: {proc.stderr}"
-    assert elapsed >= 6, f"git worktree add took only {elapsed:.1f}s: {proc.stderr}"
+    try:
+        _assert_overdue_make_stopped(lane, proc, worktree, writer_left)
+        # The simulation took effect: the stub wrote nothing, the bd stub finished its sleep,
+        # and the fixed sleeps made the call slow.
+        assert lane.record("make") == [], f"the make stub did not stall: {proc.stderr}"
+        assert lane.record("bd-slept") == ["slept"], f"the slow bd stub did not finish its sleep: {proc.stderr}"
+        assert elapsed >= 6, f"git worktree add took only {elapsed:.1f}s: {proc.stderr}"
+    finally:
+        _end_overdue_make(lane, writer_left)
+
+
+def test_test_pipe_reports_a_running_child(lane: Lane) -> None:
+    """Positive control: a child left running on purpose under the hook leaves a writer on the test pipe.
+
+    The child is not signalled: in a green run it is the expected leftover, and it ends after its sleep.
+    """
+    inherit = os.environ.get("STAGE2_PLANT_FAULT") != "1"  # the planted fault: git never gets the write end
+    proc, _worktree, writer_left = _add_worktree_with_pipe(lane, inherit=inherit, STUB_MAKE_CHILD="60")
+    assert proc.returncode == 0, proc.stderr
+    assert writer_left, f"the test pipe did not reach the running child: {proc.stderr}"
 
 
 # Criterion 12

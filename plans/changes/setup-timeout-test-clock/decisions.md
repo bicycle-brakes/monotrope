@@ -61,3 +61,45 @@ The third and last reviewed round: three Opus rows, none a BLOCKER. S-9 and S-10
 ## Planted-fault runs (2026-12-18)
 
 [DETAIL] Planted-fault runs against the committed timeout tests at `59eea193e` (scratch test, not committed, importing `tests/test_worktree_setup_hook.py` and replacing only the hook text it copies): an alarm handler that neither signals nor reaps the step turned `test_setup_timeout_stops_and_reports_step_and_limit` and `test_setup_timeout_holds_on_a_slow_machine` red on "a process of the overdue step still runs", and an alarm armed with 0 seconds turned the fast test red on "git waited for the overdue step"; three of three red, 69 s in all; this also shows that the test pipe reaches the step through Git, the hook and Perl, including during the stall before the stub's first record — 2026-12-18
+
+## Q-1 · The loop repair of L1-3, L2-1, L3-4 and L4-1 is finished by hand
+
+asked: 2026-12-18
+answer: "Ja"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the loop repair of rows L1-3 (helper docstring overstates what the test pipe shows), L2-1 (positive control that the pipe reaches a live child), L3-4 (a red run leaves the stub's processes running) and L4-1 (the slow test shows the bd sleep only through a record written before it).
+  Intention: close the four taken rows before phase 6 without a third runner attempt.
+  Today (read on 6b7fadd49, 2026-12-18): two runner attempts failed: job 20261217T234745Z-0fd8f6 exit 1 on the answer form (markup after the test names), job 20261217T235238Z-4b3c81 exit 1 on ruff ARG001 (an unused `pass_fds` argument); attempt 1's cleanup killed a pid read from a file with `pkill -P` and `kill`, which can hit a reaped and reused pid.
+  Repository change: the orchestrator's sub-agent for this lane (Claude Opus 5.5) applies attempt 1's saved tree patch, takes from attempt 2 only the stricter `bd-slept == ["slept"]` check and its comment, replaces the cleanup by a guarded group kill, adds the planting branch the slow test needs as a guard test, and proves the result by targeted runs; the orchestrating session books the four rows in the loop record.
+  Architecture change: none.
+
+The maintainer answered "Ja" in the orchestrating session's chat to "Soll ich die Reparatur im Setup-Test von Hand fertigstellen, mit abgesichertem `kill`, statt einen dritten Runner-Versuch zu starten?". Kill condition of the cleanup (`_end_overdue_make`): it signals nothing unless the test pipe still had a writer, so a green run sends no signal; even then it sends SIGKILL only to the process group the make stub's own shell leads, and only after `ps` shows that pid alive (not a zombie), leading its own group and running this lane's stub file; a reaped and reused pid fails that check. The positive control sends no signal at all: its child is the expected leftover of a green run and ends after its sleep. Left open: the residual window between the `ps` check and the signal, in which the group's last process could end and its id be reused by a new group leader within microseconds.
+
+In the context of two failed runner repairs of four test-only rows, facing a cleanup that could signal a reused pid, we decided to finish the repair by hand from attempt 1's patch with a guarded group kill, to achieve the rows' fixes before phase 6, accepting a hand repair and a hand booking of the loop record. — 2026-12-18
+
+## Hand-repair proof runs (2026-12-18)
+
+Targeted runs on 6b7fadd49 plus the uncommitted hand repair of `tests/test_worktree_setup_hook.py`, 2026-12-18 from 00:07 UTC, load average 6.00 at the start; no full verify by hand.
+
+```text
+$ for i in 1 2 3; do env -u STAGE2_PLANT_FAULT LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py | tail -1; done
+55 passed in 38.13s
+55 passed in 37.34s
+55 passed in 37.86s
+
+$ env STAGE2_PLANT_FAULT=1 LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child
+E       AssertionError: the test pipe did not reach the running child: lane setup: start: ...
+1 failed in 0.41s        (exit 1)
+$ env -u STAGE2_PLANT_FAULT LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py::test_test_pipe_reports_a_running_child
+1 passed in 0.39s
+
+$ env STAGE2_PLANT_FAULT=1 LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine
+E           AssertionError: the slow bd stub did not finish its sleep: lane setup: start: ...
+1 failed in 3.26s        (exit 1)
+$ env -u STAGE2_PLANT_FAULT LC_ALL=C .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_worktree_setup_hook.py::test_setup_timeout_holds_on_a_slow_machine
+1 passed in 7.27s
+```
+
+A scratch probe (not committed; it imports the test module) showed the kill condition: with the hook's alarm handler stripped of its kill and reap, `_end_overdue_make` sent exactly one SIGKILL, to the stub's group, and no process of that group was left; after a green run it ran no command and sent no signal; with `make-pid` naming a live process that is not this lane's stub, it sent nothing (3 passed in 6.11s).
