@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,10 @@ import stage2_review_lenses  # noqa: E402
 
 DOCUMENTS = ("reviewer-output", "triage-decision")
 MAX_U32 = 4294967295
+# Unicode's control characters (category Cc) and its White_Space property, which Python does not expose: the
+# characters `str.isspace` takes, without the four separators U+001C to U+001F.
+CONTROLS = {chr(code) for code in range(sys.maxunicode + 1) if unicodedata.category(chr(code)) == "Cc"}
+WHITE_SPACE = {chr(code) for code in range(sys.maxunicode + 1) if chr(code).isspace()} - set("\x1c\x1d\x1e\x1f")
 
 
 # --------------------------------------------------------------------------
@@ -190,6 +195,10 @@ def _breaks(rule: str, document: dict) -> bool:
     raise ValueError(f"no such rule: {rule}")
 
 
+def _broken_rules(document: dict) -> set[str]:
+    return {rule for rule in ("end-line-relation", "origin-maximum", "number-notation") if _breaks(rule, document)}
+
+
 def disagreements(document: str, schema: dict, accept: list[dict], refuse: list[dict]) -> list[str]:
     """Every case the schema judges differently from the code."""
     check_readable(schema)
@@ -199,7 +208,7 @@ def disagreements(document: str, schema: dict, accept: list[dict], refuse: list[
         rule = case.get("code_only")
         if rule is None and accepted:
             found.append(f"{document}: accepts {case['case']}")
-        elif rule is not None and not (accepted and _breaks(rule, case["document"])):
+        elif rule is not None and not (accepted and _broken_rules(case["document"]) == {rule}):
             found.append(f"{document}: {case['case']} is no case of {rule}")
     return found
 
@@ -282,16 +291,16 @@ def test_the_cases_cover_every_named_value() -> None:
         assert any(f.get("kind") == "ambiguity" and field in f for f in findings), f"an ambiguity with {field}"
     assert any(f.get("locations") == [] for f in findings), "an empty list of locations"
     paths = {place["path"] for document in refuse for place in _locations(document) if "path" in place}
-    for character in "`:,;()[]|\\ \u00a0\u2028\0":
-        assert any(character in path for path in paths), f"a path with {character!r}"
+    for character in {*"`:,;()[]|\\", *CONTROLS, *WHITE_SPACE}:
+        assert f"a{character}b.py" in paths, f"a path with {character!r}"
     assert {"../x", "/x", "a//b", "a b.py", "a.py:3", "a/./b", "a/"} <= paths
     for field in ("summary", "choke_point"):
         texts = [f[field] for f in findings if isinstance(f.get(field), str)]
-        for character in "\n\r\t\0\u0085\u2028\u2029":
-            assert any(character in text for text in texts), f"{field} with {character!r}"
+        for character in {*CONTROLS, "\u2028", "\u2029"}:
+            assert f"a{character}b" in texts, f"{field} with {character!r}"
     reasons = [case["document"].get("reason") or "" for case in _cases("triage-decision", "refuse")]
-    for character in "\n\r\t\0\u0085\u2028\u2029":
-        assert any(character in reason for reason in reasons), f"reason with {character!r}"
+    for character in {*CONTROLS, "\u2028", "\u2029"}:
+        assert f"a{character}b" in reasons, f"reason with {character!r}"
 
     accept = [case["document"] for case in _cases("reviewer-output", "accept")]
     good = [finding for document in accept for finding in document.get("findings", [])]
@@ -328,6 +337,23 @@ def test_path_rule_equals_the_python_reader() -> None:
         today = match is not None and match[1] == f"a{character}b.py"
         stricter = character == "\\" or code < 0x20 or 0x7F <= code <= 0x9F
         assert _allowed("reviewer-output", "RepoPath", f"a{character}b.py") == (today and not stricter), hex(code)
+
+
+def test_text_rules_hold_for_every_character() -> None:
+    """Terms, Text: beside the cases, the committed patterns are held to the whole of Unicode's first plane."""
+    assert (len(CONTROLS), len(WHITE_SPACE)) == (65, 25)
+    schema = _schema("reviewer-output")
+    summary, choke = (_pattern(schema["$defs"][name]["pattern"]) for name in ("Summary", "ChokePoint"))
+    path = _pattern(schema["$defs"]["RepoPath"]["pattern"])
+    for code in [*range(0xD800), *range(0xE000, 0x10000), 0x1F600]:
+        character = chr(code)
+        one_line = character not in CONTROLS and character not in "\u2028\u2029"
+        blank = character in WHITE_SPACE
+        assert (summary.search(f"a{character}b") is not None) == one_line, hex(code)
+        assert (summary.search(character) is not None) == (one_line and not blank), hex(code)
+        assert (choke.search(character) is not None) == (one_line and not blank and character not in ";|"), hex(code)
+        plain = one_line and not blank and character not in "`:,;()[]|\\"
+        assert (path.search(f"a{character}b") is not None) == plain, hex(code)
 
 
 def test_every_tracked_path_fits_the_rule() -> None:

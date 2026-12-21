@@ -134,3 +134,25 @@ Spec review commit: 0dc779b2bc6e27b9eeae23eccc8daf4dbbc9b0e5
 | O3-4 | [AMBIGUITY] MINOR | SPEC | base | plans/changes/harness-schema-crate/spec.md:86, :43, :69 | Criterion 10 makes "a pattern with `.`" an error. Reading A: any `.` in the pattern text, so `\.` and `[.]` are errors too. Then the path pattern (no `.` or `..` part) and the finding-id class `[A-Za-z0-9._-]` taken from `ROW_ID` have to write the dot as `\x2E`. Reading B: only an unescaped `.` outside a character class, the one whose meaning differs between the dialects. Then the reader needs a tokenizer for patterns. The committed schema and the reader come out different under the two readings. The list also does not say whether other escapes whose meaning differs are errors. Example: `\A` and `\Z` are anchors in Python but literal letters in ECMA-262 (Annex B). So the refutation "a pattern escape the test passes over in silence" can mean the eight listed items or every such escape. | Opus | taken — criterion 10: a list of allowed escapes, and a bare `.` only inside a character class | — |
 | O3-5 | MINOR | SPEC | base | plans/changes/harness-schema-crate/spec.md:44, :79, :88 | The spec names neither the crate's folder nor its package. The fixtures, both schema files and the Python test of criterion 10 depend on "the crate's folder", and criterion 11 tests "the crate itself". The folder could be `tools/harness/` itself, as one manifest with both `[package]` and `[workspace]`, or a member such as `tools/harness/harness-schema/` or `tools/harness/crates/harness-schema/`. The name `harness-schema` appears only in `research.md`. The implementer has to pick one, and the later cuts that add crates to this workspace inherit the choice. | Opus | taken — Terms, The crate: package `harness-schema` in `tools/harness/crates/harness-schema/` | — |
 | O3-6 | [AMBIGUITY] MINOR | SPEC | base | plans/changes/harness-schema-crate/spec.md:79, :103 | Criterion 9 has a test compare the committed schema files with freshly generated ones. It does not say what writes those files the first time or after a type change. Reading A: a target writes them, for example an example program or a `src/bin`. The non-goals exclude "a program to call from a shell", so that target would conflict with them. Reading B: a test writes them in an update mode, for example under an environment variable, or a person copies the generator's output from a failing test's message. The two readings differ in targets and in the pull request's file list. They also differ on whether "the crate exports" means a public function that returns the schema. | Opus | taken — criterion 9: two public functions, and the test writes the files under `HARNESS_SCHEMA_UPDATE=1` | — |
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
+
+Stage-2 call, 2026-12-21: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1773 files, 8497 commits, 12 rules.
