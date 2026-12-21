@@ -28,7 +28,7 @@ Pre-mortem:  suppose it failed: most likely because the exported schema and the 
 Starts unless you say stop.
 ```
 
-Read `spec.md` first; it is the yardstick (13 criteria).
+Read `spec.md` first; it is the yardstick (14 criteria).
 
 ## Design in five sentences
 
@@ -36,7 +36,7 @@ Read `spec.md` first; it is the yardstick (13 criteria).
 2. `ReviewerOutput`, `Finding` and `TriageDecision` are internally tagged enums whose variants all have a body, `NoFinding {}` included, because serde refuses unknown fields only there; optional fields are `Option` and are left out when written.
 3. `Location` is read through a plain helper struct and checked as a whole (`try_from`), because the end line depends on the line.
 4. Lists that must not be empty are a newtype `NonEmpty<T>`; the duplicate list is a newtype that refuses a repeated id.
-5. The schema comes from the same types through `schemars`, with the lengths and patterns stated beside each newtype and held to its constructor by the fixtures.
+5. The schema comes from the same types through `schemars`, with the lengths and patterns stated beside each newtype; a Python test runs every case through the committed schema, so schema and constructor cannot drift apart.
 
 ## Files
 
@@ -50,15 +50,16 @@ Read `spec.md` first; it is the yardstick (13 criteria).
 8. `tools/harness/crates/harness-schema/src/list.rs` (new): `NonEmpty<T>` and the duplicate list.
 9. `tools/harness/crates/harness-schema/src/finding.rs` (new): `ReviewerOutput`, `Finding`, `Severity`, `Dimension`, `Location`.
 10. `tools/harness/crates/harness-schema/src/decision.rs` (new): `Origin`, `TriageDecision`.
-11. `tools/harness/crates/harness-schema/fixtures/` (new): `reviewer-output/accept`, `reviewer-output/refuse`, `triage-decision/accept`, `triage-decision/refuse`; one JSON file per case, named after the rule it shows.
+11. `tools/harness/crates/harness-schema/fixtures/` (new): the four case files of the spec's Terms.
 12. `tools/harness/crates/harness-schema/schema/` (new): `reviewer-output.schema.json`, `triage-decision.schema.json`, generated.
 13. `tools/harness/crates/harness-schema/tests/contract.rs` (new): the tests of the ledger over the fixtures and the schema files.
 14. `.gitignore`: one line for `tools/harness/target/`.
 15. `scripts/supervisor_leg.py`: `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings` before the build; the module text names both crates.
 16. `tests/test_supervisor_skeleton.py`: the leg's command list and order; the list of platform gates becomes the two ids.
-17. `tests/test_harness_schema_crate.py` (new): the checks that need no Rust, on the pins, the lock, the lints, the gate and the presence of the Rust tests.
-18. `docs/governance/gate-catalog.md`: the row of the new gate, generated or written as its test asks.
-19. Held path, by the orchestrating session: `decisions/gates.yaml`, the gate `harness-platforms` (as `supervisor-platforms`, with `workdir: tools/harness`), then `.github/workflows/ci.yml` through `scripts/ci_gates.py`.
+17. `tests/test_ci.py`: `test_repository_gate_schema_is_v3` counts `harness-platforms` among the gates that cost minutes.
+18. `tests/test_harness_schema_crate.py` (new): the checks that need no Rust: every case against the committed schema, the pins, the lock, the lints, the gate and the presence of the Rust tests. Its schema reader knows only the keywords the two files use, reads `$` as the end of the text (Python's `$` also stops before a last line feed), and raises on any other keyword.
+19. `docs/governance/gate-catalog.md`: the row of the new gate, generated or written as its test asks.
+20. Held path, by the orchestrating session: `decisions/gates.yaml`, the gate `harness-platforms` (as `supervisor-platforms`, with `workdir: tools/harness`), then `.github/workflows/ci.yml` through `scripts/ci_gates.py`.
 
 The Rust types are written with a comment at each step that shows a Rust idea for the first time (newtype, `try_from`, tagged enum), because the maintainer learns Rust with this code.
 
@@ -71,22 +72,23 @@ cd tools/harness && cargo fmt --check && cargo clippy --locked --all-targets -- 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — a Rust test for the verdict cases missing or ignored; the cases themselves go red in `contract.rs`
-- 2: not yet written tests/test_harness_schema_crate.py::test_every_refusal_has_a_fixture — no refuse fixture for a defect without a mechanism or an ambiguity with one
-- 3: not yet written tests/test_harness_schema_crate.py::test_runner_owned_fields_have_refuse_fixtures — one of the six field names without a refuse fixture
+- 1: not yet written tests/test_harness_schema_crate.py::test_every_case_agrees_with_the_committed_schema — the schema accepts `no_finding` with findings, an empty findings list or an unknown verdict; the Rust side goes red in `contract.rs`
+- 2: not yet written tests/test_harness_schema_crate.py::test_the_cases_cover_every_named_value — no case for a defect without a mechanism, an ambiguity with one, or a missing and an empty `locations`
+- 3: not yet written tests/test_harness_schema_crate.py::test_the_cases_cover_every_named_value — one of the 18 combinations of field and level without a refuse case
 - 4: not yet written tests/test_harness_schema_crate.py::test_path_rule_equals_the_python_reader — a character `LOCATION` excludes that the committed path pattern allows
 - 5: not yet written tests/test_harness_schema_crate.py::test_mechanism_rule_equals_the_python_reader — `MECHANISM_NAME` in `scripts/stage2.py` and the committed pattern differ
 - 6: not yet written tests/test_harness_schema_crate.py::test_origin_rule_equals_the_python_reader — `ORIGIN_VALUE` in `scripts/stage2.py` and the committed pattern accept different values from a fixed list
 - 7: not yet written tests/test_harness_schema_crate.py::test_decisions_cover_the_triage_statuses — a value of `TRIAGE_STATUSES` without its decision in the schema
-- 8: not yet written tests/test_harness_schema_crate.py::test_every_named_case_has_a_fixture — a case or a form of the spec without its fixture, or an empty fixture folder
-- 9: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the schema comparison test missing or ignored
-- 10: not yet written tests/test_harness_schema_crate.py::test_schema_states_lists_patterns_and_no_unknown_fields — an object without `additionalProperties: false`, a plain string where a list or pattern belongs, a missing greatest length, or `duplicate_of` without `uniqueItems`
+- 8: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test over the accept or the refuse cases missing or ignored
+- 9: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test that compares the schema files missing or ignored
+- 10: not yet written tests/test_harness_schema_crate.py::test_every_case_agrees_with_the_committed_schema — an origin pattern that admits `fix-r0`, a greatest length of 65, a `code_only` mark outside the three rules, or an unknown keyword passed over
 - 11: not yet written tests/test_harness_schema_crate.py::test_workspace_pins_and_dependencies — another channel, a fourth dependency, a locked package without a checksum or from another source
-- 12: not yet written tests/test_supervisor_skeleton.py::test_leg_runs_format_lint_build_and_test — a leg without the format or the lint command, or one that goes on after either failed
+- 12: not yet written tests/test_supervisor_skeleton.py::test_leg_runs_format_lint_build_and_test — a leg without the format or the lint command, a lint without `--locked`, or a leg that goes on after either failed
 - 13: not yet written tests/test_harness_schema_crate.py::test_committed_gate_builds_on_three_platforms — a dropped platform, a command that does nothing, or a `verify` job that does not need the new job
+- 14: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — a `compile_fail` example of the three named constructions missing from the crate
 
 ## What stays untouched
 
-`scripts/stage2*.py`, `scripts/findings_reader.py`, `tools/supervisor/`, `prompts/`, `scripts/kit/`, `docs/adr/`, `tests/test_ci.py` unless a test there counts the platform gates.
+`scripts/stage2*.py`, `scripts/findings_reader.py`, `tools/supervisor/`, `prompts/`, `scripts/kit/`, `docs/adr/`, every test in `tests/test_ci.py` but `test_repository_gate_schema_is_v3`.
 
 ## Time used
