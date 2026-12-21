@@ -33,14 +33,14 @@ Read `spec.md` first; it is the yardstick (13 criteria).
 ## Design in five sentences
 
 1. Each text with a rule is a newtype with a private field and one constructor that returns a `Result`; `serde` reads it through that constructor (`try_from = "String"`), so no other way creates one.
-2. `ReviewerOutput`, `Finding` and `TriageDecision` are internally tagged enums whose variants all have a body, `NoFinding {}` included, because serde refuses unknown fields only there.
+2. `ReviewerOutput`, `Finding` and `TriageDecision` are internally tagged enums whose variants all have a body, `NoFinding {}` included, because serde refuses unknown fields only there; optional fields are `Option` and are left out when written.
 3. `Location` is read through a plain helper struct and checked as a whole (`try_from`), because the end line depends on the line.
 4. Lists that must not be empty are a newtype `NonEmpty<T>`; the duplicate list is a newtype that refuses a repeated id.
 5. The schema comes from the same types through `schemars`, with the lengths and patterns stated beside each newtype and held to its constructor by the fixtures.
 
 ## Files
 
-1. `tools/harness/Cargo.toml` (new): the workspace, resolver 2, the lints `unsafe_code = "forbid"` for Rust and `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented` as `deny` for clippy.
+1. `tools/harness/Cargo.toml` (new): the workspace, resolver 2, the lints `unsafe_code` for Rust and `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented` for clippy, all at the level `forbid`.
 2. `tools/harness/rust-toolchain.toml` (new): a copy of the supervisor's pin.
 3. `tools/harness/Cargo.lock` (new): written by cargo, committed.
 4. `tools/harness/clippy.toml` (new): allows `unwrap`, `expect` and `panic` in tests only.
@@ -78,9 +78,9 @@ cd tools/harness && cargo fmt --check && cargo clippy --locked --all-targets -- 
 - 5: not yet written tests/test_harness_schema_crate.py::test_mechanism_rule_equals_the_python_reader — `MECHANISM_NAME` in `scripts/stage2.py` and the committed pattern differ
 - 6: not yet written tests/test_harness_schema_crate.py::test_origin_rule_equals_the_python_reader — `ORIGIN_VALUE` in `scripts/stage2.py` and the committed pattern accept different values from a fixed list
 - 7: not yet written tests/test_harness_schema_crate.py::test_decisions_cover_the_triage_statuses — a value of `TRIAGE_STATUSES` without its decision in the schema
-- 8: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the round-trip test missing or ignored
+- 8: not yet written tests/test_harness_schema_crate.py::test_every_named_case_has_a_fixture — a case or a form of the spec without its fixture, or an empty fixture folder
 - 9: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the schema comparison test missing or ignored
-- 10: not yet written tests/test_harness_schema_crate.py::test_schema_states_lists_patterns_and_no_unknown_fields — an object without `additionalProperties: false`, or a plain string where a list or pattern belongs
+- 10: not yet written tests/test_harness_schema_crate.py::test_schema_states_lists_patterns_and_no_unknown_fields — an object without `additionalProperties: false`, a plain string where a list or pattern belongs, a missing greatest length, or `duplicate_of` without `uniqueItems`
 - 11: not yet written tests/test_harness_schema_crate.py::test_workspace_pins_and_dependencies — another channel, a fourth dependency, a locked package without a checksum or from another source
 - 12: not yet written tests/test_supervisor_skeleton.py::test_leg_runs_format_lint_build_and_test — a leg without the format or the lint command, or one that goes on after either failed
 - 13: not yet written tests/test_harness_schema_crate.py::test_committed_gate_builds_on_three_platforms — a dropped platform, a command that does nothing, or a `verify` job that does not need the new job
