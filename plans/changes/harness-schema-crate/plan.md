@@ -30,6 +30,8 @@ Starts unless you say stop.
 
 Read `spec.md` first; it is the yardstick (15 criteria).
 
+The orchestrating session builds this change itself (`prompts/04-implement.md`, the ordinary session). The runner's one live implement route has file tools and no command tool, and this change needs cargo: to compile, to write `Cargo.lock` and to generate the schema files. The review loop and phase 6 run through the runner as usual.
+
 ## Design in five sentences
 
 1. Each text with a rule is a newtype with a private field and one constructor that returns a `Result`; `serde` reads it through that constructor (`try_from = "String"`), so no other way creates one.
