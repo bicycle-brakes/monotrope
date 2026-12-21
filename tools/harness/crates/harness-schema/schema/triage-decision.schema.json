@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TriageDecision",
+  "description": "The decision on one finding. A taken finding needs an origin and a rejected one has none: each variant\ncarries exactly its own fields, so the wrong pair cannot be written down.",
+  "oneOf": [
+    {
+      "description": "A repair follows.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "const": "taken"
+        },
+        "origin": {
+          "description": "Where the fault came from.",
+          "$ref": "#/$defs/Origin"
+        },
+        "reason": {
+          "description": "Why.",
+          "$ref": "#/$defs/Reason"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reason",
+        "origin"
+      ]
+    },
+    {
+      "description": "Accepted; no test can prove the repair.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "const": "taken_not_a_test"
+        },
+        "origin": {
+          "description": "Where the fault came from.",
+          "$ref": "#/$defs/Origin"
+        },
+        "reason": {
+          "description": "Why.",
+          "$ref": "#/$defs/Reason"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reason",
+        "origin"
+      ]
+    },
+    {
+      "description": "Accepted; a guard test proves it with a planted fault.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "const": "taken_guard_test"
+        },
+        "origin": {
+          "description": "Where the fault came from.",
+          "$ref": "#/$defs/Origin"
+        },
+        "reason": {
+          "description": "Why.",
+          "$ref": "#/$defs/Reason"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reason",
+        "origin"
+      ]
+    },
+    {
+      "description": "Not accepted.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "const": "rejected"
+        },
+        "duplicate_of": {
+          "description": "The findings it repeats, when that is the reason.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DuplicateIds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "description": "Why.",
+          "$ref": "#/$defs/Reason"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reason"
+      ]
+    }
+  ],
+  "$defs": {
+    "DuplicateIds": {
+      "description": "The findings this one repeats, each once.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FindingId"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "FindingId": {
+      "description": "The id of a finding, for example L1-2.",
+      "type": "string",
+      "pattern": "^(?=[A-Za-z0-9._-]*[0-9])[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "Origin": {
+      "description": "base for a fault no repair caused, fix-r<N> for one that repair round N caused.",
+      "type": "string",
+      "pattern": "^(base|fix-r[1-9][0-9]*)$"
+    },
+    "Reason": {
+      "description": "Why the finding was decided this way, on one line.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$"
+    }
+  }
+}

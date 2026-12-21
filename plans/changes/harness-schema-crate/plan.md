@@ -74,24 +74,27 @@ cd tools/harness && cargo fmt --check && cargo clippy --locked --all-targets -- 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_harness_schema_crate.py::test_every_case_agrees_with_the_committed_schema — the schema accepts `no_finding` with findings, an empty findings list or an unknown verdict; the Rust side goes red in `contract.rs`
-- 2: not yet written tests/test_harness_schema_crate.py::test_the_cases_cover_every_named_value — no case for a defect without a mechanism, an ambiguity with one, or a missing and an empty `locations`
-- 3: not yet written tests/test_harness_schema_crate.py::test_the_cases_cover_every_named_value — one of the 18 combinations of field and level without a refuse case
-- 4: not yet written tests/test_harness_schema_crate.py::test_path_rule_equals_the_python_reader — a character `LOCATION` excludes that the committed path pattern allows
-- 5: not yet written tests/test_harness_schema_crate.py::test_mechanism_rule_equals_the_python_reader — `MECHANISM_NAME` in `scripts/stage2.py` and the committed pattern differ
-- 6: not yet written tests/test_harness_schema_crate.py::test_origin_rule_equals_the_python_reader — `ORIGIN_VALUE` in `scripts/stage2.py` and the committed pattern accept different values from a fixed list
-- 7: not yet written tests/test_harness_schema_crate.py::test_decisions_cover_the_triage_statuses — a value of `TRIAGE_STATUSES` without its decision in the schema
-- 8: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test over the accept or the refuse cases missing or ignored
-- 9: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test that compares the schema files missing or ignored
-- 10: not yet written tests/test_harness_schema_crate.py::test_every_case_agrees_with_the_committed_schema — an origin pattern that admits `fix-r0`, a greatest length of 65, a `code_only` mark on a case that does not break the named rule, or an unknown keyword or escape passed over
-- 11: not yet written tests/test_harness_schema_crate.py::test_workspace_pins_and_dependencies — another channel, a fourth dependency, a locked package without a checksum or from another source
-- 12: not yet written tests/test_supervisor_skeleton.py::test_leg_runs_format_lint_build_and_test — a leg without the format or the lint command, a lint without `--locked`, or a leg that goes on after either failed
-- 13: not yet written tests/test_harness_schema_crate.py::test_committed_gate_builds_on_three_platforms — a dropped platform, a command that does nothing, or a `verify` job that does not need the new job
-- 14: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — a `compile_fail` example of the three named constructions missing from the crate
-- 15: not yet written tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test on repeated keys and unpaired surrogates missing or ignored
+- 1: tests/test_harness_schema_crate.py::test_every_case_agrees_with_the_committed_schema — the schema accepts `no_finding` with findings, an empty findings list or an unknown verdict; the Rust side goes red in `contract.rs`
+- 2: tests/test_harness_schema_crate.py::test_the_cases_cover_every_named_value — no case for a defect without a mechanism, an ambiguity with one, or a missing and an empty `locations`
+- 3: tests/test_harness_schema_crate.py::test_the_cases_cover_every_named_value — one of the 18 combinations of field and level without a refuse case
+- 4: tests/test_harness_schema_crate.py::test_path_rule_equals_the_python_reader — a character `LOCATION` excludes that the committed path pattern allows
+- 5: tests/test_harness_schema_crate.py::test_mechanism_rule_equals_the_python_reader — `MECHANISM_NAME` in `scripts/stage2.py` and the committed pattern differ
+- 6: tests/test_harness_schema_crate.py::test_origin_rule_equals_the_python_reader — `ORIGIN_VALUE` in `scripts/stage2.py` and the committed pattern accept different values from a fixed list
+- 7: tests/test_harness_schema_crate.py::test_decisions_cover_the_triage_statuses — a value of `TRIAGE_STATUSES` without its decision in the schema
+- 8: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test over the accept or the refuse cases missing or ignored
+- 9: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test that compares the schema files missing or ignored
+- 10: tests/test_harness_schema_crate.py::test_a_wrong_schema_is_seen_even_behind_a_mark — a looser schema stays green once the case is marked `code_only`
+- 10: tests/test_harness_schema_crate.py::test_every_case_agrees_with_the_committed_schema — an origin pattern that admits `fix-r0`, a greatest length of 65, a `code_only` mark on a case that does not break the named rule, or an unknown keyword or escape passed over
+- 11: tests/test_harness_schema_crate.py::test_workspace_pins_and_dependencies — another channel, a fourth dependency, a locked package without a checksum or from another source
+- 12: tests/test_supervisor_skeleton.py::test_leg_runs_format_lint_build_and_test — a leg without the format or the lint command, a lint without `--locked`, or a leg that goes on after either failed
+- 13: tests/test_harness_schema_crate.py::test_committed_gate_builds_on_three_platforms — a dropped platform, a command that does nothing, or a `verify` job that does not need the new job
+- 14: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — a `compile_fail` example of the three named constructions missing from the crate
+- 15: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test on repeated keys and unpaired surrogates missing or ignored
 
 ## What stays untouched
 
 `scripts/stage2*.py`, `scripts/findings_reader.py`, `tools/supervisor/`, `prompts/`, `scripts/kit/`, `docs/adr/`, every other part of `tests/test_ci.py`.
 
 ## Time used
+
+2026-12-21 22:27:18–22:34:29 UTC, 431 s — session · attempt 1 · route orchestrator · model claude-opus-5-6 · accepted · measured by the runner

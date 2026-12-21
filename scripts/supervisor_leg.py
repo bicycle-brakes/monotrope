@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""supervisor_leg.py — one platform leg of the supervisor crate's CI job.
+"""supervisor_leg.py — one platform leg of a Rust workdir's CI job (`tools/supervisor`, `tools/harness`).
 
 Usage: `python3 scripts/supervisor_leg.py <workdir>` (the generated job passes
 the gate's `workdir`). Every command runs with `cwd=<workdir>`, because rustup
@@ -7,8 +7,13 @@ reads `rust-toolchain.toml` from the working directory. The leg:
 
 1. prints `rustc --version` and fails unless it starts with `rustc <channel>`,
    the channel read from `<workdir>/rust-toolchain.toml`;
-2. runs `cargo build --release --locked`;
-3. runs `cargo test --locked`.
+2. runs `cargo fmt --check`;
+3. runs `cargo clippy --locked --all-targets -- -D warnings`: the lints a crate forbids bite only here;
+4. runs `cargo build --release --locked`;
+5. runs `cargo test --locked`.
+
+Every command that reads `Cargo.lock` carries `--locked`, the first one included: without it clippy would write
+a stale lock anew and the build after it would pass.
 
 It stops at the first non-zero exit and returns it. Standard library only; no
 shell. Exit 2 with a one-line refusal on standard error for a bad argument list.
@@ -22,6 +27,8 @@ import tomllib
 from pathlib import Path
 
 COMMANDS: tuple[tuple[str, ...], ...] = (
+    ("cargo", "fmt", "--check"),
+    ("cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"),
     ("cargo", "build", "--release", "--locked"),
     ("cargo", "test", "--locked"),
 )

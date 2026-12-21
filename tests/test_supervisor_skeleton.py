@@ -81,8 +81,11 @@ def test_cargo_output_is_ignored() -> None:
 def test_every_runners_gate_names_an_existing_crate() -> None:
     """A typo in a runners gate's workdir is red here, never a silently skipped (green) leg."""
     assert (CRATE / "Cargo.toml").is_file()
-    # The committed gate list declares the platform gate: without it the loop below checks nothing.
-    assert [gate["id"] for gate in ci_gates.gates() if gate["runners"]] == ["supervisor-platforms"]
+    # The committed gate list declares the platform gates: without them the loop below checks nothing.
+    assert [gate["id"] for gate in ci_gates.gates() if gate["runners"]] == [
+        "supervisor-platforms",
+        "harness-platforms",
+    ]
     for gate in ci_gates.gates():
         if gate["runners"]:
             assert (REPO_ROOT / gate["workdir"] / "Cargo.toml").is_file(), gate["workdir"]
@@ -135,11 +138,21 @@ def _rust_sources() -> tuple[str, str]:
 
 
 def test_leg_runs_both_locked_commands() -> None:
-    """The leg builds in release mode and tests, both `--locked`, in this order."""
-    assert supervisor_leg.COMMANDS == (
+    """The leg builds in release mode and tests, both `--locked`, in this order, after its two checks."""
+    assert supervisor_leg.COMMANDS[2:] == (
         ("cargo", "build", "--release", "--locked"),
         ("cargo", "test", "--locked"),
     )
+
+
+def test_leg_runs_format_lint_build_and_test() -> None:
+    """Harness-schema-crate, criterion 12: format and lints first, and no command may write a stale lock anew."""
+    assert supervisor_leg.COMMANDS[:2] == (
+        ("cargo", "fmt", "--check"),
+        ("cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"),
+    )
+    assert len(supervisor_leg.COMMANDS) == 4
+    assert all("--locked" in command for command in supervisor_leg.COMMANDS if command[1] != "fmt")
 
 
 def test_version_contract_is_run_in_ci() -> None:
@@ -232,6 +245,8 @@ def test_the_leg_runs_the_toolchain_check_then_build_then_test_in_the_crate(tmp_
     here = os.path.realpath(workdir)
     assert calls == [
         f"{here} rustc --version",
+        f"{here} cargo fmt --check",
+        f"{here} cargo clippy --locked --all-targets -- -D warnings",
         f"{here} cargo build --release --locked",
         f"{here} cargo test --locked",
     ]
@@ -269,10 +284,14 @@ def test_killed_rustc_reports_signal_and_exits_one(tmp_path: Path, monkeypatch: 
 
 @posix_only
 def test_supervisor_platforms_goes_red_when_a_platform_leg_fails(tmp_path: Path) -> None:
-    """The planted fault: one of the two commands fails; the leg exits non-zero and stops at it.
+    """The planted fault: one of the four commands fails; the leg exits non-zero and stops at it.
 
     A failing build followed by a passing test must still be red, and a failing test must be red.
     """
+    for check in ("fmt", "clippy"):
+        done, calls, _ = _leg(tmp_path / check, fail=check)
+        assert done.returncode == 3, (check, done.returncode, done.stderr)
+        assert calls[-1].split(" cargo ")[1].startswith(check), f"the leg went on after a failed {check}: {calls}"
     done, calls, _ = _leg(tmp_path / "build", fail="build")
     assert done.returncode == 3, (done.returncode, done.stderr)
     assert not [c for c in calls if c.endswith("cargo test --locked")], "the test ran after a failed build"

@@ -1,0 +1,14 @@
+[
+  {"case": "taken", "document": {"decision": "taken", "reason": "It is held by criterion 5.", "origin": "base"}},
+  {"case": "taken not a test", "document": {"decision": "taken_not_a_test", "reason": "It is held by criterion 5.", "origin": "base"}},
+  {"case": "taken guard test", "document": {"decision": "taken_guard_test", "reason": "It is held by criterion 5.", "origin": "base"}},
+  {"case": "rejected", "document": {"decision": "rejected", "reason": "It is held by criterion 5."}},
+  {"case": "rejected as a duplicate", "document": {"decision": "rejected", "reason": "It is held by criterion 5.", "duplicate_of": ["L1-2"]}},
+  {"case": "rejected as a duplicate of two, in the order given", "document": {"decision": "rejected", "reason": "It is held by criterion 5.", "duplicate_of": ["L1-2", "L1-1"]}},
+  {"case": "duplicate_of null", "document": {"decision": "rejected", "reason": "It is held by criterion 5.", "duplicate_of": null}},
+  {"case": "origin fix-r1", "document": {"decision": "taken", "reason": "It is held by criterion 5.", "origin": "fix-r1"}},
+  {"case": "origin fix-r10", "document": {"decision": "taken", "reason": "It is held by criterion 5.", "origin": "fix-r10"}},
+  {"case": "origin fix-r4294967295", "document": {"decision": "taken", "reason": "It is held by criterion 5.", "origin": "fix-r4294967295"}},
+  {"case": "ids of every shape", "document": {"decision": "rejected", "reason": "It is held by criterion 5.", "duplicate_of": ["F-3", "O1.2_a", "7", "l1-1", "L1-1"]}},
+  {"case": "reason that is U+FEFF alone", "document": {"decision": "rejected", "reason": "\ufeff"}}
+]
