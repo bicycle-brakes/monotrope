@@ -7,7 +7,7 @@ implementation_status: none
 date: 2026-12-21
 created: 2026-12-21
 last_reviewed: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.5
@@ -50,3 +50,7 @@ reason: The maintainer settled what this cut needs. On 2026-12-18, in the Antigr
 - The dimension is missing. Both review prompts ask for `SPEC` or `MAINT`, so the type carries it.
 
 [DETAIL] **A repository path refuses the characters today's reader cannot carry**: whitespace, backtick, colon, comma, semicolon, parentheses, brackets, pipe and backslash. Reason: the Markdown table stays the rendered view, and `LOCATION` in `scripts/stage2_review_lenses.py` excludes all of them except the backslash, which never separates a tracked path. Whether git tracks the path is not the type's question; the program that has the repository answers it.
+
+[DETAIL] **Locations a reviewer wrote in words are replaced by path and line in the loop record, by hand, where they are unambiguous.** The maintainer allowed this for this change on 2026-12-22 ('Ja'), with the downside shown that the record is edited by hand; a location that is not clear is still asked about. Reason: the runner reads only path and line, and refuses to book even a rejection without them. Each case is listed here, and the record is copied before the edit:
+
+- L1-5: `spec.md criterion 12 and Terms "Product code"` became lines 91 and 46 of `plans/changes/harness-schema-crate/spec.md`, which hold that criterion and that term. No place was dropped or added. The row was then rejected.
