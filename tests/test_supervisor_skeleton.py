@@ -199,6 +199,7 @@ posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the stubs are P
 
 _CARGO_STUB = """#!/bin/sh
 echo "$(pwd -P) cargo $*" >> "$STUB_LOG"
+[ -n "$HARNESS_SCHEMA_UPDATE" ] && echo "cargo $1 may write the schemas" >> "$STUB_LOG"
 [ "$1" = "$STUB_FAIL" ] && exit 3
 exit 0
 """
@@ -303,6 +304,15 @@ def test_a_command_that_hangs_is_stopped_and_named(
     assert supervisor_leg.main([str(workdir)]) == 1
     assert f"{hangs} did not end within 1 s" in capsys.readouterr().err
     assert "cargo build" not in log.read_text(encoding="utf-8")
+
+
+@posix_only
+def test_the_leg_never_writes_the_schemas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Harness-schema-crate, L3-3: a variable left over from a schema update does not turn the check into a write."""
+    monkeypatch.setenv("HARNESS_SCHEMA_UPDATE", "1")
+    done, calls, _ = _leg(tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert len(calls) == 5 and not [call for call in calls if "may write" in call], calls
 
 
 @posix_only

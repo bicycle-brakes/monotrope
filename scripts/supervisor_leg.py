@@ -16,12 +16,14 @@ Every command that reads `Cargo.lock` carries `--locked`, the first one included
 a stale lock anew and the build after it would pass.
 
 It names each command before it starts it, stops one that runs longer than
-`LIMIT_SECONDS`, and stops at the first non-zero exit and returns it. Standard library only; no
-shell. Exit 2 with a one-line refusal on standard error for a bad argument list.
+`LIMIT_SECONDS`, and stops at the first non-zero exit and returns it. A stopped command's own children may live
+on; the hosted runner ends them with the job. The leg only checks: `HARNESS_SCHEMA_UPDATE`, which makes a test of
+`tools/harness` write the committed schemas, never reaches a command. Standard library only; no shell. Exit 2 with a one-line refusal on standard error for a bad argument list.
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -42,9 +44,16 @@ LIMIT_SECONDS = 1200
 def _run(command: tuple[str, ...], workdir: Path, *, capture: bool = False) -> subprocess.CompletedProcess[str] | None:
     """Run one command under the limit; None when it could not start or did not end, with the reason printed."""
     print(f"supervisor_leg: {' '.join(command)}", flush=True)
+    env = {name: value for name, value in os.environ.items() if name != "HARNESS_SCHEMA_UPDATE"}
     try:
         return subprocess.run(
-            list(command), cwd=workdir, capture_output=capture, text=True, check=False, timeout=LIMIT_SECONDS
+            list(command),
+            cwd=workdir,
+            env=env,
+            capture_output=capture,
+            text=True,
+            check=False,
+            timeout=LIMIT_SECONDS,
         )
     except OSError as exc:
         print(f"supervisor_leg: cannot start {command[0]}: {exc}", file=sys.stderr)
