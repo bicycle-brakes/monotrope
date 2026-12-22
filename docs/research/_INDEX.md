@@ -4,7 +4,7 @@ category: research
 status: proposed
 created: 2026-09-16
 last_reviewed: 2026-09-18
-updated: 2026-10-14
+updated: 2026-12-22
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -30,16 +30,18 @@ sources. An edit moves `updated:`, not this date; whoever re-checks a note sets
 it. The nightly `drift` job lists the notes whose review is more than 90 days
 old (`scripts/check_research_currency.py`, report-only).
 
-The [current Omnigent-first target](../architecture/2026-09-17-omnigent-first-target.md),
-[gap analysis](../architecture/2026-09-17-gap-analysis.md), and
-[implementation plan](../architecture/2026-09-17-implementation-plan.md)
-govern proposed sequencing. The [historical target architecture](../architecture/target-architecture.md)
+[`ROADMAP.md`](../../ROADMAP.md) states the goal, the order of work and the
+target architecture. The [Omnigent-first target](../architecture/2026-09-17-omnigent-first-target.md)
+stays in force for its decision continuity table only; the
+[gap analysis](../architecture/2026-09-17-gap-analysis.md) and the
+[implementation plan](../architecture/2026-09-17-implementation-plan.md) are records.
+The [historical target architecture](../architecture/target-architecture.md)
 preserves the decision interview and its later amendments; this research corpus
 is evidence and options, not a second normative workflow.
 
 ## Reading routes
 
-- **Choose the next implementation step:** start with the current target and implementation plan, then use the gap analysis to inspect prerequisites and open evidence.
+- **Choose the next implementation step:** start with [`ROADMAP.md`](../../ROADMAP.md), then open the tracker items it names for the step.
 - **Plan as a human with limited attention:** read the [human planning and harness gaps note](2026-09-18-human-planning-and-harness-gaps.md) for a proposed start page, interruption defaults and remaining decisions. These proposals await review; Beads remains work-status authority.
 - **Choose an external component:** read the three dated assessments below, then test a bounded claim against the target's M0/M1 gates before adoption. They are source reviews, not successful pilots.
 - **Recover the original rationale:** read the four intake sources below and the [decision continuity table](../architecture/2026-09-17-omnigent-first-target.md#decision-continuity). Keep their dates and provenance attached to each claim.

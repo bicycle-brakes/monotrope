@@ -1,10 +1,11 @@
 ---
 title: "Implementation plan: reach the Omnigent-first target"
 category: architecture
-status: proposed
+status: superseded
+superseded_by: ../../ROADMAP.md
 created: 2026-09-17
 last_reviewed: 2026-09-19
-updated: 2026-10-07
+updated: 2026-12-22
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -19,6 +20,10 @@ tags: [plan, implementation, omnigent, workflow, gates]
 ---
 
 # Implementation plan: reach the Omnigent-first target
+
+> **Superseded, 2026-12-22.** [`ROADMAP.md`](../../ROADMAP.md) now states the
+> goal, the order of work and the target architecture. This document stays as a
+> record: the delivery sequence planned on 2026-09-17.
 
 > **Changed, 2026-09-30.** [ADR 0007](../adr/0007-stage-2-reviews-by-codex-and-glm.md)
 > (accepted by the merge of its pull request) amends D-13 for framework

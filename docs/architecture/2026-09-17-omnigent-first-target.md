@@ -2,9 +2,10 @@
 title: "Target state: an Omnigent-first, evidence-driven coding harness"
 category: architecture
 status: proposed
+superseded_in_part_by: ../../ROADMAP.md
 created: 2026-09-17
 last_reviewed: 2026-09-19
-updated: 2026-10-07
+updated: 2026-12-22
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -19,6 +20,12 @@ tags: [architecture, target, workflow, omnigent, parallelism]
 ---
 
 # Target state: an Omnigent-first coding harness
+
+> **Superseded in part, 2026-12-22.** [`ROADMAP.md`](../../ROADMAP.md) now
+> states the goal, the order of work and the target architecture; where this
+> document names a direction or a sequence, it is a record. Still in force: the
+> [decision continuity table](#decision-continuity), which the gate
+> `decision-continuity` reads, with the ADRs that amend it.
 
 > **Changed, 2026-09-27.** [ADR 0006](../adr/0006-parallel-work-without-a-pilot.md)
 > (accepted) drops the M0 pilot: Omnigent runs with native configuration
