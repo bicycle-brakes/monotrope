@@ -84,6 +84,24 @@ monotrope trace <commit>      from the source to the signature, for any merged c
 monotrope prove <test>        the proof on its own, for any fix, without the rest
 ```
 
+## The way of working, and the classes
+
+The development approach stays: understand, agree, build, prove, review, sign. What
+goes is one file and one gate per phase. A change has one agreed file and one evidence
+file, and **the class decides how much happens**:
+
+| Class | What it is | Before the start | Runs alone? | You decide |
+|---|---|---|---|---|
+| `spike` | answers a question, nothing is merged | the question | yes | what follows from the answer |
+| `bounded` | changes something that exists, decides nothing new | goal, criteria, allowed paths | yes | the merge |
+| `feature` | a new, self-contained piece | the same, at most three questions, and a plan of one page you agree to | yes, after the plan | plan and merge |
+| `architectural` | a new part, or an interface breaks | the same, and a recorded decision (ADR) | no, only with you there | decision, plan and merge |
+
+In the old system the class steered too little: `bounded` got the same spec review,
+review loop and final review as `architectural` (`docs/WORKFLOW.md`, "Which change
+gets what"), and 183 of 221 classed changes were `bounded`. A change moves up a class
+when it turns out larger, never down.
+
 ## The core
 
 ```mermaid
@@ -161,20 +179,43 @@ The figures are limits, not measurements. Tests are extra.
 
 The research swarm, the review lenses and the ladder of models, Markdown that code
 reads back, the interview and question gates, the rule ramps, the merge admission,
-the machine-wide lock, the kit, the seven phases.
+the machine-wide lock, the kit, and a file with a gate for each of the seven phases.
 
 ## Rules for building it
 
-Each answers a mistake of the old system and can be checked in ten seconds.
+The seven rules in [`ROADMAP.md`](../../ROADMAP.md) hold. For the code besides:
 
 1. No program reads Markdown back.
 2. No date turns anything red.
-3. At most 3,000 lines, and no file over 1,000.
-4. One in, one out: a new check names the check it removes.
-5. At most three questions per change, all before the work starts.
-6. Two repairs, then the change is parked.
-7. No new part without a defect that really happened, outside Monotrope itself.
-8. The record of a change is never longer than the change.
+3. At most three questions per change, all before the work starts.
+4. Two repairs, then the change is parked.
+
+**Why these rules and not only good intentions** (measured 2026-12-22):
+
+| What went wrong | Evidence | Answer |
+|---|---|---|
+| Pace, more than size | 577 merges from 2026-09-16 to 2026-12-18, up to 25 a day, 19 open at once; the median code change had only 109 lines | one piece at a time, a stop after each step |
+| Limits in prose were raised or forgotten | the cap on top-priority items went from 10 to 15, the kit probe's from 31 to 52; the roadmap was last checked on 2026-11-26 | limits are checks |
+| Agents were allowed to queue merges themselves | standing grant of 2026-11-25; all 577 merges carry the maintainer's account, so nobody can see who decided | an account of its own without the right to merge |
+| The work served itself | about 3% of the pull requests name anything outside | every step is used outside |
+
+| What went well | Evidence | Kept as |
+|---|---|---|
+| `main` stayed usable | 385 of the last 400 runs on `main` green, 5 reverts | pull requests and full checks in CI |
+| The merge queue caught breakage | 20 of 319 runs failed before `main` | merge only on green |
+| Outside proof and a fresh review found real errors | [market note](../research/2026-12-22-market-and-differentiation.md) | parts 4 and 5 of the core |
+| Work could be picked up again | 123 handovers and one folder per change | state and evidence, one file each |
+| Changes were small and had a class | 183 of 221 `bounded` | the classes, now with weight |
+
+**Good practice outside agrees on:** small pieces (Google: about 100 lines is
+reasonable, 1,000 usually too large,
+[source](https://google.github.io/eng-practices/review/developer/small-cls.html);
+DORA: small batches strengthen what AI gives,
+[source](https://cloud.google.com/blog/products/ai-machine-learning/introducing-doras-inaugural-ai-capabilities-model)),
+and on active understanding: 54 students who let an agent write understood their code
+less, most of all when they accepted without engaging
+([2607.26375](https://arxiv.org/abs/2607.26375)). The limit of 3,000 lines has no
+outside source; it is this project's own choice.
 
 ## The order, without dates
 
@@ -195,6 +236,7 @@ advantage, only `monotrope prove` is kept.
 - The new core is built under the rules above, not through the seven phases. That
   needs a sentence in `AGENTS.md`, which the maintainer writes.
 - `monotrope prove` starts with pytest. Other languages follow a real need.
+- The account for agents: a second GitHub account, or an app with limited rights.
 - The licence of the new core.
 - Whether the merge on GitHub is signature enough, or whether a signed tag or commit
   is needed so that the chain holds without GitHub.

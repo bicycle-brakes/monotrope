@@ -56,18 +56,21 @@ here; the work in them stays in git. What is deleted is decided after step 4.
 The old system grew faster than one person could follow (maintainer, 2026-12-22: "ich
 möchte nicht wieder die Hoheit über das Projekt verlieren"). So for the new core:
 
-1. **This page is the plan.** What is not on it is not built. Only the maintainer
-   changes the goal, the order or the limits; agents propose.
-2. **One piece at a time.** One open pull request for the core, at most 300 changed
-   lines of code without tests, readable in one sitting.
-3. **Every step ends with a stop.** The maintainer runs the result by hand and says
-   go on, change or stop. No agent starts the next step on its own.
-4. **What cannot be explained in two sentences is made simpler or removed.** That is
-   asked at every stop, part by part.
-5. **The size limit is a check, not an intention:** 3,000 lines, no file over 1,000.
-6. **No standing permissions.** No agent merges or queues anything for the core.
-7. **Nothing new without a real defect,** and a new check names the one it removes. A
-   new model puts every part to the test: what does not measurably help goes.
+1. **This page is the plan.** Every pull request names the step it serves; one that
+   names none is refused. Only the maintainer changes the goal, order or limits.
+2. **One piece at a time.** One open pull request for the core, aimed at 100 changed
+   lines of code, at most 300. The next piece starts when this one is accepted.
+3. **Every step ends with a stop.** The maintainer runs the result by hand and
+   explains each new part in two sentences. What they cannot explain is made simpler
+   or removed. This holds for building Monotrope, not for the changes it works on.
+4. **Limits are checks:** 3,000 lines of code, 6,000 lines of tests, no file over
+   1,000, records shorter than the change. Raising one is a pull request of its own.
+5. **Agents work under an account of their own that cannot merge.** Only so does a
+   merge show who decided.
+6. **Used outside at every step.** A step is done only on a real change in another
+   repository.
+7. **Nothing new without a real defect,** and a new check names the one it removes.
+   A new model puts every part to the test: what does not measurably help goes.
 
 **Keeping it true:** every handover checks "Where we are" and the state column, and
 moves the date under the title. At most three steps are **Now**.
