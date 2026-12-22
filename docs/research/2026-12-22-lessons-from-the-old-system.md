@@ -149,3 +149,31 @@ piece of the new core.
 - A cleaned environment can change which account is used.
 - Commit signing and the keychain can hang git.
 - A limit is recognised from the vendor's own signal, never from words in its output.
+
+## Carried over from pull request 594
+
+[Pull request 594](https://github.com/bicycle-brakes/monotrope/pull/594), the Antigravity
+handover of 2026-12-18, planned a rebuild of the old runner and is closed unmerged by the
+maintainer's decision of 2026-12-23. Four points from it stay. Its numbers were measured
+there at `a751dbb79` and not again here, unless marked **[checked]**.
+
+1. **Where the test time went.** 185 full `make verify` runs took a median of 24.3
+   minutes: pytest 18.6, the kit probe (`leerprobe`) 5.3, about 20 other gates together
+   45 seconds. The kit probe runs pytest without `-n auto` (`scripts/kit/probe.py`)
+   [checked]. A third of the test functions (1,671 of 4,943) build a git world of their
+   own.
+2. **A rule stands in the way of deleting old tests.** The gate `criterion-ledger`
+   (ADR 0013) turns red when a test named in a plan is gone, for archived plans too
+   [checked]. By the count in 594 it holds 2,671 test functions, 54%. Before replaced
+   code can take its tests along, this rule has to change; that is the maintainer's
+   decision.
+3. **Test fixed rules with generated input.** For the new core: thousands of generated
+   inputs against a rule that must always hold, for example that a report never contains
+   a matched secret. It adds to the run over every state of the heart.
+4. **A list for tidying the tracker.** Section D of the handover goes through all 134
+   items of priority 1 and 2 as of 2026-12-18 and names six that were finished but still
+   open. Check each against the tracker before closing it. The new priorities proposed
+   there served the old plan and are not carried over.
+
+The full text stays readable at commit `93f0a1ecc`
+(`git fetch origin refs/pull/594/head`).
