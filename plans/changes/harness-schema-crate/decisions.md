@@ -56,6 +56,9 @@ reason: The maintainer settled what this cut needs. On 2026-12-18, in the Antigr
 - L1-5: `spec.md criterion 12 and Terms "Product code"` became lines 91 and 46 of `plans/changes/harness-schema-crate/spec.md`, which hold that criterion and that term. No place was dropped or added. The row was then rejected.
 - L4-1: only the two backticks around the cell were taken away; its three places stayed as written.
 - L5-9: the place `tools/supervisor/clippy.toml:0` was taken out, allowed by the maintainer for this row on 2026-12-22 ('Ja'). It names a file that does not exist, and the runner takes only tracked paths. The row's text still names the missing configuration, and its three other places stayed. The row was then rejected.
+- L5-8: after the release, in `findings.md`, the semicolon behind `duplicate of L5-3` in this session's own reason became a colon; the gate `finding-duplicates` asks for that form. The reviewer's text and its mark stayed. The block's digest is that of the record as it was released.
+
+The copies of the record made before the edits lay beside it and went with it when the runner released it; this list is what remains of them.
 
 [DETAIL] **One repair outside this change's subject: `tests/test_tracker_trust.py`.** The full `make verify` before phase 6 failed on 2026-12-22 with two tests of that file running into their limits, and failed the same way alone. Its helper builds a PATH of small scripts, one of them for `rm`. On this machine Claude Code puts a protecting stand-in for `rm` first on the PATH of its commands (its folder dates from 2026-12-18); the script and the stand-in then call each other without end (reproduced with a harmless file). The helper now takes the system's `rm` for its sandbox; the protection itself stays on. Reason for doing it here: without it no full run started from such a session can pass, this change's own included.
 
