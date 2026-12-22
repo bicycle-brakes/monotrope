@@ -46,6 +46,11 @@ waits for neither step 3 nor step 4.
 **No new rule or gate** is added unless a real defect calls for it (maintainer,
 2026-12-22). A red-first proof shows that a test really failed on the old code.
 
+**A new model puts every part to the test** (maintainer, 2026-12-22). When a
+stronger model arrives, single parts are switched off on trial, finished changes
+are replayed, and only what measurably helps stays. First comparison: the research
+swarm against one strong model on the same question.
+
 **What step 1 means.** 18 rules were given until 2026-12-31 to get their check
 (`python3 scripts/ramp_valves.py` lists them). On that day the blocking gate
 `ramp-valves` turns red for every pull request. Each needs its check, a new date
@@ -81,7 +86,7 @@ flowchart TD
 ## Not decided yet
 
 - **Evaluation after the proof.** The comparison in step 6 is its first piece.
-  Whether each new model is followed by a test of what is still needed is open.
+  How a replayed change is scored is open.
 - **What happens if GSD Core wins.** Then large parts of Monotrope are up for
   replacement.
 - **The language of the first runner module.** The tracker describes it in

@@ -149,9 +149,10 @@ PR #596 ein") and written into [`ROADMAP.md`](../../ROADMAP.md):
 3. The red-first proof is taken out as a small tool and used in LakeSwitch first.
 4. No new rule or gate without a real defect behind it.
 
-Proposed, not decided: when a new model arrives, take one component away at a
-time, replay a few finished changes and keep only what still helps. The first
-candidate is the research swarm against one strong model.
+5. Accepted later the same day ("ja, kill your darlings"): when a new model
+   arrives, single parts are switched off on trial, a few finished changes are
+   replayed, and only what still helps stays. The first comparison is the
+   research swarm against one strong model.
 
 ## Not read
 
