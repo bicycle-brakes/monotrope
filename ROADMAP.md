@@ -7,7 +7,7 @@ Last checked: `2026-12-22`, `origin/main` at `32c4c56a1`.
 
 ## Where we are
 
-**At steps 1 and 2 of 6.** The workflow is in daily use, but only in this
+**At steps 1 and 2 of 7.** The workflow is in daily use, but only in this
 repository. No other repository runs it from an installed kit yet.
 
 ## The goal
@@ -15,13 +15,15 @@ repository. No other repository runs it from an installed kit yet.
 An agreed change becomes a pull request that a person can check, and an
 interruption costs nothing: any later session picks the work up from files.
 
-It is reached in three stages (maintainer, 2026-12-07):
+It is first the maintainer's own tool. The way there:
 
-1. **Proof:** one real change in LakeSwitch (`lakeswitch-ai`) runs through the
-   installed kit, without anyone copying files by hand.
-2. **Product:** other people can install and use it.
-3. **Transfer:** what was learned here carries over into data engineering in
-   LakeSwitch.
+1. **Proof:** one real change in LakeSwitch (`lakeswitch-ai`), once with Monotrope
+   and once with the free tool GSD Core. It shows whether the effort pays off.
+2. **Transfer:** what holds up carries over into data engineering in LakeSwitch.
+3. **Others:** demand is tested before anything is built for them. No product for
+   everyone is planned (maintainer, 2026-12-22; it was the second goal since
+   2026-12-07). The reasons are in the
+   [market note](docs/research/2026-12-22-market-and-differentiation.md).
 
 ## The order
 
@@ -31,13 +33,18 @@ It is reached in three stages (maintainer, 2026-12-07):
 | **Now** | 2. Findings become typed data, and the runner loses its first module | the runner reads findings through the new types, not from Markdown rows | first piece in PR #595 |
 | **Next** | 3. The runner takes its models from one list | every runner command reads model, limits and fallbacks from `model-registry.yaml` | list exists, commands not switched |
 | **Next** | 4. The kit installs into LakeSwitch | one command installs a pinned version and overwrites nothing LakeSwitch owns | spec and plan drafted, parked |
-| **Next** | 5. The proof: one real change there | its pull request is open, with a log of everything that did not carry | not started, no date |
-| **Later** | 6. Product, then data engineering | set after the proof, from its log | not started |
+| **Next** | 5. The red-first proof as a small tool of its own | it runs without the runner, the runner uses it too, and LakeSwitch uses it first | built inside the runner |
+| **Next** | 6. The proof: the same real change with Monotrope and with GSD Core | both results are open, with time, cost, defects found and a log of what did not carry | not started, no date |
+| **Later** | 7. Data engineering; test demand, then decide about others | set after the proof, from its result | not started |
 
 Why this order: step 3 is easier on a runner that is already being split, the
 kit is to carry the runner (today it does not) and so needs step 3, and the proof
-needs the kit (maintainer, 2026-12-07 and 2026-12-13). Rust starts before the proof (maintainer, 2026-12-21);
-the price is that the proof comes later.
+needs the kit (maintainer, 2026-12-07 and 2026-12-13). Rust starts before the
+proof (maintainer, 2026-12-21); the price is that the proof comes later. Step 5
+waits for neither step 3 nor step 4.
+
+**No new rule or gate** is added unless a real defect calls for it (maintainer,
+2026-12-22). A red-first proof shows that a test really failed on the old code.
 
 **What step 1 means.** 18 rules were given until 2026-12-31 to get their check
 (`python3 scripts/ramp_valves.py` lists them). On that day the blocking gate
@@ -73,8 +80,10 @@ flowchart TD
 
 ## Not decided yet
 
-- **Evaluation has no step.** It matters, so that old mistakes do not return,
-  but it is not in the order above.
+- **Evaluation after the proof.** The comparison in step 6 is its first piece.
+  Whether each new model is followed by a test of what is still needed is open.
+- **What happens if GSD Core wins.** Then large parts of Monotrope are up for
+  replacement.
 - **The language of the first runner module.** The tracker describes it in
   Python; the decision of 2026-12-21 points to Rust.
 - **The date of the proof.** 2026-12-21 was dropped; a new one follows the first
@@ -84,7 +93,8 @@ flowchart TD
 
 Work that stays in the tracker and is not on this path: isolating model runs at
 the level of the operating system, `SECURITY.md` and `CONTRIBUTING.md`, one
-shared set of helper code, a dashboard.
+shared set of helper code, a dashboard, an installer for
+other people.
 
 ## Where to look
 
@@ -94,8 +104,9 @@ shared set of helper code, a dashboard.
 | 2 | Rust delivery path and first core (`coding-harness-yv9i.5`), first runner module (`coding-harness-vg9.3`), typed locations in findings (`coding-harness-k7tv`) |
 | 3 | model registry, second slice (`coding-harness-psfl`) |
 | 4 | install the kit into an existing repository (`coding-harness-2uk`) |
-| 5 | the LakeSwitch proof (`coding-harness-04fj.1`) |
-| 6 | release builder (`coding-harness-dj9`), kit update (`coding-harness-66q`), public readiness (`coding-harness-lir`), transfer to data engineering (`coding-harness-04fj.2`) |
+| 5 | no item yet |
+| 6 | the LakeSwitch proof (`coding-harness-04fj.1`); its text does not name the comparison yet |
+| 7 | transfer to data engineering (`coding-harness-04fj.2`); waiting: release builder (`coding-harness-dj9`), kit update (`coding-harness-66q`), public readiness (`coding-harness-lir`) |
 
 **Keeping it true:** every handover checks "Where we are" and the state column,
 and moves the date under the title. At most three steps are **Now**.

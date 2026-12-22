@@ -59,6 +59,7 @@ Vocabulary of the corpus: **Stage 1–3** means model routing; **S0–S7** means
 
 | Document | Internal stand | Focus |
 |---|---|---|
+| [What Monotrope is, the market, and what to build out](2026-12-22-market-and-differentiation.md) | proposed · 2026-12-22 | No market found for a paid product for everyone; the red-first proof is worth a small tool; what better models make unnecessary and what not; four open subjects |
 | [Human planning and harness gaps](2026-09-18-human-planning-and-harness-gaps.md) | proposed · 2026-09-18 | Human planning entry, attention support, unresolved harness gaps |
 | [CrewAI assessment](2026-09-18-crewai-assessment.md) | proposed · 2026-09-18 | Runtime overlap with Omnigent; defer coordinator adoption pending a measured gap |
 | [Open Code Review assessment](2026-09-18-open-code-review-assessment.md) | proposed · 2026-09-18 | Review tool fit, limits and smallest gated pilot |
