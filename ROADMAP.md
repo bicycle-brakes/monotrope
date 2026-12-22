@@ -35,8 +35,8 @@ It is reached in three stages (maintainer, 2026-12-07):
 | **Later** | 6. Product, then data engineering | set after the proof, from its log | not started |
 
 Why this order: step 3 is easier on a runner that is already being split, the
-kit carries the runner and so needs step 3, and the proof needs the kit
-(maintainer, 2026-12-13). Rust starts before the proof (maintainer, 2026-12-21);
+kit is to carry the runner (today it does not) and so needs step 3, and the proof
+needs the kit (maintainer, 2026-12-07 and 2026-12-13). Rust starts before the proof (maintainer, 2026-12-21);
 the price is that the proof comes later.
 
 **What step 1 means.** 18 rules were given until 2026-12-31 to get their check
@@ -69,7 +69,7 @@ flowchart TD
 | 4. Typed data | findings are Markdown rows that code reads back | data checked on writing; Markdown only for people |
 | 5. Evaluation | a run report exists; no fixed test tasks for models | a model or prompt change is measured before it is adopted |
 | 6. Sessions | worktrees, handovers and night runs in use | unchanged |
-| 7. Kit | files are classified and test-installed; no install command | install and update by one command |
+| 7. Kit | files are classified and test-installed; no install command, and the runner is not in it | install and update by one command |
 
 ## Not decided yet
 
