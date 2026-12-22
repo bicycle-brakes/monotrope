@@ -55,3 +55,4 @@ reason: The maintainer settled what this cut needs. On 2026-12-18, in the Antigr
 
 - L1-5: `spec.md criterion 12 and Terms "Product code"` became lines 91 and 46 of `plans/changes/harness-schema-crate/spec.md`, which hold that criterion and that term. No place was dropped or added. The row was then rejected.
 - L4-1: only the two backticks around the cell were taken away; its three places stayed as written.
+- L5-9: the place `tools/supervisor/clippy.toml:0` was taken out, allowed by the maintainer for this row on 2026-12-22 ('Ja'). It names a file that does not exist, and the runner takes only tracked paths. The row's text still names the missing configuration, and its three other places stayed. The row was then rejected.
