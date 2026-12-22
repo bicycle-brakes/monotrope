@@ -4,6 +4,7 @@
 //! `Summary` therefore never asks again whether it is blank: the type is the proof.
 
 use std::fmt;
+use std::ops::RangeInclusive;
 
 use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
@@ -62,10 +63,54 @@ macro_rules! checked_text {
 }
 
 // The patterns name their characters one by one, because `\s` and `.` mean different things in different regex
-// dialects. The ranges are Unicode's control characters and `White_Space`.
+// dialects. Each set of characters and each length below stands once.
+//
+// These are macros and not constants because `concat!` joins texts while the program is compiled, and it takes
+// only texts written out in the code; a macro call counts as one, the name of a constant does not.
 
-/// A text on one line that is not blank: the schema's side of [`check_one_line`].
-const ONE_LINE: &str = r"^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000][^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$";
+/// What may not stand in a text of one line: the schema's side of [`breaks_a_line`].
+macro_rules! line_breakers {
+    () => {
+        r"\u0000-\u001F\u007F-\u009F\u2028\u2029"
+    };
+}
+
+/// The same and Unicode's `White_Space`: what a path may not hold, and what alone makes a text blank.
+macro_rules! blanks {
+    () => {
+        r"\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000"
+    };
+}
+
+/// A text of one line that is not blank and holds none of the characters in `$refused`.
+macro_rules! one_line {
+    ($refused:literal) => {
+        concat!(
+            "^[^",
+            line_breakers!(),
+            $refused,
+            "]*[^",
+            blanks!(),
+            $refused,
+            "][^",
+            line_breakers!(),
+            $refused,
+            "]*$"
+        )
+    };
+}
+
+/// One part of a path: neither `.` nor `..`, and free of the characters `check_path` refuses.
+macro_rules! path_part {
+    () => {
+        concat!(r"(?!\.{1,2}(/|$))[^", blanks!(), r"`:,;()\[\]|\\/]+")
+    };
+}
+
+/// How many characters a mechanism name has.
+const MECHANISM_LENGTH: RangeInclusive<usize> = 2..=64;
+/// The most characters a choke point has.
+const CHOKE_POINT_LENGTH: usize = 120;
 
 checked_text!(
     /// A path inside the repository, as `git ls-files` prints it: relative, with `/` between its parts.
@@ -74,7 +119,7 @@ checked_text!(
     {
         "type": "string",
         "description": "A path from the repository root, for example scripts/stage2.py.",
-        "pattern": r"^(?!\.{1,2}(/|$))[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000`:,;()\[\]|\\/]+(/(?!\.{1,2}(/|$))[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000`:,;()\[\]|\\/]+)*$"
+        "pattern": concat!("^", path_part!(), "(/", path_part!(), ")*$")
     }
 );
 
@@ -85,7 +130,7 @@ checked_text!(
     {
         "type": "string",
         "description": "What is wrong or open, on one line, readable without the spec beside it.",
-        "pattern": ONE_LINE
+        "pattern": one_line!("")
     }
 );
 
@@ -96,7 +141,7 @@ checked_text!(
     {
         "type": "string",
         "description": "Why the finding was decided this way, on one line.",
-        "pattern": ONE_LINE
+        "pattern": one_line!("")
     }
 );
 
@@ -107,8 +152,8 @@ checked_text!(
     {
         "type": "string",
         "description": "The shared cause as lowercase words joined by hyphens, for example state-loss.",
-        "minLength": 2,
-        "maxLength": 64,
+        "minLength": *MECHANISM_LENGTH.start(),
+        "maxLength": *MECHANISM_LENGTH.end(),
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     }
 );
@@ -121,8 +166,8 @@ checked_text!(
         "type": "string",
         "description": "The one place whose correction closes all listed instances.",
         "minLength": 1,
-        "maxLength": 120,
-        "pattern": r"^[^\u0000-\u001F\u007F-\u009F\u2028\u2029;|]*[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000;|][^\u0000-\u001F\u007F-\u009F\u2028\u2029;|]*$"
+        "maxLength": CHOKE_POINT_LENGTH,
+        "pattern": one_line!(";|")
     }
 );
 
@@ -201,7 +246,7 @@ fn check_mechanism(name: &str) -> Result<(), Invalid> {
             "mechanism: is not lowercase letters and digits in words joined by single hyphens",
         ));
     }
-    if !(2..=64).contains(&name.chars().count()) {
+    if !MECHANISM_LENGTH.contains(&name.chars().count()) {
         return Err(Invalid("mechanism: has not 2 to 64 characters"));
     }
     Ok(())
@@ -217,7 +262,7 @@ fn check_choke_point(text: &str) -> Result<(), Invalid> {
         return Err(Invalid("choke_point: holds `;` or `|`"));
     }
     // `chars` counts characters, as JSON Schema does; `len` would count bytes.
-    if text.chars().count() > 120 {
+    if text.chars().count() > CHOKE_POINT_LENGTH {
         return Err(Invalid("choke_point: has more than 120 characters"));
     }
     Ok(())
