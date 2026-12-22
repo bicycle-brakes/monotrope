@@ -81,8 +81,11 @@ def test_cargo_output_is_ignored() -> None:
 def test_every_runners_gate_names_an_existing_crate() -> None:
     """A typo in a runners gate's workdir is red here, never a silently skipped (green) leg."""
     assert (CRATE / "Cargo.toml").is_file()
-    # The committed gate list declares the platform gate: without it the loop below checks nothing.
-    assert [gate["id"] for gate in ci_gates.gates() if gate["runners"]] == ["supervisor-platforms"]
+    # The committed gate list declares the platform gates: without them the loop below checks nothing.
+    assert [gate["id"] for gate in ci_gates.gates() if gate["runners"]] == [
+        "supervisor-platforms",
+        "harness-platforms",
+    ]
     for gate in ci_gates.gates():
         if gate["runners"]:
             assert (REPO_ROOT / gate["workdir"] / "Cargo.toml").is_file(), gate["workdir"]
@@ -135,11 +138,21 @@ def _rust_sources() -> tuple[str, str]:
 
 
 def test_leg_runs_both_locked_commands() -> None:
-    """The leg builds in release mode and tests, both `--locked`, in this order."""
-    assert supervisor_leg.COMMANDS == (
+    """The leg builds in release mode and tests, both `--locked`, in this order, after its two checks."""
+    assert supervisor_leg.COMMANDS[2:] == (
         ("cargo", "build", "--release", "--locked"),
         ("cargo", "test", "--locked"),
     )
+
+
+def test_leg_runs_format_lint_build_and_test() -> None:
+    """Harness-schema-crate, criterion 12: format and lints first, and no command may write a stale lock anew."""
+    assert supervisor_leg.COMMANDS[:2] == (
+        ("cargo", "fmt", "--check"),
+        ("cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"),
+    )
+    assert len(supervisor_leg.COMMANDS) == 4
+    assert all("--locked" in command for command in supervisor_leg.COMMANDS if command[1] != "fmt")
 
 
 def test_version_contract_is_run_in_ci() -> None:
@@ -186,6 +199,7 @@ posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the stubs are P
 
 _CARGO_STUB = """#!/bin/sh
 echo "$(pwd -P) cargo $*" >> "$STUB_LOG"
+[ -n "$HARNESS_SCHEMA_UPDATE" ] && echo "cargo $1 may write the schemas" >> "$STUB_LOG"
 [ "$1" = "$STUB_FAIL" ] && exit 3
 exit 0
 """
@@ -232,6 +246,8 @@ def test_the_leg_runs_the_toolchain_check_then_build_then_test_in_the_crate(tmp_
     here = os.path.realpath(workdir)
     assert calls == [
         f"{here} rustc --version",
+        f"{here} cargo fmt --check",
+        f"{here} cargo clippy --locked --all-targets -- -D warnings",
         f"{here} cargo build --release --locked",
         f"{here} cargo test --locked",
     ]
@@ -268,11 +284,59 @@ def test_killed_rustc_reports_signal_and_exits_one(tmp_path: Path, monkeypatch: 
 
 
 @posix_only
+@pytest.mark.parametrize("hangs", ["rustc --version", "cargo clippy --locked --all-targets -- -D warnings"])
+def test_a_command_that_hangs_is_stopped_and_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, hangs: str
+) -> None:
+    """Harness-schema-crate, L2-5: the leg ends by itself and says which command did not."""
+    _, _, workdir = _leg(tmp_path)
+    program, verb = hangs.split()[:2]
+    stub = tmp_path / "bin" / program
+    first, rest = stub.read_text(encoding="utf-8").split("\n", 1)
+    stub.write_text(f'{first}\n[ "$1" = "{verb}" ] && exec sleep 60\n{rest}', encoding="utf-8")
+    log = tmp_path / "log"
+    log.write_text("", encoding="utf-8")
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("STUB_LOG", str(log))
+    monkeypatch.setenv("STUB_FAIL", "")
+    monkeypatch.setenv("STUB_RUSTC", "1.100.1")
+    monkeypatch.setattr(supervisor_leg, "LIMIT_SECONDS", 1)
+    assert supervisor_leg.main([str(workdir)]) == 1
+    assert f"{hangs} did not end within 1 s" in capsys.readouterr().err
+    assert "cargo build" not in log.read_text(encoding="utf-8")
+
+
+@posix_only
+def test_the_leg_never_writes_the_schemas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Harness-schema-crate, L3-3: a variable left over from a schema update does not turn the check into a write."""
+    monkeypatch.setenv("HARNESS_SCHEMA_UPDATE", "1")
+    done, calls, _ = _leg(tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert len(calls) == 5 and not [call for call in calls if "may write" in call], calls
+
+
+@posix_only
+def test_a_failed_rustc_shows_its_own_message(tmp_path: Path) -> None:
+    """Harness-schema-crate, L2-4: the reason rustc gives reaches the log."""
+    _leg(tmp_path)
+    crate = tmp_path / "crate"
+    (tmp_path / "bin" / "rustc").write_text("#!/bin/sh\necho 'toolchain is missing' >&2\nexit 7\n", encoding="utf-8")
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run([sys.executable, str(LEG), str(crate)], capture_output=True, text=True, env=env, check=False)
+    assert done.returncode == 7
+    assert "toolchain is missing" in done.stderr
+
+
+@posix_only
 def test_supervisor_platforms_goes_red_when_a_platform_leg_fails(tmp_path: Path) -> None:
-    """The planted fault: one of the two commands fails; the leg exits non-zero and stops at it.
+    """The planted fault: one of the four commands fails; the leg exits non-zero and stops at it.
 
     A failing build followed by a passing test must still be red, and a failing test must be red.
     """
+    for check in ("fmt", "clippy"):
+        done, calls, _ = _leg(tmp_path / check, fail=check)
+        assert done.returncode == 3, (check, done.returncode, done.stderr)
+        assert calls[-1].split(" cargo ")[1].startswith(check), f"the leg went on after a failed {check}: {calls}"
     done, calls, _ = _leg(tmp_path / "build", fail="build")
     assert done.returncode == 3, (done.returncode, done.stderr)
     assert not [c for c in calls if c.endswith("cargo test --locked")], "the test ran after a failed build"

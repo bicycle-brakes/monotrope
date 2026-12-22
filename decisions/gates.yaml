@@ -362,7 +362,19 @@ gates:
     placement: hosted
     runners: [macos-latest, ubuntu-latest, windows-latest]
     workdir: tools/supervisor
-    reason: The headless supervisor ships as one binary for three operating systems, so each leg checks the pinned toolchain, then runs the locked release build and the locked tests there (bead coding-harness-a6ns.10).
+    reason: The headless supervisor ships as one binary for three operating systems, so each leg checks the pinned toolchain, then runs the format check, the lints, the locked release build and the locked tests there (bead coding-harness-a6ns.10).
+
+  - id: harness-platforms
+    title: The harness crates build and pass their tests on macOS, Linux and Windows
+    command: python3 scripts/supervisor_leg.py
+    job: verify
+    cost: minutes
+    enforcement: block
+    floor: false
+    placement: hosted
+    runners: [macos-latest, ubuntu-latest, windows-latest]
+    workdir: tools/harness
+    reason: The findings types are to replace Python readers on every system the harness runs on, so each leg checks them there with the same steps as the supervisor crate (bead coding-harness-yv9i.5).
 
   - id: plans-registry-strict
     title: Plans hygiene holds strictly against the outside world

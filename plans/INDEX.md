@@ -1069,6 +1069,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/harness-decide-adr/plan.md`](changes/harness-decide-adr/plan.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/research.md`](changes/harness-decide-adr/research.md) | draft | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/spec.md`](changes/harness-decide-adr/spec.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
+| [`changes/harness-schema-crate/decisions.md`](changes/harness-schema-crate/decisions.md) | draft | none | 2026-12-21 | coding-harness-yv9i.5 |
+| [`changes/harness-schema-crate/findings.md`](changes/harness-schema-crate/findings.md) | draft | none | 2026-12-21 | coding-harness-yv9i.5 |
+| [`changes/harness-schema-crate/plan.md`](changes/harness-schema-crate/plan.md) | draft | none | 2026-12-21 | coding-harness-yv9i.5 |
+| [`changes/harness-schema-crate/research.md`](changes/harness-schema-crate/research.md) | draft | none | 2026-12-21 | coding-harness-yv9i.5 |
+| [`changes/harness-schema-crate/spec.md`](changes/harness-schema-crate/spec.md) | draft | none | 2026-12-21 | coding-harness-yv9i.5 |
 | [`changes/hermes-runner/decisions.md`](changes/hermes-runner/decisions.md) | accepted | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/design.md`](changes/hermes-runner/design.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/findings.md`](changes/hermes-runner/findings.md) | draft | partial | 2026-10-05 | coding-harness-i3y |

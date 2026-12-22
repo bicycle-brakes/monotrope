@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReviewerOutput",
+  "description": "One reviewer's answer. An `enum` is one of its variants and nothing else, so an answer cannot say \"no\nfinding\" and carry findings at once.",
+  "oneOf": [
+    {
+      "description": "The review found nothing.",
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "const": "no_finding"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "verdict"
+      ]
+    },
+    {
+      "description": "The review found something.",
+      "type": "object",
+      "properties": {
+        "findings": {
+          "description": "One entry per failure mechanism.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "minItems": 1
+        },
+        "verdict": {
+          "type": "string",
+          "const": "findings"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "findings"
+      ]
+    }
+  ],
+  "$defs": {
+    "ChokePoint": {
+      "description": "The one place whose correction closes all listed instances.",
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029;|]*[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000;|][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029;|]*$"
+    },
+    "Dimension": {
+      "description": "What a finding is measured against.",
+      "oneOf": [
+        {
+          "description": "The spec: promised and not built.",
+          "type": "string",
+          "const": "spec"
+        },
+        {
+          "description": "The next maintainer: what the spec is silent about.",
+          "type": "string",
+          "const": "maint"
+        }
+      ]
+    },
+    "Finding": {
+      "description": "One finding.",
+      "oneOf": [
+        {
+          "description": "Something is wrong.",
+          "type": "object",
+          "properties": {
+            "choke_point": {
+              "description": "The one place that closes all instances, when the reviewer knows it.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChokePoint"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dimension": {
+              "description": "What it is measured against.",
+              "$ref": "#/$defs/Dimension"
+            },
+            "kind": {
+              "type": "string",
+              "const": "defect"
+            },
+            "locations": {
+              "description": "Every affected place.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Location"
+              },
+              "minItems": 1
+            },
+            "mechanism": {
+              "description": "The shared cause.",
+              "$ref": "#/$defs/MechanismName"
+            },
+            "severity": {
+              "description": "How much it weighs.",
+              "$ref": "#/$defs/Severity"
+            },
+            "summary": {
+              "description": "What is wrong.",
+              "$ref": "#/$defs/Summary"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "severity",
+            "dimension",
+            "locations",
+            "summary",
+            "mechanism"
+          ]
+        },
+        {
+          "description": "Something is open: the text allows more than one reading.",
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "description": "What it is measured against.",
+              "$ref": "#/$defs/Dimension"
+            },
+            "kind": {
+              "type": "string",
+              "const": "ambiguity"
+            },
+            "locations": {
+              "description": "Every affected place.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Location"
+              },
+              "minItems": 1
+            },
+            "severity": {
+              "description": "How much it weighs, when the reviewer says so.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Severity"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "summary": {
+              "description": "What is open.",
+              "$ref": "#/$defs/Summary"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "dimension",
+            "locations",
+            "summary"
+          ]
+        }
+      ]
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "end_line": {
+          "description": "The last line of a range; not smaller than `line`, and never beside line 0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0
+        },
+        "line": {
+          "description": "The line, counted from 1; 0 names an item that is absent from the file.",
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0
+        },
+        "path": {
+          "description": "The file, from the repository root.",
+          "$ref": "#/$defs/RepoPath"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "MechanismName": {
+      "description": "The shared cause as lowercase words joined by hyphens, for example state-loss.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 2,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "RepoPath": {
+      "description": "A path from the repository root, for example scripts/stage2.py.",
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(/|$))[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000`:,;()\\[\\]|\\\\/]+(/(?!\\.{1,2}(/|$))[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000`:,;()\\[\\]|\\\\/]+)*$"
+    },
+    "Severity": {
+      "description": "How much a finding weighs.",
+      "oneOf": [
+        {
+          "description": "The change must not merge.",
+          "type": "string",
+          "const": "blocker"
+        },
+        {
+          "description": "The change needs a repair.",
+          "type": "string",
+          "const": "major"
+        },
+        {
+          "description": "A small fault.",
+          "type": "string",
+          "const": "minor"
+        }
+      ]
+    },
+    "Summary": {
+      "description": "What is wrong or open, on one line, readable without the spec beside it.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$"
+    }
+  }
+}

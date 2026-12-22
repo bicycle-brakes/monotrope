@@ -1,0 +1,15 @@
+[package]
+name = "harness-schema"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The types of a review finding: they refuse a malformed answer and export its JSON Schema."
+
+[dependencies]
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+# `raw_value`: the tests hand a case to the crate exactly as the file spells it.
+serde_json = { version = "1", features = ["raw_value"] }
+
+[lints]
+workspace = true

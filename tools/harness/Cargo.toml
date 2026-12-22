@@ -1,0 +1,16 @@
+# The Rust workspace of the harness (bead coding-harness-yv9i.5). Every crate under crates/ is a member and
+# takes the lints below with `lints.workspace = true`.
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+# `forbid`, not `deny`: no `#[allow(...)]` in the code can lift it.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "forbid"
+expect_used = "forbid"
+panic = "forbid"
+todo = "forbid"
+unimplemented = "forbid"

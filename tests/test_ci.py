@@ -1048,10 +1048,10 @@ _EVENTS = "github.event_name == 'push' || github.event_name == 'pull_request' ||
 
 
 def _runners_gate_file(tmp_path: Path, **override: object) -> Path:
-    """A schema-4 gate file: the real list, with the runners gate declared once, as given."""
+    """A schema-4 gate file: the real list without its runners gates, and the one under test added, as given."""
     doc = yaml.safe_load(GATE_FILE_PATH.read_text(encoding="utf-8"))
     doc["schema_version"] = 4
-    doc["gates"] = [g for g in doc["gates"] if g["id"] != _RUNNERS_ID]
+    doc["gates"] = [g for g in doc["gates"] if "runners" not in g]
     doc["gates"].append({**_RUNNERS_GATE, **override})
     path = tmp_path / "decisions" / "gates.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1517,7 +1517,7 @@ def test_repository_gate_schema_is_v3() -> None:
     """Final activation test of verify-cheap-first (criteria 1 and 10 of its spec).
 
     The real gate list declares a cost on every gate: pytest, the kit probe and
-    the supervisor's platform legs are the minutes class, every other current
+    the two Rust platform gates are the minutes class, every other current
     gate seconds. The obsolete claim that pytest must run first locally is gone
     — the declared cost order replaced it. And once schema 3 is active, a
     version-2 list is rejected, not accepted.
@@ -1533,7 +1533,9 @@ def test_repository_gate_schema_is_v3() -> None:
     assert kosten["pytest"] == "minutes", "pytest is the minutes class of the duration baseline (2026-11-05)"
     assert kosten["leerprobe"] == "minutes", "the kit probe is the minutes class"
     assert kosten["supervisor-platforms"] == "minutes", "three hosted cargo builds are the minutes class"
-    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in ("pytest", "leerprobe", "supervisor-platforms")}
+    assert kosten["harness-platforms"] == "minutes", "three hosted cargo builds are the minutes class"
+    minuten = ("pytest", "leerprobe", "supervisor-platforms", "harness-platforms")
+    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in minuten}
     assert set(uebrig.values()) == {"seconds"}, uebrig
     pytest_gate = next(g for g in doc["gates"] if g["id"] == "pytest")
     assert "runs it first" not in pytest_gate["reason"], "the obsolete pytest-order claim must go with schema 3"

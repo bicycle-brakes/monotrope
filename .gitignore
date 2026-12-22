@@ -36,6 +36,8 @@ implementation_plan.md
 
 # Cargo's build output of the supervisor crate (bead coding-harness-a6ns.10).
 tools/supervisor/target/
+# The same for the harness workspace (bead coding-harness-yv9i.5).
+tools/harness/target/
 
 # The lychee action writes its report into the workspace (lychee/out.md).
 # It is CI output, never a tracked file — without this line the kit probe
