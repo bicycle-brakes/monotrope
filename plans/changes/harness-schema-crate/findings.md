@@ -331,3 +331,22 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-22: review (loop marks) · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1773 files, 8505 commits, 12 rules.
+
+Stage-2 call, 2026-12-22: review · endpoint claude-code-plan · model claude-opus-5-5 · reason whole change, the re-check could not be narrowed: the preceding phase-6 block has no finding row · leak check clean over 1773 files, 8507 commits, 12 rules.
+
+## Phase 6 — Opus 5.5, 2026-12-22
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_harness_schema_crate.py::test_committed_gate_builds_on_three_platforms — fault: in the loaded copy of the committed `.github/workflows/ci.yml`, one fault per parameter: (1) `windows-latest` is removed from the OS matrix of the `harness-platforms` job; (2) the leg step's `run` becomes the no-op `true tools/harness`; (3) `harness-platforms` is removed from the `needs` of the `verify` job — catches without switch: yes — the assertions read the committed `decisions/gates.yaml` and `.github/workflows/ci.yml` directly, so the same fault written into either file fails its matching assertion with no switch set (the sorted three-platform matrix, the exact run line `python3 scripts/supervisor_leg.py tools/harness`, and `"harness-platforms" in needs`).
+
+Reviewed commit: 2d8a962c44465639ea5e7257fd004da2e3dcc9e7
+
+Phase 6 budget route: ordinary re-check
+
+Phase 6 verdict: opus 4588e98d5b02, 2026-12-22
+Reviewer session: opus 4588e98d5b02 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
