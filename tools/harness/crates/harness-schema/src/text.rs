@@ -64,6 +64,9 @@ macro_rules! checked_text {
 // The patterns name their characters one by one, because `\s` and `.` mean different things in different regex
 // dialects. The ranges are Unicode's control characters and `White_Space`.
 
+/// A text on one line that is not blank: the schema's side of [`check_one_line`].
+const ONE_LINE: &str = r"^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000][^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$";
+
 checked_text!(
     /// A path inside the repository, as `git ls-files` prints it: relative, with `/` between its parts.
     RepoPath,
@@ -82,7 +85,7 @@ checked_text!(
     {
         "type": "string",
         "description": "What is wrong or open, on one line, readable without the spec beside it.",
-        "pattern": r"^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000][^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$"
+        "pattern": ONE_LINE
     }
 );
 
@@ -93,7 +96,7 @@ checked_text!(
     {
         "type": "string",
         "description": "Why the finding was decided this way, on one line.",
-        "pattern": r"^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*[^\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000][^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$"
+        "pattern": ONE_LINE
     }
 );
 
@@ -158,26 +161,32 @@ fn check_path(path: &str) -> Result<(), Invalid> {
     Ok(())
 }
 
-fn check_summary(text: &str) -> Result<(), Invalid> {
+/// The rule that a summary, a reason and a choke point share; each gives its own two messages.
+// `&'static str` is a text that is part of the program itself, so an error can hold it without a copy.
+fn check_one_line(text: &str, broken: &'static str, blank: &'static str) -> Result<(), Invalid> {
     if text.contains(breaks_a_line) {
-        return Err(Invalid(
-            "summary: holds a line break or a control character",
-        ));
+        return Err(Invalid(broken));
     }
     if text.trim().is_empty() {
-        return Err(Invalid("summary: is blank"));
+        return Err(Invalid(blank));
     }
     Ok(())
 }
 
+fn check_summary(text: &str) -> Result<(), Invalid> {
+    check_one_line(
+        text,
+        "summary: holds a line break or a control character",
+        "summary: is blank",
+    )
+}
+
 fn check_reason(text: &str) -> Result<(), Invalid> {
-    if text.contains(breaks_a_line) {
-        return Err(Invalid("reason: holds a line break or a control character"));
-    }
-    if text.trim().is_empty() {
-        return Err(Invalid("reason: is blank"));
-    }
-    Ok(())
+    check_one_line(
+        text,
+        "reason: holds a line break or a control character",
+        "reason: is blank",
+    )
 }
 
 fn check_mechanism(name: &str) -> Result<(), Invalid> {
@@ -199,16 +208,13 @@ fn check_mechanism(name: &str) -> Result<(), Invalid> {
 }
 
 fn check_choke_point(text: &str) -> Result<(), Invalid> {
-    if text.contains(breaks_a_line) {
-        return Err(Invalid(
-            "choke_point: holds a line break or a control character",
-        ));
-    }
+    check_one_line(
+        text,
+        "choke_point: holds a line break or a control character",
+        "choke_point: is blank",
+    )?;
     if text.contains([';', '|']) {
         return Err(Invalid("choke_point: holds `;` or `|`"));
-    }
-    if text.trim().is_empty() {
-        return Err(Invalid("choke_point: is blank"));
     }
     // `chars` counts characters, as JSON Schema does; `len` would count bytes.
     if text.chars().count() > 120 {
