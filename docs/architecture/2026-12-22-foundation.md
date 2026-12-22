@@ -86,14 +86,17 @@ Every change that is to be merged has the same five. There is no other way throu
 | 2. The old tests still hold | all of them hold, with everything they need. For each one that does not, the writing agent has named the criterion that demands it |
 | 3. Every criterion has its test | *new*: it holds now and did not hold on the old code. *Stays*: it holds on both. *To be read*: it stands in the report |
 | 4. Every fault found so far is gone | the test that showed it holds. It stays with the change until the end |
-| 5. A fresh agent could not break it | for every criterion it built in a wrong result and the test noticed; it tried one more example of its own; it found nothing else it can show |
+| 5. A fresh agent could not break it | for every criterion it made the **agreed example** come out wrong, and the test noticed; it tried one more example of its own; it found nothing it can show |
 
 **What comes next is always one rule:** if something was checked and is not so, a new
 attempt with that reason; otherwise the first gap that is still open.
 
 **Who writes a test does not decide whether it counts.** The writing agent names the
 tests, the reviewing agent builds in the wrong result, the program watches. A test
-"breaks" only when its own expectation is not met; a crash does not count.
+"breaks" only when its own expectation is not met; a crash does not count. The wrong
+result must hit the agreed example, not some rare case beside it: free to choose, two
+reviewing agents found a gap in every one of 24 tests, honest ones too, and nothing
+would ever have passed.
 
 **A fault the reviewing agent finds counts** when it names a criterion and brings a test
 that the program sees break. Without such a test, a fault against a *stays* parks the
@@ -251,6 +254,9 @@ commit.
 - **The box is needed.** In a plain copy, test code reached the home folder, the network
   and the keychain; in macOS's own sandbox it did not. Apple calls that tool deprecated,
   so the box can be exchanged.
+- **The room holds real projects.** All 2,169 tests of LakeSwitch ran in it as outside,
+  in the same time. Tests that manage processes themselves fail in it; they count as
+  "could not run" until the agreement allows more.
 - **Not yet solved:** while writing, the agent runs its own trials in its vendor's
   sandbox, not in ours. Step 2 has to show whether that is enough.
 - **GitHub:** whoever may push may merge, unless a rule on `main` forbids it. A second
@@ -278,6 +284,10 @@ change or stop.
 
 Only `bounded` changes until step 4. Only pytest until a real need: Rust's tests sit in
 the source files and cannot be run against the old code; the planted fault then decides alone.
+
+**What step 2 has to measure:** how often a thorough reviewing agent sends back honest
+work for a rare case. In a blind trial it was one or two of four. The limit of two new
+attempts keeps this from going on for ever; whether it is the right limit is open.
 
 **Tests of the core:** every state of the heart; every edge against the real program,
 never only a stand-in; the
