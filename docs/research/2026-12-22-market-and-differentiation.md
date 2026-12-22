@@ -71,7 +71,7 @@ their claims.
 | Final review in a fresh session | yes: a serious finding in 99 of 169 changes after the loop | yes, common | keep, measure |
 | Review by several vendors | yes: 2,270 of 3,435 loop rows fixed | becoming common | keep |
 | Leak check, data terms with an expiry date | no catch on record; it is insurance | leak checks common; expiry not found | keep |
-| Question, interview and handover checks | no catch on record | common | do not extend |
+| Question, interview and handover checks | no catch on record; the question check was red 13 times locally, causes not read | common | do not extend |
 | Rules that need a check or a date | no catch on record | rare | do not extend |
 | Working with many agents under limited attention, as a whole | never measured | not found as a whole; the answer style is a free skill with 67,000 stars [checked] | only after a test with other people |
 
@@ -153,6 +153,28 @@ PR #596 ein") and written into [`ROADMAP.md`](../../ROADMAP.md):
    arrives, single parts are switched off on trial, a few finished changes are
    replayed, and only what still helps stays. The first comparison is the
    research swarm against one strong model.
+
+**Later on 2026-12-22** the maintainer went further: a small new core is written
+beside the old system, without deadlines. That replaces point 3 and widens point 2;
+see [the product and its small core](../architecture/2026-12-22-product-and-small-core.md).
+Its reasons, from four more sub-agents, in short:
+
+- **Overbuilt:** the research swarm (6,422 lines and 14,142 lines of tests), findings
+  kept as Markdown, about 780 recorded maintainer answers, 440 hours of full local
+  checks since 2026-11-04. The runner grew from 1,757 lines on 2026-10-10 to 19,837.
+  [counted]
+- **A coordinator over small models:** GLM 5.3 Flash was accepted in 31 of 174
+  implement attempts (median 38 minutes), Sonnet 5.5 in 68 of 165 (13 minutes); the
+  tasks differed. [counted] Outside, a strong manager with a weak worker reached 62%
+  against 60% for the strong model alone
+  ([2603.26458](https://arxiv.org/abs/2603.26458)). [checked] Claude Code switches off
+  its advisor on 2027-01-05 and recommends a single strong model
+  ([source](https://code.claude.com/docs/en/advisor)). [checked]
+- **Mistral:** 43 points on the Coding Agent Index against 49 for DeepSeek V4.1 Flash;
+  its best model is a preview whose inputs may be used for training
+  ([terms](https://legal.mistral.ai/terms/commercial-terms-of-service)). [checked]
+  87% of German companies call the origin of an AI vendor important, and none of
+  those asked used Mistral (Bitkom, 603 companies). [checked]
 
 ## Not read
 

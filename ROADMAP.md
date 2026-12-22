@@ -1,117 +1,73 @@
 # Roadmap
 
-Where Monotrope (`coding-harness`) is going, in which order, and where it
-stands. One page. Tasks and their status stay in the tracker (`tools/bd ready`).
+Where Monotrope (`coding-harness`) is going, in which order, and where it stands.
+One page, without dates. Tasks stay in the tracker (`tools/bd ready`).
 
 Last checked: `2026-12-22`, `origin/main` at `32c4c56a1`.
 
+## Above everything
+
+> **Machines check, people decide, AI agents have fixed limits, and everything can be
+> traced from the source to the signature. Independent of the vendor.**
+
+The guiding idea for software engineering (maintainer, 2026-12-22).
+
+## The product
+
+> **Monotrope lets a coding agent work alone on your repository for hours, and hands
+> you only changes whose proof the agent could not write itself.**
+
+It is for one developer who wants long unattended work and few interruptions; first
+of all for the maintainer. It never waits for you, it calls nothing done without
+proof from outside, and it loses nothing. What it is not, and what sets it apart:
+[the product and its small core](docs/architecture/2026-12-22-product-and-small-core.md).
+
+No product for everyone is planned. Demand is tested after the comparison below
+([why](docs/research/2026-12-22-market-and-differentiation.md)).
+
 ## Where we are
 
-**At steps 1 and 2 of 7.** The workflow is in daily use, but only in this
-repository. No other repository runs it from an installed kit yet.
-
-## The goal
-
-An agreed change becomes a pull request that a person can check, and an
-interruption costs nothing: any later session picks the work up from files.
-
-It is first the maintainer's own tool. The way there:
-
-1. **Proof:** one real change in LakeSwitch (`lakeswitch-ai`), once with Monotrope
-   and once with the free tool GSD Core. It shows whether the effort pays off.
-2. **Transfer:** what holds up carries over into data engineering in LakeSwitch.
-3. **Others:** demand is tested before anything is built for them. No product for
-   everyone is planned (maintainer, 2026-12-22; it was the second goal since
-   2026-12-07). The reasons are in the
-   [market note](docs/research/2026-12-22-market-and-differentiation.md).
+**Before step 1.** The old system works, but it is too large: its runner alone has
+19,837 lines, and it asked its maintainer about 780 questions since October. A small
+new core of at most 3,000 lines is written beside it. Nothing of it exists yet.
 
 ## The order
 
 | | Step | Done when | State |
 |---|---|---|---|
-| **Now** | 1. `main` stays green over the year end | no check turns red because a date passed | open, **due 2026-12-31** |
-| **Now** | 2. Findings become typed data, and the runner loses its first module | the runner reads findings through the new types, not from Markdown rows | first piece in PR #595 |
-| **Next** | 3. The runner takes its models from one list | every runner command reads model, limits and fallbacks from `model-registry.yaml` | list exists, commands not switched |
-| **Next** | 4. The kit installs into LakeSwitch | one command installs a pinned version and overwrites nothing LakeSwitch owns | spec and plan drafted, parked |
-| **Next** | 5. The red-first proof as a small tool of its own | it runs without the runner, the runner uses it too, and LakeSwitch uses it first | built inside the runner |
-| **Next** | 6. The proof: the same real change with Monotrope and with GSD Core | both results are open, with time, cost, defects found and a log of what did not carry | not started, no date |
-| **Later** | 7. Data engineering; test demand, then decide about others | set after the proof, from its result | not started |
+| **Now** | 0. The deadlines go | no check in the old system turns red because a day has come | open; 18 rules would block every pull request from 2026-12-31 |
+| **Now** | 1. The proof as a program of its own, `monotrope prove` | it is right on ten finished fixes, here and in LakeSwitch | not started; its rules exist in the old runner |
+| **Next** | 2. One change from agreement to signature | one real LakeSwitch change arrives with its proof, and its chain from source to signature can be shown | not started |
+| **Next** | 3. The unattended run | several changes overnight, zero prompts, a stopped run continues | not started |
+| **Next** | 4. The comparison | the same real change with Monotrope, GSD Core and Claude Code alone | not started |
+| **Later** | 5. Data engineering in LakeSwitch; test demand, then decide about others | set after step 4 | not started |
 
-Why this order: step 3 is easier on a runner that is already being split, the
-kit is to carry the runner (today it does not) and so needs step 3, and the proof
-needs the kit (maintainer, 2026-12-07 and 2026-12-13). Rust starts before the
-proof (maintainer, 2026-12-21); the price is that the proof comes later. Step 5
-waits for neither step 3 nor step 4.
+After each step you can stop and still have something useful. If step 4 shows no
+advantage, only the proof is kept.
 
-**No new rule or gate** is added unless a real defect calls for it (maintainer,
-2026-12-22). A red-first proof shows that a test really failed on the old code.
+## The old system
 
-**A new model puts every part to the test** (maintainer, 2026-12-22). When a
-stronger model arrives, single parts are switched off on trial, finished changes
-are replayed, and only what measurably helps stays. First comparison: the research
-swarm against one strong model on the same question.
+**Frozen.** It keeps `main` green and gets no new parts. The plans to split its
+runner, to move its models into one list and to install its kit in LakeSwitch end
+here; the work in them stays in git. What is deleted is decided after step 4.
 
-**What step 1 means.** 18 rules were given until 2026-12-31 to get their check
-(`python3 scripts/ramp_valves.py` lists them). On that day the blocking gate
-`ramp-valves` turns red for every pull request. Each needs its check, a new date
-or its removal. Separately, the data terms of the models still
-admitted run out one after another from 2026-12-31 to 2027-01-16, and some tests
-read those real dates.
+## Two standing rules
 
-## The target architecture
+- **Nothing new without a real defect,** and a new check names the one it removes.
+- **A new model puts every part to the test.** Single parts are switched off on
+  trial, finished changes are replayed, and only what measurably helps stays.
 
-Seven blocks. Each has one job and can be changed without rebuilding the others.
+## Tracker items this touches
 
-```mermaid
-flowchart TD
-    W["1 Workflow: seven phases, a file each"] --> R["2 Runner: starts models, checks answers"]
-    M["3 Model registry: which model does what"] --> R
-    R --> D["4 Typed data: findings and state"]
-    D --> E["5 Evaluation: does it get better?"]
-    S["6 Sessions: parallel work, handover"] --> W
-    W --> K["7 Kit: installs all of it elsewhere"]
-    R --> K
-```
-
-| Block | Today | Target |
-|---|---|---|
-| 1. Workflow | in daily use, with four change classes | unchanged |
-| 2. Runner | works; `scripts/stage2.py` alone has 19,837 lines | small modules with one job each |
-| 3. Model registry | the list exists; the commands do not read it yet | the only place a model is chosen |
-| 4. Typed data | findings are Markdown rows that code reads back | data checked on writing; Markdown only for people |
-| 5. Evaluation | a run report exists; no fixed test tasks for models | a model or prompt change is measured before it is adopted |
-| 6. Sessions | worktrees, handovers and night runs in use | unchanged |
-| 7. Kit | files are classified and test-installed; no install command, and the runner is not in it | install and update by one command |
-
-## Not decided yet
-
-- **Evaluation after the proof.** The comparison in step 6 is its first piece.
-  How a replayed change is scored is open.
-- **What happens if GSD Core wins.** Then large parts of Monotrope are up for
-  replacement.
-- **The language of the first runner module.** The tracker describes it in
-  Python; the decision of 2026-12-21 points to Rust.
-- **The date of the proof.** 2026-12-21 was dropped; a new one follows the first
-  runner module.
-
-## Not now
-
-Work that stays in the tracker and is not on this path: isolating model runs at
-the level of the operating system, `SECURITY.md` and `CONTRIBUTING.md`, one
-shared set of helper code, a dashboard, an installer for
-other people.
-
-## Where to look
-
-| Step | Tracker items |
+| Subject | Items |
 |---|---|
-| 1 | tests that read real expiry dates (`coding-harness-r5nb`); the 18 rules have no item yet |
-| 2 | Rust delivery path and first core (`coding-harness-yv9i.5`), first runner module (`coding-harness-vg9.3`), typed locations in findings (`coding-harness-k7tv`) |
-| 3 | model registry, second slice (`coding-harness-psfl`) |
-| 4 | install the kit into an existing repository (`coding-harness-2uk`) |
-| 5 | no item yet |
-| 6 | the LakeSwitch proof (`coding-harness-04fj.1`); its text does not name the comparison yet |
-| 7 | transfer to data engineering (`coding-harness-04fj.2`); waiting: release builder (`coding-harness-dj9`), kit update (`coding-harness-66q`), public readiness (`coding-harness-lir`) |
+| Rust program and its first library | `coding-harness-yv9i.5` (pull request 595) |
+| LakeSwitch proof, now step 2 and step 4 | `coding-harness-04fj.1` |
+| Data engineering | `coding-harness-04fj.2` |
+| Ends with the freeze | runner split (`coding-harness-vg9`, `coding-harness-vg9.3`), model list (`coding-harness-psfl`), kit install (`coding-harness-2uk`) |
 
-**Keeping it true:** every handover checks "Where we are" and the state column,
-and moves the date under the title. At most three steps are **Now**.
+The items are unchanged; the session that writes the tracker adjusts them after the
+merge.
+
+**Keeping it true:** every handover checks "Where we are" and the state column, and
+moves the date under the title. At most three steps are **Now**.
