@@ -73,10 +73,10 @@ So: few questions, all about goal and result; no blanket permission; removing is
 | Trial (throwaway, outside the repository) | Result |
 |---|---|
 | 141 finished changes of this repository (2026-10-10 to 2026-12-18, at most 400 changed code lines), their new and altered tests run on the old and the new code in private copies | of 119 that change code, 103 (87%) have at least one test that breaks by its own expectation on the old code and holds on the new; in 15 the tests could not run there or failed only for another reason. 13 of 20 that change only tests are green on both |
-| The old versions of altered tests on the new code | in 47 of the 119 (39%) at least one old test no longer holds. A first rule that would have parked them all was dropped |
-| Small scenarios, most of them after old failures, sent through a model with a played agent | the first draft had two gaps (a deleted old test, a lucky flaky test); the last version ends as wanted in all 39, among them seven attempts to cheat |
+| The old versions of altered tests on the new code | in at least 47 of the 119 (39%) an old test no longer holds; only tests altered by the same change were run. A first rule that would have parked them all was dropped |
+| Small scenarios, most of them after old failures, sent through a model with a played agent | the first draft had two gaps (a deleted old test, a lucky flaky test); the last version ends as wanted in all 40, among them seven attempts to cheat. In one more, a bent old test reaches the person because the played reviewer overlooks it; it stands in the list to be read |
 | An attack on that model by a fresh reviewer | a writer could fake the evidence in four ways, and a shown fault could be forgotten. Three general rules (old tests with their fixtures, the reviewer plants the fault, the fault's test stays) stop all of them in the model. With a played reviewer: whether a real one plants good faults is not known |
-| The heart as a Rust sketch, every reachable state | the first full run found an endless loop on late answers; after the repair all 11,100 states are sound |
+| The heart as a Rust sketch, every reachable state | the first full run found an endless loop on late answers; after the repair all 10,986 states are sound |
 | Test code in a plain copy on macOS | reaches home folder, network and keychain; in the system's sandbox it does not |
 | The record as a ref inside the project | turned a check of LakeSwitch red; two writers without a lock kept 40 of 80 events |
 | Six finished LakeSwitch changes, new tests on old code | two are proofs as they stand; two cannot even start there; two fail mostly because names are missing |
