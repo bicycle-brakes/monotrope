@@ -381,7 +381,9 @@ def _pfad_ohne_bd(tmp_path: Path) -> str:
         "diff",
         "cmp",
     ):
-        found = shutil.which(name)
+        # The system's own rm: a harness may put a stand-in first on the PATH that hands over to the next rm it
+        # finds there. Behind this shim that is the shim again, and the two call each other without end.
+        found = shutil.which(name, path="/bin:/usr/bin") if name == "rm" else shutil.which(name)
         if found:
             # A shim, not a symlink: some tools (macOS shasum) locate their
             # companions beside the path they were started as.
