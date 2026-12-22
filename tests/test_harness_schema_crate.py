@@ -46,7 +46,14 @@ WHITE_SPACE = {chr(code) for code in range(sys.maxunicode + 1) if chr(code).issp
 
 
 class Written(float):
-    """A number that is not written as plain digits: `1.0`, `1e0`, `1.5` or `-0`."""
+    """A number that is not written as plain digits: `1.0`, `1e0`, `1.5` or `-0`; `raw` is what the file says."""
+
+    raw: str
+
+    def __new__(cls, raw: str) -> Written:
+        number = super().__new__(cls, raw)
+        number.raw = raw
+        return number
 
 
 def _load(text: str) -> object:
@@ -92,21 +99,27 @@ KEYWORDS |= {"additionalProperties", "items", "minItems", "uniqueItems", "minLen
 KEYWORDS |= {"minimum", "maximum"}
 
 
-def check_readable(schema: object) -> None:
+def check_readable(schema: object, root: dict | None = None) -> None:
     """An error for a keyword or a pattern this reader cannot judge, whether or not a case reaches it."""
     if not isinstance(schema, dict):
         assert isinstance(schema, bool), schema
         return
+    root = schema if root is None else root
     unknown = set(schema) - KEYWORDS
     if unknown:
         raise ValueError(f"unknown schema keywords {sorted(unknown)}")
+    # Both keywords have further values in JSON Schema; `accepts` knows these alone.
+    if schema.get("additionalProperties", False) is not False or schema.get("uniqueItems", True) is not True:
+        raise ValueError("a value of additionalProperties or uniqueItems this reader does not know")
+    if "$ref" in schema and schema["$ref"] not in {f"#/$defs/{name}" for name in root.get("$defs", {})}:
+        raise ValueError(f"a reference to nothing: {schema['$ref']}")
     if "pattern" in schema:
         _pattern(schema["pattern"])
     parts = [*schema.get("oneOf", []), *schema.get("anyOf", []), *schema.get("$defs", {}).values()]
     parts += schema.get("properties", {}).values()
     parts += [schema["items"]] if "items" in schema else []
     for part in parts:
-        check_readable(part)
+        check_readable(part, root)
 
 
 def accepts(schema: object, value: object, root: dict) -> bool:
@@ -252,7 +265,14 @@ def test_a_pattern_that_could_be_read_two_ways_is_an_error(source: str) -> None:
 
 def test_the_schema_reader_follows_json_schema() -> None:
     """Criterion 10: an unknown keyword stops the reader, and the points where Python differs are the schema's."""
-    for hidden in ({"if": {}}, {"$defs": {"Unused": {"if": {}}}}, {"items": {"oneOf": [{"pattern": r"\s"}]}}):
+    for hidden in (
+        {"if": {}},
+        {"$defs": {"Unused": {"if": {}}}},
+        {"items": {"oneOf": [{"pattern": r"\s"}]}},
+        {"$defs": {"Unused": {"additionalProperties": {"if": {}}}}},
+        {"$defs": {"Unused": {"$ref": "#/$defs/Nowhere"}}},
+        {"$defs": {"Unused": {"uniqueItems": False}}},
+    ):
         with pytest.raises(ValueError):
             check_readable(hidden)
     assert accepts({"type": "integer"}, _load("1.0"), {}) and accepts({"type": "integer"}, _load("-0"), {})
@@ -319,6 +339,155 @@ def test_the_cases_cover_every_named_value() -> None:
         assert any(holder.get(field) is not None for holder in holders), f"{field} given"
 
 
+ABSENT = "<absent>"
+_LONG = "a" * 65
+
+
+def _written(value: object) -> str:
+    """The value as the case file spells it, so `1`, `1.0`, `true` and `"1"` stay four things."""
+    return f"number {value.raw}" if isinstance(value, Written) else json.dumps(value)
+
+
+# Criterion 8: every value the refutations of criteria 1 to 7 and criterion 8 itself name. A row is the case file,
+# the objects it speaks of, their field, and the values of which each needs a case. This table is the one place.
+# Characters, the six fields a reviewer does not own, and absent fields are held by the test above.
+NAMED: list[tuple[str, str, str, list[object]]] = [
+    ("reviewer-output/refuse", "document", "verdict", [ABSENT, "maybe"]),
+    ("reviewer-output/refuse", "document", "findings", [ABSENT, []]),
+    ("reviewer-output/refuse", "finding", "kind", [ABSENT, "remark"]),
+    ("reviewer-output/refuse", "defect", "severity", [ABSENT, None, "high"]),
+    ("reviewer-output/refuse", "ambiguity", "severity", ["high"]),
+    ("reviewer-output/refuse", "defect", "dimension", [ABSENT, "test"]),
+    ("reviewer-output/refuse", "ambiguity", "dimension", [ABSENT]),
+    ("reviewer-output/refuse", "defect", "locations", [ABSENT, []]),
+    ("reviewer-output/refuse", "ambiguity", "locations", [ABSENT, []]),
+    ("reviewer-output/refuse", "defect", "summary", [ABSENT, None, ""]),
+    ("reviewer-output/refuse", "defect", "mechanism", [ABSENT, None, "", "a", _LONG, "State_Loss"]),
+    ("reviewer-output/refuse", "defect", "mechanism", ["-state", "state-", "state--loss"]),
+    ("reviewer-output/refuse", "defect", "choke_point", ["", "a;b", "a|b", "x" * 121]),
+    ("reviewer-output/refuse", "location", "path", [ABSENT, "", "..", ".", "a/..", "./a", "a/.", "a/", "/x"]),
+    ("reviewer-output/refuse", "location", "path", ["../x", "a/../b", "a//b", "a/./b", "a b.py", "a.py:3"]),
+    ("reviewer-output/refuse", "location", "line", [ABSENT, None, -1, MAX_U32 + 1, "1", True]),
+    ("reviewer-output/refuse", "location", "line", [Written("1.5"), Written("13.0"), Written("13e0"), Written("-0")]),
+    ("reviewer-output/refuse", "location", "end_line", [-1, 0, MAX_U32 + 1, "1", True]),
+    ("reviewer-output/refuse", "location", "end_line", [Written("1.5"), Written("13.0"), Written("13e0")]),
+    ("reviewer-output/accept", "document", "verdict", ["no_finding", "findings"]),
+    ("reviewer-output/accept", "defect", "severity", ["blocker", "major", "minor"]),
+    ("reviewer-output/accept", "ambiguity", "severity", [ABSENT, None, "blocker", "major", "minor"]),
+    ("reviewer-output/accept", "defect", "dimension", ["spec", "maint"]),
+    ("reviewer-output/accept", "defect", "summary", ["\ufeff"]),
+    ("reviewer-output/accept", "location", "line", [0, MAX_U32]),
+    ("reviewer-output/accept", "location", "end_line", [ABSENT, None, MAX_U32]),
+    ("reviewer-output/accept", "location", "path", ["docs/{a}.md"]),
+    ("triage-decision/refuse", "document", "decision", [ABSENT, "fixed"]),
+    ("triage-decision/refuse", "document", "origin", ["fix-r0", "fix-r01", "fix-r", "BASE", "diff", ""]),
+    ("triage-decision/refuse", "document", "origin", [f"fix-r{MAX_U32 + 1}"]),
+    ("triage-decision/refuse", "document", "duplicate_of", [[], [""], ["no id"], ["L1-1", "L1-1"], ["abc"], ["-1"]]),
+    ("triage-decision/refuse", "document", "reason", [ABSENT, ""]),
+    ("triage-decision/refuse", "rejected", "reason", [ABSENT]),
+    ("triage-decision/refuse", "rejected", "origin", [None, "base"]),
+    ("triage-decision/refuse", "rejected", "status", ["open"]),
+    ("triage-decision/accept", "document", "origin", ["base", "fix-r1", f"fix-r{MAX_U32}"]),
+    ("triage-decision/accept", "rejected", "duplicate_of", [ABSENT, None, ["L1-2"], ["L1-2", "L1-1"]]),
+]
+NAMED += [
+    ("triage-decision/refuse", decision, field, values)
+    for decision in ("taken", "taken_not_a_test", "taken_guard_test")
+    for field, values in (("origin", [ABSENT, None]), ("reason", [ABSENT]), ("status", ["open"]))
+]
+
+
+def _unnamed(files: dict[str, list[dict]]) -> list[str]:
+    """The named values and relations that no case holds."""
+    missing = []
+    for source, holder, field, values in NAMED:
+        documents = [case["document"] for case in files[source]]
+        findings = [finding for document in documents for finding in document.get("findings", [])]
+        objects = {
+            "document": documents,
+            "finding": findings,
+            "location": [place for document in documents for place in _locations(document)],
+        }.get(holder) or [
+            entry for entry in [*documents, *findings] if holder in (entry.get("kind"), entry.get("decision"))
+        ]
+        held = {_written(entry.get(field, ABSENT)) for entry in objects}
+        missing += [f"{source}: {holder}.{field} = {_written(v)[:40]}" for v in values if _written(v) not in held]
+    refused = [place for case in files["reviewer-output/refuse"] for place in _locations(case["document"])]
+    taken = [place for case in files["reviewer-output/accept"] for place in _locations(case["document"])]
+    chokes = [
+        finding.get("choke_point") or ""
+        for case in files["reviewer-output/accept"]
+        for finding in case["document"].get("findings", [])
+    ]
+    texts = {
+        "summary": [
+            f.get("summary") for c in files["reviewer-output/refuse"] for f in c["document"].get("findings", [])
+        ],
+        "choke_point": [
+            f.get("choke_point") for c in files["reviewer-output/refuse"] for f in c["document"].get("findings", [])
+        ],
+        "reason": [c["document"].get("reason") for c in files["triage-decision/refuse"]],
+    }
+    missing += [
+        f"a {field} of blanks"
+        for field, held in texts.items()
+        if not any(isinstance(text, str) and text and set(text) <= WHITE_SPACE for text in held)
+    ]
+    whole = [p for p in refused if type(p.get("line")) is int and type(p.get("end_line")) is int]
+    relations = {
+        "no_finding beside findings": any(
+            case["document"].get("verdict") == "no_finding" and case["document"].get("findings")
+            for case in files["reviewer-output/refuse"]
+        ),
+        "a verdict of findings without a list": any(
+            case["document"].get("verdict") == "findings" and "findings" not in case["document"]
+            for case in files["reviewer-output/refuse"]
+        ),
+        "an end line smaller than its line": any(0 < p["end_line"] < p["line"] for p in whole),
+        "an end line beside line 0": any(p["line"] == 0 < p["end_line"] for p in whole),
+        "an end line equal to its line": any(p.get("end_line") == p["line"] for p in taken),
+        "a choke point of 120 characters outside ASCII": any(len(c) == 120 and not c.isascii() for c in chokes),
+        "a choke point of one character": any(len(c) == 1 for c in chokes),
+        "mechanisms of 2 and 64 characters": {2, 64}
+        <= {
+            len(finding.get("mechanism", ""))
+            for case in files["reviewer-output/accept"]
+            for finding in case["document"].get("findings", [])
+        },
+        "taken forms with duplicate_of": {"taken", "taken_not_a_test", "taken_guard_test"}
+        <= {
+            case["document"].get("decision")
+            for case in files["triage-decision/refuse"]
+            if "duplicate_of" in case["document"]
+        },
+    }
+    return missing + [name for name, held in relations.items() if not held]
+
+
+def _files() -> dict[str, list[dict]]:
+    return {
+        f"{document}/{verdict}": _cases(document, verdict) for document in DOCUMENTS for verdict in ("accept", "refuse")
+    }
+
+
+def test_every_named_value_has_a_case() -> None:
+    """Criterion 8: a named value or combination without a case."""
+    assert _unnamed(_files()) == []
+
+
+def test_a_case_that_goes_missing_is_named() -> None:
+    files = _files()
+    for source, gone in [
+        ("reviewer-output/refuse", "line written 13e0"),
+        ("reviewer-output/refuse", "mechanism with a doubled hyphen"),
+        ("reviewer-output/refuse", "an unknown verdict"),
+        ("triage-decision/refuse", "an id twice"),
+    ]:
+        kept = [case for case in files[source] if case["case"] != gone]
+        assert len(kept) == len(files[source]) - 1, gone
+        assert len(_unnamed({**files, source: kept})) == 1, gone
+
+
 # --------------------------------------------------------------------------
 # The same rules as the Python readers of today (criteria 4 to 7)
 # --------------------------------------------------------------------------
@@ -343,6 +512,8 @@ def test_text_rules_hold_for_every_character() -> None:
     """Terms, Text: beside the cases, the committed patterns are held to the whole of Unicode's first plane."""
     assert (len(CONTROLS), len(WHITE_SPACE)) == (65, 25)
     schema = _schema("reviewer-output")
+    reason = _schema("triage-decision")["$defs"]["Reason"]
+    assert reason["pattern"] == schema["$defs"]["Summary"]["pattern"], "a reason and a summary follow one rule"
     summary, choke = (_pattern(schema["$defs"][name]["pattern"]) for name in ("Summary", "ChokePoint"))
     path = _pattern(schema["$defs"]["RepoPath"]["pattern"])
     for code in [*range(0xD800), *range(0xE000, 0x10000), 0x1F600]:
@@ -508,11 +679,37 @@ def test_contract_tests_exist_and_run() -> None:
             assert f'"fixtures/{document}/{verdict}.json"' in contract, f"{document}/{verdict}.json is read by no test"
     assert _ways_out(contract) == []
     library = (CRATE / "src" / "lib.rs").read_text(encoding="utf-8")
-    assert library.count("```compile_fail") == 3, "the three constructions criterion 14 names"
-    for rule in ("end-line-relation", "origin-maximum", "number-notation", "surrogate", "repeated"):
-        assert rule in library, f"the documentation does not name {rule}"
+    documentation = "\n".join(line for line in library.splitlines() if line.startswith("//!"))
+    for rule in (
+        "- `end-line-relation`:",
+        "- `origin-maximum`:",
+        "- `number-notation`:",
+        "surrogate",
+        "a key repeated",
+    ):
+        assert rule in documentation, f"the documentation does not name {rule}"
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "HARNESS_SCHEMA_UPDATE" not in workflow, "CI must compare the schemas, never write them"
+
+
+def test_no_construction_gets_around_the_checks() -> None:
+    """Criterion 14: the three named constructions are the ones shown not to compile, and no field is public.
+
+    A `compile_fail` example passes on any error, so its whole text is held here; the search for public fields
+    holds the reason why it fails.
+    """
+    library = (CRATE / "src" / "lib.rs").read_text(encoding="utf-8")
+    shown = re.findall(r"^//! ```compile_fail\n(.*?)^//! ```$", library, re.M | re.S)
+    assert [block.replace("//! ", "").strip() for block in shown] == [
+        'let blank = harness_schema::Summary(String::from("   "));',
+        '# let path = harness_schema::RepoPath::try_from("a.py".to_string()).unwrap();\n'
+        "let backwards = harness_schema::Location { path, line: 9, end_line: Some(3) };",
+        "let empty: harness_schema::NonEmpty<harness_schema::Finding> = harness_schema::NonEmpty(Vec::new());",
+    ]
+    sources = {path.name: path.read_text(encoding="utf-8") for path in sorted((CRATE / "src").glob("**/*.rs"))}
+    assert len(sources) >= 5
+    for name, text in sources.items():
+        assert not re.findall(r"^\s*pub \w+\s*:|\bstruct [^;{]*\(\s*pub\s", text, re.M), f"a public field in {name}"
 
 
 def test_cargo_output_is_ignored() -> None:

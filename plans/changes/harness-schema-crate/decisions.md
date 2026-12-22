@@ -54,3 +54,4 @@ reason: The maintainer settled what this cut needs. On 2026-12-18, in the Antigr
 [DETAIL] **Locations a reviewer wrote in words are replaced by path and line in the loop record, by hand, where they are unambiguous.** The maintainer allowed this for this change on 2026-12-22 ('Ja'), with the downside shown that the record is edited by hand; a location that is not clear is still asked about. Reason: the runner reads only path and line, and refuses to book even a rejection without them. Each case is listed here, and the record is copied before the edit:
 
 - L1-5: `spec.md criterion 12 and Terms "Product code"` became lines 91 and 46 of `plans/changes/harness-schema-crate/spec.md`, which hold that criterion and that term. No place was dropped or added. The row was then rejected.
+- L4-1: only the two backticks around the cell were taken away; its three places stayed as written.

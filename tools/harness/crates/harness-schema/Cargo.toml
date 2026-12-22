@@ -8,7 +8,8 @@ description = "The types of a review finding: they refuse a malformed answer and
 [dependencies]
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `raw_value`: the tests hand a case to the crate exactly as the file spells it.
+serde_json = { version = "1", features = ["raw_value"] }
 
 [lints]
 workspace = true

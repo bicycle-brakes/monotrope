@@ -11,16 +11,27 @@ mod contract {
         reviewer_output_schema, triage_decision_schema, ReviewerOutput, TriageDecision,
     };
     use serde::de::DeserializeOwned;
-    use serde::Serialize;
+    use serde::{Deserialize, Serialize};
+    use serde_json::value::RawValue;
     use serde_json::Value;
 
     fn file(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(name)
     }
 
-    fn cases(name: &str) -> Vec<Value> {
+    /// One case of a fixture file.
+    // `RawValue` keeps the document as text. A parsed number no longer shows whether the file said `13e0`,
+    // `13.0` or `13`, and that spelling is what some cases are about.
+    #[derive(Deserialize)]
+    struct Case {
+        case: String,
+        error: Option<String>,
+        document: Box<RawValue>,
+    }
+
+    fn cases(name: &str) -> Vec<Case> {
         let text = std::fs::read_to_string(file(name)).unwrap();
-        let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
+        let cases: Vec<Case> = serde_json::from_str(&text).unwrap();
         assert!(!cases.is_empty(), "{name} holds no case");
         cases
     }
@@ -41,17 +52,17 @@ mod contract {
     /// `T` is the document's type; the compiler builds one version of this function for each.
     fn accepts<T: DeserializeOwned + Serialize + PartialEq + Debug>(name: &str) {
         for case in cases(name) {
-            let label = &case["case"];
-            let document = &case["document"];
-            let value: T = serde_json::from_str(&document.to_string())
+            let label = &case.case;
+            let value: T = serde_json::from_str(case.document.get())
                 .unwrap_or_else(|e| panic!("{label} was refused: {e}"));
             let written = serde_json::to_string(&value).unwrap();
             let again: T = serde_json::from_str(&written).unwrap();
             assert_eq!(again, value, "{label} came back as another value");
             let written: Value = serde_json::from_str(&written).unwrap();
+            let document: Value = serde_json::from_str(case.document.get()).unwrap();
             assert_eq!(
                 written,
-                without_nulls(document),
+                without_nulls(&document),
                 "{label} was written differently"
             );
         }
@@ -59,10 +70,10 @@ mod contract {
 
     fn refuses<T: DeserializeOwned + Debug>(name: &str) {
         for case in cases(name) {
-            let label = &case["case"];
-            let expected = case["error"].as_str().unwrap();
+            let label = &case.case;
+            let expected = case.error.as_deref().unwrap_or_default();
             assert!(!expected.is_empty(), "{label} names no error");
-            match serde_json::from_str::<T>(&case["document"].to_string()) {
+            match serde_json::from_str::<T>(case.document.get()) {
                 Ok(value) => panic!("{label} was accepted as {value:?}"),
                 Err(e) => assert!(
                     e.to_string().contains(expected),

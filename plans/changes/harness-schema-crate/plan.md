@@ -81,6 +81,7 @@ cd tools/harness && cargo fmt --check && cargo clippy --locked --all-targets -- 
 - 5: tests/test_harness_schema_crate.py::test_mechanism_rule_equals_the_python_reader — `MECHANISM_NAME` in `scripts/stage2.py` and the committed pattern differ
 - 6: tests/test_harness_schema_crate.py::test_origin_rule_equals_the_python_reader — `ORIGIN_VALUE` in `scripts/stage2.py` and the committed pattern accept different values from a fixed list
 - 7: tests/test_harness_schema_crate.py::test_decisions_cover_the_triage_statuses — a value of `TRIAGE_STATUSES` without its decision in the schema
+- 8: tests/test_harness_schema_crate.py::test_every_named_value_has_a_case — a named value or combination without a case
 - 8: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test over the accept or the refuse cases missing or ignored
 - 9: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test that compares the schema files missing or ignored
 - 10: tests/test_harness_schema_crate.py::test_a_wrong_schema_is_seen_even_behind_a_mark — a looser schema stays green once the case is marked `code_only`
@@ -88,7 +89,7 @@ cd tools/harness && cargo fmt --check && cargo clippy --locked --all-targets -- 
 - 11: tests/test_harness_schema_crate.py::test_workspace_pins_and_dependencies — another channel, a fourth dependency, a locked package without a checksum or from another source
 - 12: tests/test_supervisor_skeleton.py::test_leg_runs_format_lint_build_and_test — a leg without the format or the lint command, a lint without `--locked`, or a leg that goes on after either failed
 - 13: tests/test_harness_schema_crate.py::test_committed_gate_builds_on_three_platforms — a dropped platform, a command that does nothing, or a `verify` job that does not need the new job
-- 14: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — a `compile_fail` example of the three named constructions missing from the crate
+- 14: tests/test_harness_schema_crate.py::test_no_construction_gets_around_the_checks — a public field, or a `compile_fail` example of the three named constructions missing from the crate
 - 15: tests/test_harness_schema_crate.py::test_contract_tests_exist_and_run — the Rust test on repeated keys and unpaired surrogates missing or ignored
 
 ## What stays untouched
@@ -101,3 +102,4 @@ cd tools/harness && cargo fmt --check && cargo clippy --locked --all-targets -- 
 2026-12-21 22:55:09–22:56:20 UTC, 71 s — session · attempt 2 · route orchestrator · model claude-opus-5-6 · accepted · measured by the runner
 2026-12-22 07:04:49–07:06:44 UTC, 115 s — session · attempt 3 · route orchestrator · model claude-opus-5-6 · accepted · measured by the runner
 2026-12-22 07:17:48–07:19:14 UTC, 86 s — session · attempt 4 · route orchestrator · model claude-opus-5-6 · accepted · measured by the runner
+2026-12-22 08:02:13–08:06:00 UTC, 227 s — session · attempt 5 · route orchestrator · model claude-opus-5-6 · accepted · measured by the runner
