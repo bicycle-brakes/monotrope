@@ -156,7 +156,7 @@ PR #596 ein") and written into [`ROADMAP.md`](../../ROADMAP.md):
 
 **Later on 2026-12-22** the maintainer went further: a small new core is written
 beside the old system, without deadlines. That replaces point 3 and widens point 2;
-see [the product and its small core](../architecture/2026-12-22-product-and-small-core.md).
+see [the foundation](../architecture/2026-12-22-foundation.md).
 Its reasons, from four more sub-agents, in short:
 
 - **Overbuilt:** the research swarm (6,422 lines and 14,142 lines of tests), findings

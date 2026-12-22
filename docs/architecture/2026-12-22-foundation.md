@@ -1,0 +1,300 @@
+---
+title: "Foundation for the restart: concept and architecture"
+category: architecture
+status: proposed
+created: 2026-12-22
+last_reviewed: 2026-12-22
+updated: 2026-12-22
+owner: framework-architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.6, 2026-12-22"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [concept, architecture, core, foundation]
+---
+
+# Foundation for the restart: concept and architecture
+
+A proposal for the maintainer; nothing here is built. Part 1 is the concept. Part 2 is
+the architecture, for whoever builds it. Why it looks like this:
+[lessons from the old system](../research/2026-12-22-lessons-from-the-old-system.md).
+
+> **Machines check, people decide, AI agents have fixed limits, and everything can be
+> traced from the source to the signature. Independent of the vendor.**
+
+# Part 1: the concept
+
+## What Monotrope is
+
+**Monotrope lets a coding agent work alone on your repository for hours. It hands you
+only changes the program has checked itself, and it tells you what was not shown.**
+
+It is for one developer with a git repository that has tests. It is not an agent, a
+model gateway, a dashboard or a tool for teams.
+
+## The idea
+
+A change is **evidence with gaps**. What has to be shown is fixed before the start. The
+agent may try whatever it likes; only what the small program has checked closes a gap.
+**The next step is always the first gap.** When no gap is left, you are asked to sign.
+
+This is how proof assistants such as Lean work: a large, clever and unreliable author
+searches, a small program checks, and an open gap stays visible. Monotrope takes the
+discipline, not the mathematics. A test shows something for the cases that ran, not for
+every case. So the program never says "proved" or "correct".
+
+## One example
+
+LakeSwitch has a command `sources coverage`. If a file is missing, it crashes and
+returns the code that means "some gaps found".
+
+1. **You agree.** Goal: a missing file is refused. Criterion, with an example: *file
+   `x.yaml` is missing → the command ends with code 2 and names `x.yaml`.* Allowed: one
+   source file, one new test. Must not happen: real gaps get another code than before.
+2. **An agent tries** in a throwaway copy and writes the code and a test.
+3. **The program checks.** Only the allowed files changed. All old tests still hold. The
+   new test holds, and on the old code it breaks, because code 1 comes back.
+4. **A fresh agent reviews.** It plants a wrong result, code 0, and the program sees the
+   test break. It tries a second example with two missing files. Nothing else is found.
+5. **You sign** in the morning. The report says: *shown: 1 criterion. Not shown:
+   nothing. Changed old tests: none.*
+
+If the agent had asked "or should it be code 3?", the change would be parked with that
+question, and the next one would have run.
+
+## Seven words
+
+| Word | Meaning |
+|---|---|
+| **Agreement** | What you want, with an example for each criterion, what may be touched and what must not happen. It never changes; another wish is a new agreement. |
+| **Attempt** | One try by an agent in a throwaway copy. A copy is never repaired. The next attempt starts from its result, with one reason. |
+| **Check** | A command the program runs itself on one exact state. Each test holds, breaks, or could not run. |
+| **Review** | A fresh agent that did not write the change looks for what the checks miss. |
+| **Gap** | Something that has to be shown and is not shown yet. |
+| **Record** | The list of everything that happened. Only the program writes it. |
+| **Signature** | Your yes: you merge the change yourself. |
+
+## The five gaps
+
+Every change has the same five, in this order. There is no other way through.
+
+| Gap | Closed when |
+|---|---|
+| 1. Only agreed files were touched | the program has compared them |
+| 2. What was green stays green | the old tests, with everything they need, hold on the new code. For each one that does not, the writing agent has named the criterion that demands it |
+| 3. Every criterion is shown | its test holds on the new code, did not hold on the old code, **and breaks when the reviewing agent plants a fault**. Or the agreement says "to be read" |
+| 4. Every fault found so far is gone | the test that showed it holds. It stays with the change until the end |
+| 5. A fresh agent has reviewed it | it has planted a fault for each criterion, tried one more example of its own, and found nothing it can show |
+
+**Who writes the test never decides whether it counts.** The writing agent names the
+test for each criterion; the reviewing agent plants the fault, as a wrong result. A test
+"breaks" only when its own expectation is not met. A crash or a missing name is "could
+not run". Where the change is only a better test, the old code cannot help, and the
+planted fault alone decides.
+
+**A found fault counts** when it names a criterion or a "must not happen" and brings a
+test that the program sees break. Without such a test, a fault in a "must not happen"
+parks the change for you. Everything else is a note.
+
+**Old tests that no longer hold** are normal: it was so in 47 of 119 finished code
+changes here. So they do not park a change. But each needs its criterion, the reviewing
+agent may bring the old test back as a fault, and you see every one of them, old beside
+new, before you sign. If nothing may change, the agreement says so under "must not
+happen".
+
+All evidence belongs to one exact state. A new attempt opens all gaps again. If `main`
+has moved, the checks run again; the review stays valid only if the change itself is
+the same.
+
+## When a gap cannot be closed
+
+| What happens | What follows |
+|---|---|
+| It was checked and is not so | a new attempt with that reason, at most two more, then parked |
+| **Wait:** a usage limit, no network | the same again later; it uses up nothing |
+| **No answer:** unreadable, too long, crashed | once more, then parked. It never counts as "nothing found" |
+| **Only you can say:** a question, something outside the agreement | parked, with one sentence |
+
+While a change is parked, the next agreed one runs. **Nothing can ask you anything during
+a run.** When three changes wait for your signature, the run stops: more would only pile
+up.
+
+**A parked change** can go four ways: *again*, with a reason; *I accept this*, for one
+named gap; a new agreement; or *drop it*. What you accepted without a check stays
+visible in the report and the record for ever.
+
+**You can say no at the signature.** Your reason starts a new attempt.
+
+## Not shown
+
+Every report ends with this list: what is only to be read, what you accepted, what could
+not run, which old tests changed, what the writing agent says it left out or treated
+specially. It is asked for that directly. **An empty list is the goal, a hidden one the
+worst fault the program can have.**
+
+## The classes and the way of working
+
+The classes set how much is agreed. They never open another way.
+
+| | `spike` | `bounded` | `feature` | `architectural` |
+|---|---|---|---|---|
+| Before the start | a question | goal, criteria, files | and a plan of one page | and a recorded decision |
+| At the end | a page to read | your signature | your signature | your signature |
+
+The way of working stays too: *explore, interview, specify and plan* become the
+agreement, *implement* the attempt, *verify* the check, *review* the review, *commit*
+the signature. What goes is a file and a gate for each of them.
+
+## What you are asked
+
+Before: **What do you want, and by which example will you recognise it? What must not
+happen?** And at most one real choice, with "do not build it" among the options. After:
+**Is this what you wanted?** For the rest the agent takes what can be undone and lists it.
+
+The example is the most important thing you read. If it is wrong, everything after it
+is well checked and wrong.
+
+## How special cases stay out
+
+1. **What does not fit is parked, never worked around.**
+2. Before a new branch in the code: *would this case exist if we did not do X
+   ourselves?* If not, X goes.
+3. **The seven words, the five gaps and the four outcomes stand in one file.** Whoever
+   changes it changes the concept: only you, in a change of its own.
+4. **At every stop you see one list:** what was added since the last one, and what was
+   removed. Words, settings, exceptions.
+5. Taking away needs one green check and no reason in writing.
+
+# Part 2: the architecture
+
+## The shape
+
+```mermaid
+flowchart TB
+    D["driver: loop and commands"] --> H["heart: rules, no contact with the outside"]
+    D --> W["workspace: git"]
+    D --> G["agent: the vendor"]
+    D --> K["check: the test tool"]
+    D --> R["record: storage"]
+    D --> O["host: GitHub, from step 3"]
+    G --> B["box: the operating system"]
+    K --> B
+```
+
+The parts are cut by **what they hide**, not along the flow. A new vendor, test tool or
+host is one new file at an edge that exists. If it needs a change in the heart, it does
+not fit the concept.
+
+| Part | Hides | Must never know |
+|---|---|---|
+| **heart** | the rules, as three functions | files, processes, vendors, the time |
+| **workspace** | git: private clone, an attempt as a commit, files changed, "the same change" | agents, results |
+| **box** | the sandbox, clean environment, time limit, ending all children | what runs in it |
+| **agent** | one vendor's program: flags, login, limit signals, answer format | the record, what follows a failure |
+| **check** | one test tool: name, run and read single tests, plant a fault | who wrote the code |
+| **record** | how events are kept safely | what they mean |
+| **host** | offering a change, seeing a signature | how it was made |
+| **driver** | nothing: ask the heart, call one edge, write one event, repeat | any rule |
+
+## The heart
+
+```text
+judge(claim, raw answers)  -> holds | not so (reason) | no answer
+state(record)              -> evidence, gaps, tries left
+next(state)                -> try | show(gap) | offer | wait | parked | done
+```
+
+- `judge` is the small checker: it alone turns raw answers into a closed gap.
+- `next` names the first gap. It has no other input than the record.
+- **The types carry the rule.** Only `judge` can make evidence for a commit, and an offer
+  cannot be built without all five. Forgetting a check does not compile.
+- An answer about another state than the present one is no answer.
+
+A throwaway sketch of `state` and `next` was run over **all 11,100 states** they can
+reach, with waits, late answers, refusals and a moving `main`: nothing is offered or
+signed with a gap, and from every open state a signature can still be reached. The same
+test belongs to the real heart. It says nothing about git, the box or the test tool.
+
+## The record
+
+- One small file per event, never changed, with a version. A lock keeps a second run
+  out. "Started" is written before a step; a second start without a result counts as no
+  answer.
+- It lies **outside the project**, in a folder beside it, together with the attempts'
+  commits. A ref inside the project was tried and turned one of LakeSwitch's checks red.
+- From step 3 the merge carries two lines, `Change:` and `Record: <hash>`. `trace` goes
+  from any commit on `main` to the record, and a record rewritten later no longer
+  matches. The signature itself is read from the host and added afterwards.
+- Raw answers stay on the machine. Reports and pull requests hold only what the program
+  has formed itself.
+
+**From source to signature:** your own words → agreement → attempt (agent, model,
+version) → each check and its result → review (agent, model, version) → who signed which
+commit.
+
+## Limits an agent cannot cross
+
+| Limit | Held by |
+|---|---|
+| It works only in its copy | a private clone; nothing it leaves in `.git` is ever used |
+| Code it wrote is checked without network, home folder or keychain | the box around every check |
+| It cannot ask | closed input; every permission question is answered with no |
+| It ends in time | the box ends all its children |
+| It cannot soften old tests unseen | they come from the base, with their fixtures; new helper files are left out; each one that breaks is listed |
+| It cannot sign | an account of its own, and a rule that only you may change `main` |
+| What may go to which vendor | part of the agreement, checked before the call |
+
+- **The box is needed.** In a plain copy, test code reached the home folder, the network
+  and the keychain; in macOS's own sandbox it did not. Apple calls that tool deprecated,
+  so the box can be exchanged.
+- **Not yet solved:** while writing, the agent runs its own trials in its vendor's
+  sandbox, not in ours. Step 2 has to show whether that is enough.
+- **GitHub:** whoever may push may merge, unless a rule on `main` forbids it.
+
+## Data work later
+
+The five gaps stay. A check then also names its input data by a fingerprint. The
+expected result may come from the old program on the same input ("no difference in N
+compared rows"); agreed differences are named beforehand. Rows and values never leave
+the machine, and the report says how much was compared.
+
+## The order of building
+
+Every step is used on a real change, then stops: you run it yourself and say go on,
+change or stop.
+
+| | Step | Built | Done when |
+|---|---|---|---|
+| 1 | **Check** | check for pytest, box, workspace, `judge` | `monotrope check` says the right thing about ten finished changes, half of them from LakeSwitch, with the right answer written down before |
+| 2 | **One change** | the rest of the heart, record in a folder, one writer, one reviewer | the `sources coverage` change is ready to sign, started by hand from step to step |
+| 3 | **Sign and trace** | host, account, second vendor | it is signed, `trace` shows its way, and one change ran with another vendor |
+| 4 | **The night** | driver, waiting, report | several changes run unattended with no question |
+| 5 | **Compare** | nothing | the same change with GSD Core and with Claude Code alone |
+
+Only `bounded` changes until step 4. Only pytest until a real need: Rust's tests sit in
+the source files and cannot be run against the old code; the planted fault then decides alone.
+
+**Tests of the core:** every state of the heart; every edge against the real program,
+never only a stand-in; the
+[fifteen cases](../research/2026-12-22-lessons-from-the-old-system.md#fifteen-cases-the-new-core-has-to-pass);
+no test reads the date, the network or your settings.
+
+## Decided here, with the other choice
+
+| Choice | Instead of | Why |
+|---|---|---|
+| an own small heart, vendors' own programs at the edge | building on GSD Core, BMAD Loop or Sandcastle | in none of them was found: a check on the old code run by the tool itself, one record, a signature tied to the checked state |
+| Rust, one program | Python | a forgotten case does not compile; no environment to set up; your decision of 2026-12-21 |
+| a private clone | git worktrees | worktrees share refs, hooks and settings |
+| one writer, one reviewer | swarms, a coordinator over small models | no measured gain here; can be tried later as a setting, with finished changes replayed |
+| one change at a time | parallel lanes | more lanes did not reliably bring more results |
+| ideas from Lean and Rattle | using them, or Dafny, Verus, TLA+ | a wrong or self-written statement stays wrong when proved; a project may run such a tool as an ordinary check |
+
+## Open, for you
+
+1. **Is the box on your Mac enough for code a model wrote?** Proposed: yes for checks,
+   without network.
+2. **May something be merged that no machine can show?** Proposed: yes, as long as it
+   stands under "Not shown".
+3. **Which content of LakeSwitch may go to a second vendor?** Its rules ask for a
+   recorded decision, and none was found.
+4. **How much may wait for your signature?** Proposed: three changes.
