@@ -51,23 +51,23 @@ advantage, only the proof is kept.
 runner, to move its models into one list and to install its kit in LakeSwitch end
 here; the work in them stays in git. What is deleted is decided after step 4.
 
-## Two standing rules
+## The maintainer stays in charge
 
-- **Nothing new without a real defect,** and a new check names the one it removes.
-- **A new model puts every part to the test.** Single parts are switched off on
-  trial, finished changes are replayed, and only what measurably helps stays.
+The old system grew faster than one person could follow (maintainer, 2026-12-22: "ich
+möchte nicht wieder die Hoheit über das Projekt verlieren"). So for the new core:
 
-## Tracker items this touches
-
-| Subject | Items |
-|---|---|
-| Rust program and its first library | `coding-harness-yv9i.5` (pull request 595) |
-| LakeSwitch proof, now step 2 and step 4 | `coding-harness-04fj.1` |
-| Data engineering | `coding-harness-04fj.2` |
-| Ends with the freeze | runner split (`coding-harness-vg9`, `coding-harness-vg9.3`), model list (`coding-harness-psfl`), kit install (`coding-harness-2uk`) |
-
-The items are unchanged; the session that writes the tracker adjusts them after the
-merge.
+1. **This page is the plan.** What is not on it is not built. Only the maintainer
+   changes the goal, the order or the limits; agents propose.
+2. **One piece at a time.** One open pull request for the core, at most 300 changed
+   lines of code without tests, readable in one sitting.
+3. **Every step ends with a stop.** The maintainer runs the result by hand and says
+   go on, change or stop. No agent starts the next step on its own.
+4. **What cannot be explained in two sentences is made simpler or removed.** That is
+   asked at every stop, part by part.
+5. **The size limit is a check, not an intention:** 3,000 lines, no file over 1,000.
+6. **No standing permissions.** No agent merges or queues anything for the core.
+7. **Nothing new without a real defect,** and a new check names the one it removes. A
+   new model puts every part to the test: what does not measurably help goes.
 
 **Keeping it true:** every handover checks "Where we are" and the state column, and
 moves the date under the title. At most three steps are **Now**.
