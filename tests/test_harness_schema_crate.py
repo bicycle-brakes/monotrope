@@ -417,18 +417,50 @@ def test_workspace_pins_and_dependencies() -> None:
     assert manifests == [CRATE / "Cargo.toml"]
     crate = _toml(CRATE / "Cargo.toml")
     assert set(crate) == {"package", "dependencies", "lints"}, sorted(crate)
+    # `autotests = false` or a build script would be a key here.
+    assert set(crate["package"]) == {"name", "version", "edition", "publish", "description"}
     assert set(crate["dependencies"]) == {"serde", "serde_json", "schemars"}
     assert set(_toml(WORKSPACE / "Cargo.toml")["workspace"]) == {"resolver", "members", "lints"}
     tracked = subprocess.run(
         ["git", "ls-files", "--error-unmatch", "tools/harness/Cargo.lock"], cwd=REPO_ROOT, capture_output=True
     )
     assert tracked.returncode == 0, "the lock is not committed"
-    packages = {package["name"]: package for package in _toml(WORKSPACE / "Cargo.lock")["package"]}
-    own = packages.pop("harness-schema")
+    # A list, not a dictionary by name: a lock may hold two versions of one package.
+    packages = _toml(WORKSPACE / "Cargo.lock")["package"]
+    (own,) = [package for package in packages if package["name"] == "harness-schema"]
     assert "source" not in own and set(own["dependencies"]) == {"schemars", "serde", "serde_json"}
-    for name, package in packages.items():
-        assert package.get("source") == "registry+https://github.com/rust-lang/crates.io-index", name
-        assert re.fullmatch(r"[0-9a-f]{64}", package.get("checksum", "")), name
+    assert _foreign_packages([package for package in packages if package is not own]) == []
+
+
+def _foreign_packages(packages: list[dict]) -> list[str]:
+    """The locked packages that do not come from crates.io or carry no checksum."""
+    return [
+        f"{package['name']} {package['version']}"
+        for package in packages
+        if package.get("source") != "registry+https://github.com/rust-lang/crates.io-index"
+        or not re.fullmatch(r"[0-9a-f]{64}", package.get("checksum", ""))
+    ]
+
+
+def test_every_version_of_a_locked_package_is_checked() -> None:
+    """Criterion 11: the first of two entries with one name is judged like the second."""
+    good = {
+        "name": "a",
+        "version": "2.0.0",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "0" * 64,
+    }
+    assert _foreign_packages([good]) == []
+    for fault in ({"source": "git+https://example.org/a"}, {"checksum": ""}):
+        assert _foreign_packages([{**good, "version": "1.0.0", **fault}, good]) == ["a 1.0.0"], fault
+
+
+def test_no_cargo_configuration_is_committed() -> None:
+    """Criterion 11: a committed cargo configuration could take a package from another place than the lock names."""
+    done = subprocess.run(
+        ["git", "ls-files", ":(glob)**/.cargo/**"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    )
+    assert done.stdout == "", "cargo reads this file, and nothing checks what it redirects"
 
 
 def test_the_lints_cannot_be_lifted() -> None:
@@ -440,6 +472,25 @@ def test_the_lints_cannot_be_lifted() -> None:
     assert _toml(CRATE / "Cargo.toml")["lints"] == {"workspace": True}
     exempt = {"allow-unwrap-in-tests": True, "allow-expect-in-tests": True, "allow-panic-in-tests": True}
     assert _toml(WORKSPACE / "clippy.toml") == exempt
+
+
+def _ways_out(contract: str) -> list[str]:
+    """What would keep a Rust test in the text and out of the run.
+
+    An emptied test body is not found here: that is a change of the test itself, for the review to see.
+    """
+    found = [line.strip() for line in contract.splitlines() if "ignore" in line and "#" in line]
+    found += [line.strip() for line in contract.splitlines() if "cfg" in line and line != "#[cfg(test)]"]
+    return found + ["/*"] * contract.count("/*")
+
+
+@pytest.mark.parametrize(
+    "line", ["#[ignore]", "#[cfg(any())]", '#[cfg_attr(all(), ignore = "later")]', "#![cfg(any())]", "/*"]
+)
+def test_a_switched_off_rust_test_is_found(line: str) -> None:
+    contract = (CRATE / "tests" / "contract.rs").read_text(encoding="utf-8")
+    assert _ways_out(contract) == []
+    assert _ways_out(contract.replace("    #[test]\n", f"    {line}\n    #[test]\n", 1))
 
 
 def test_contract_tests_exist_and_run() -> None:
@@ -455,7 +506,7 @@ def test_contract_tests_exist_and_run() -> None:
     for document in DOCUMENTS:
         for verdict in ("accept", "refuse"):
             assert f'"fixtures/{document}/{verdict}.json"' in contract, f"{document}/{verdict}.json is read by no test"
-    assert "#[ignore" not in contract
+    assert _ways_out(contract) == []
     library = (CRATE / "src" / "lib.rs").read_text(encoding="utf-8")
     assert library.count("```compile_fail") == 3, "the three constructions criterion 14 names"
     for rule in ("end-line-relation", "origin-maximum", "number-notation", "surrogate", "repeated"):

@@ -283,6 +283,41 @@ def test_killed_rustc_reports_signal_and_exits_one(tmp_path: Path, monkeypatch: 
 
 
 @posix_only
+@pytest.mark.parametrize("hangs", ["rustc --version", "cargo clippy --locked --all-targets -- -D warnings"])
+def test_a_command_that_hangs_is_stopped_and_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, hangs: str
+) -> None:
+    """Harness-schema-crate, L2-5: the leg ends by itself and says which command did not."""
+    _, _, workdir = _leg(tmp_path)
+    program, verb = hangs.split()[:2]
+    stub = tmp_path / "bin" / program
+    first, rest = stub.read_text(encoding="utf-8").split("\n", 1)
+    stub.write_text(f'{first}\n[ "$1" = "{verb}" ] && exec sleep 60\n{rest}', encoding="utf-8")
+    log = tmp_path / "log"
+    log.write_text("", encoding="utf-8")
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("STUB_LOG", str(log))
+    monkeypatch.setenv("STUB_FAIL", "")
+    monkeypatch.setenv("STUB_RUSTC", "1.100.1")
+    monkeypatch.setattr(supervisor_leg, "LIMIT_SECONDS", 1)
+    assert supervisor_leg.main([str(workdir)]) == 1
+    assert f"{hangs} did not end within 1 s" in capsys.readouterr().err
+    assert "cargo build" not in log.read_text(encoding="utf-8")
+
+
+@posix_only
+def test_a_failed_rustc_shows_its_own_message(tmp_path: Path) -> None:
+    """Harness-schema-crate, L2-4: the reason rustc gives reaches the log."""
+    _leg(tmp_path)
+    crate = tmp_path / "crate"
+    (tmp_path / "bin" / "rustc").write_text("#!/bin/sh\necho 'toolchain is missing' >&2\nexit 7\n", encoding="utf-8")
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run([sys.executable, str(LEG), str(crate)], capture_output=True, text=True, env=env, check=False)
+    assert done.returncode == 7
+    assert "toolchain is missing" in done.stderr
+
+
+@posix_only
 def test_supervisor_platforms_goes_red_when_a_platform_leg_fails(tmp_path: Path) -> None:
     """The planted fault: one of the four commands fails; the leg exits non-zero and stops at it.
 
