@@ -29,7 +29,8 @@ No product for everyone is planned. Demand is tested after the comparison below
 
 **Before step 1.** The old system works, but it is too large: its runner alone has
 19,837 lines, and it asked its maintainer about 780 questions since October. A small
-new core of at most 3,000 lines is written beside it. Nothing of it exists yet.
+new core is written beside it, on one clear concept that the maintainer and the agent
+develop together first. Nothing of it exists yet.
 
 ## The order
 
@@ -58,13 +59,13 @@ möchte nicht wieder die Hoheit über das Projekt verlieren"). So for the new co
 
 1. **This page is the plan.** Every pull request names the step it serves; one that
    names none is refused. Only the maintainer changes the goal, order or limits.
-2. **One piece at a time.** One open pull request for the core, aimed at 100 changed
-   lines of code, at most 300. The next piece starts when this one is accepted.
+2. **One piece at a time.** One open pull request for the core, small enough to read
+   in one sitting. The next piece starts when this one is accepted.
 3. **Every step ends with a stop.** The maintainer runs the result by hand and
    explains each new part in two sentences. What they cannot explain is made simpler
    or removed. This holds for building Monotrope, not for the changes it works on.
-4. **Limits are checks:** 3,000 lines of code, 6,000 lines of tests, no file over
-   1,000, records shorter than the change. Raising one is a pull request of its own.
+4. **The concept decides, not a line count** (maintainer, 2026-12-22). There is no
+   hard limit on code. What does not fit the concept is not built as a special case.
 5. **Agents work under an account of their own that cannot merge.** Only so does a
    merge show who decided.
 6. **Used outside at every step.** A step is done only on a real change in another

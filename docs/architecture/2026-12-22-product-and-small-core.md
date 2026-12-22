@@ -17,7 +17,8 @@ tags: [product, architecture, core, rust]
 The maintainer decided on 2026-12-22: a small new core is written, the best of the
 old system comes along, the mistakes do not, there are no deadlines any more, and it
 must be clear what Monotrope is as a product. This page is the proposal for that.
-Nothing here is built.
+Nothing here is built, and the concept behind the parts is still being developed with
+the maintainer.
 
 ## Above everything
 
@@ -120,20 +121,19 @@ flowchart LR
 paths, which model may see what, when to park, and whether a pull request is opened.
 You merge.
 
-| Part | Job | Lines, at most |
-|---|---|---|
-| change and state | read `change.toml`, write `state.json`, continue after a stop | 400 |
-| copy | a private clone per attempt; failed work goes to a side ref | 250 |
-| process | own process group, hard time limit, closed input, clean environment | 250 |
-| models | one thin adapter per command-line agent; writer and reviewer are settings | 350 |
-| prove | the new test on the old and the new code, then all checks | 500 |
-| review | one fresh, read-only review; findings as typed data | 350 |
-| outbound check | what must not leave, before any call to another vendor | 200 |
-| evidence | one file per change, from the source to the signature | 200 |
-| run and report | the unattended loop, parking, pull request, report | 500 |
-| **Together** | | **3,000** |
+| Part | Job |
+|---|---|
+| change and state | read `change.toml`, write `state.json`, continue after a stop |
+| copy | a private clone per attempt; failed work goes to a side ref |
+| process | own process group, hard time limit, closed input, clean environment |
+| models | one thin adapter per command-line agent; writer and reviewer are settings |
+| prove | the new test on the old and the new code, then all checks |
+| review | one fresh, read-only review; findings as typed data |
+| outbound check | what must not leave, before any call to another vendor |
+| evidence | one file per change, from the source to the signature |
+| run and report | the unattended loop, parking, pull request, report |
 
-The figures are limits, not measurements. Tests are extra.
+There is no hard limit on the size of the code (maintainer, 2026-12-22).
 
 - **Language: Rust**, one program without a Python environment (the maintainer's
   "Mache Rust jetzt" of 2026-12-21). It lives beside the library of pull request 595
@@ -195,7 +195,7 @@ The seven rules in [`ROADMAP.md`](../../ROADMAP.md) hold. For the code besides:
 | What went wrong | Evidence | Answer |
 |---|---|---|
 | Pace, more than size | 577 merges from 2026-09-16 to 2026-12-18, up to 25 a day, 19 open at once; the median code change had only 109 lines | one piece at a time, a stop after each step |
-| Limits in prose were raised or forgotten | the cap on top-priority items went from 10 to 15, the kit probe's from 31 to 52; the roadmap was last checked on 2026-11-26 | limits are checks |
+| Special cases without end | four parsers for one table cell; limits meant to stop growth were raised instead (top-priority items from 10 to 15, the kit probe's from 31 to 52) | one clear concept; what does not fit it is not built |
 | Agents were allowed to queue merges themselves | standing grant of 2026-11-25; all 577 merges carry the maintainer's account, so nobody can see who decided | an account of its own without the right to merge |
 | The work served itself | about 3% of the pull requests name anything outside | every step is used outside |
 
@@ -214,8 +214,7 @@ DORA: small batches strengthen what AI gives,
 [source](https://cloud.google.com/blog/products/ai-machine-learning/introducing-doras-inaugural-ai-capabilities-model)),
 and on active understanding: 54 students who let an agent write understood their code
 less, most of all when they accepted without engaging
-([2607.26375](https://arxiv.org/abs/2607.26375)). The limit of 3,000 lines has no
-outside source; it is this project's own choice.
+([2607.26375](https://arxiv.org/abs/2607.26375)).
 
 ## The order, without dates
 
