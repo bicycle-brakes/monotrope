@@ -44,7 +44,6 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
 from enum import IntEnum
 
 
@@ -69,15 +68,9 @@ class Ramp:
 
     `condition` appears in the report and tells the human what is being waited for.
     `predicate` tells the test whether waiting may go on.
-    `deadline` is the second, independent due date: a date from which the valve
-    switches up even if the condition never occurred.
 
-    Why both: a predicate measures whether the existing stock was cleared. It
-    does not measure whether anybody worked on it. A valve whose condition never
-    occurs because nobody tackles it stays open forever without a date — and is
-    then exactly the exception under a better name that this file is written
-    against. The date is not a calendar entry: it turns the test red, and a red
-    test is a decision, not a reminder slip.
+    A valve carries no date (maintainer, 2026-12-23: no deadline of the old system
+    applies any more): a day that arrives changes no result of a check.
     """
 
     name: str
@@ -85,13 +78,10 @@ class Ramp:
     predicate: Callable[[], bool]
     target: Level = Level.BLOCK
     until_then: Level = Level.INFO
-    deadline: date | None = None
 
     @property
     def due(self) -> bool:
-        """Is the condition met or the deadline passed?"""
-        if self.deadline is not None and date.today() >= self.deadline:
-            return True
+        """Is the condition met? Never a question of the calendar."""
         return self.predicate()
 
     def level(self) -> Level:

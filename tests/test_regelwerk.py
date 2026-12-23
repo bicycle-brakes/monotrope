@@ -14,10 +14,12 @@ neither is a request pretending to be a rule.
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -170,8 +172,8 @@ def test_rules_at_level_three_or_higher_name_an_existing_enforcer(regel: Regel) 
 
 
 @pytest.mark.parametrize("regel", REGELN, ids=lambda r: r.id)
-def test_rules_without_an_enforcer_are_at_most_level_two_and_carry_a_dated_ramp(regel: Regel) -> None:
-    """A rule that nobody holds says so — and says until when.
+def test_rules_without_an_enforcer_are_at_most_level_two_and_carry_a_ramp(regel: Regel) -> None:
+    """A rule that nobody holds says so — and says what it is waiting for.
 
     Without a valve "provisionally only convention" is the permanent state:
     nobody notices that the condition has long held, because nothing asks.
@@ -182,9 +184,7 @@ def test_rules_without_an_enforcer_are_at_most_level_two_and_carry_a_dated_ramp(
     assert ventile, f"{regel.id} stands at level {regel.stufe} and names no valve"
     for name in ventile:
         assert name in VENTILE, f"{regel.id}: valve {name!r} is not in ramp_valves.valves()"
-        assert VENTILE[name].deadline is not None, (
-            f"{regel.id}: valve {name!r} has no deadline. A predicate alone measures the stock, never the work on it."
-        )
+        assert VENTILE[name].condition.strip(), f"{regel.id}: valve {name!r} does not say what it is waiting for"
 
 
 def test_every_named_ramp_exists_and_no_valve_is_orphaned() -> None:
@@ -332,11 +332,17 @@ def test_a_level_four_rule_without_an_enforcer_is_caught(tmp_path: Path) -> None
     )
 
 
-def test_a_ramp_without_a_deadline_is_caught() -> None:
-    """A valve without a deadline measures the stock, never the work on it."""
-    genannt = {e.split(":", 1)[1] for r in REGELN for e in r.erzwinger if e.startswith("Ramp:")}
-    ohne_frist = sorted(n for n in genannt if VENTILE[n].deadline is None)
-    assert not ohne_frist, ohne_frist
+def test_no_rule_valve_falls_due_by_the_calendar(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A valve falls due when its enforcer exists, on no day by itself (maintainer, 2026-12-23).
+
+    `date.today()` asks `time.time()`, so moving that function moves the day every valve could read.
+    """
+    genannt = sorted({e.split(":", 1)[1] for r in REGELN for e in r.erzwinger if e.startswith("Ramp:")})
+    assert genannt, "Precondition: the rule set names valves."
+    far = dt.datetime(2099, 1, 1, 12, tzinfo=dt.UTC).timestamp()
+    monkeypatch.setattr(time, "time", lambda: far)
+    assert dt.date.today().year == 2099, "Precondition: the simulated day reaches date.today()."
+    assert not [n for n in genannt if VENTILE[n].due]
 
 
 # House rule 6 as a machine (bead rqc): the agent definitions are framework

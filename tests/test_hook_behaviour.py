@@ -5,8 +5,8 @@ Rule RB-H1: neither a guard registration nor its script silences itself
 list), and report hooks are not silenced either. Rule RB-H3: a matcher is
 a tool name, and arguments are filtered by the Python policy parser —
 never by shell ``grep``. Rule RB-H2 (a guard fails closed with exit 2)
-stays deferred behind the ramp valve ``hook-behaviour-tests`` until
-2026-12-31 (bead coding-harness-2l9y): the valve points at the deferred
+stays deferred behind the ramp valve ``hook-behaviour-tests``
+(bead coding-harness-2l9y): the valve points at the deferred
 test, so this file's landing does not turn the valve due.
 
 The checks read the real surfaces for the live test and one-file fixture
@@ -25,7 +25,6 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -588,16 +587,15 @@ def test_guard_commands_delegate_argument_filtering(tmp_path: Path, rel: str, mo
 
 
 def test_hook_valve_defers_fail_closed_rule() -> None:
-    """The valve names the deferred rule and its deadline while it remains open."""
-    description, enforcer, deadline = REGEL_VENTILE["hook-behaviour-tests"]
+    """The valve names the deferred rule while it remains open."""
+    description, enforcer = REGEL_VENTILE["hook-behaviour-tests"]
     assert enforcer == DEFERRED_ENFORCER, "the valve does not point at the deferred fail-closed test"
-    assert deadline == "2026-12-31", "the valve does not keep the deferred rule's deadline"
     assert description == DEFERRED_DESCRIPTION, (
         "the description does not say RB-H2 is deferred and RB-H1/RB-H3 enforced"
     )
     active = {valve.name: valve for valve in valves()}
     if "hook-behaviour-tests" in active:
-        assert active["hook-behaviour-tests"].deadline == date(2026, 12, 31)
+        assert not active["hook-behaviour-tests"].due, "the valve is due although its deferred test does not exist"
     module_text = Path(__file__).read_text(encoding="utf-8")
     deferred_name = DEFERRED_ENFORCER.split("::")[1]
     assert not re.search(rf"^def {deferred_name}\(", module_text, re.MULTILINE), (

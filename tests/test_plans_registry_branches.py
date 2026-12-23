@@ -621,3 +621,12 @@ def test_search_skipped_when_nothing_unresolved(lab: Lab, monkeypatch: pytest.Mo
     lab.tracker(["demo-tree"])
     verdict = run(lab)
     assert not any("branch" in f.message.lower() for f in verdict.findings)
+
+
+def test_an_old_review_date_is_reported_and_turns_no_run_red(lab: Lab) -> None:
+    """Only the calendar moved: named as INFO, also under `--strict` (maintainer, 2026-12-23)."""
+    old = artefact("demo-open").replace(f"last_reviewed: {TODAY}", "last_reviewed: 2020-01-01")
+    verdict = settle_run(lab, {f"{CHANGES}/aged/spec.md": old})
+    named = [m for m in messages(verdict, Level.INFO) if "aged/spec.md: not reviewed for" in m]
+    assert len(named) == 1, verdict.render()
+    assert verdict.exit_code(strict=True) == 0, verdict.render()
