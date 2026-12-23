@@ -117,7 +117,7 @@ or *stop*.
 
 | Step | You build | You can then | Done when |
 |---|---|---|---|
-| **0. Dates out** | nothing new: 18 rules and three tests of the old system lose their date | work on without `main` turning red on 2026-12-31 | no check turns red because a day has come |
+| **0. Dates out** (merged 2026-12-23) | nothing new: 18 rules and several tests of the old system lose their date ([record](2026-12-23-restart-without-deadlines.md)) | work on without `main` turning red on 2026-12-31 | no check turns red because a day has come |
 | **1. Check** | `monotrope check` for Python projects | hand any change, from any tool or person, to a checker | it says the right thing about ten finished changes, five from LakeSwitch, with the right answers written down before |
 | **2. One change** | the record, one writer, one cheap reviewer, the last reader, started by hand step by step | let a model write and get a checked result | the LakeSwitch change `sources coverage` is ready to sign, written by Claude; one change of Monotrope itself is, written by a cheap model |
 | **3. Sign and trace** | GitHub, an account for agents that cannot merge | see for a line on `main` who agreed, wrote, checked and signed | one signed change can be traced |

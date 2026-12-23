@@ -3,7 +3,7 @@
 Where Monotrope (`coding-harness`) is going, in which order, and where it stands. One
 page, without dates. Tasks stay in the tracker (`tools/bd ready`).
 
-Last checked: `2026-12-23`, `origin/main` at `ce52a4c29`.
+Last checked: `2026-12-23`, `origin/main` at `502c0775d`.
 
 > **Machines check, people decide, AI agents have fixed limits, and everything can be
 > traced from the source to the signature. Independent of the vendor.**
@@ -32,7 +32,7 @@ is frozen: it keeps `main` green and gets no new parts.
 
 | | Step | Done when | State |
 |---|---|---|---|
-| **Now** | 0. The deadlines leave the old system | no check turns red because a day has come | built, waits for the maintainer's merge (pull request 597). Until then 18 rules block every pull request from 2026-12-31 |
+| **Done** | 0. The deadlines leave the old system | no check turns red because a day has come | merged on 2026-12-23 (pull request 597). What changed and what stays protected: [the record](docs/architecture/2026-12-23-restart-without-deadlines.md) |
 | **Now** | 1. Check: `monotrope check` on its own | it says the right thing about ten finished changes, half of them from LakeSwitch | not started |
 | **Next** | 2. One change, started by hand from step to step | one real LakeSwitch change, written by Claude, and one of Monotrope itself, written by a cheap model, are ready to sign | not started |
 | **Next** | 3. Sign and trace | it is signed, and its way can be shown from source to signature | not started |
