@@ -185,7 +185,7 @@ BESTAND_OHNE_ARTEFAKT = frozenset(
 
 
 def _bestand_ramp(offen: set[str]) -> Ramp:
-    """The five legacy cases count as INFO until they are cleared — or the deadline holds.
+    """The five legacy cases count as INFO until they are cleared.
 
     Arming at once would mean: `plans-drift` is red from day one, over a state
     this pull request did not create. A gate that is always red gets switched
@@ -203,13 +203,11 @@ def _bestand_ramp(offen: set[str]) -> Ramp:
         name="bead-ohne-artefakt-bestand",
         condition=(
             "the five beads without an artefact that were running on 2026-09-15 have a "
-            "change folder or are no longer 'in_progress' "
-            "(2026-11-30 at the latest)"
+            "change folder or are no longer 'in_progress'"
         ),
         predicate=bestand_geraeumt,
         target=Level.DRIFT,
         until_then=Level.INFO,
-        deadline=dt.date(2026, 11, 30),
     )
 
 
@@ -503,7 +501,9 @@ def check(branches: bool = False) -> Verdict:
                 "An unreadable value is a finding, not a reason to skip the check.",
             )
         elif age is not None and age > STALE_AFTER_DAYS and not archived:
-            verdict.drift(f"{rel}: not reviewed for {age} days")
+            # INFO, not DRIFT: only the calendar moved, so the nightly `--strict` run stays out of it
+            # (maintainer, 2026-12-23: no deadline of the old system applies any more).
+            verdict.info(f"{rel}: not reviewed for {age} days")
 
         # `date` is parsed the same way as `last_reviewed` — not for the age
         # threshold, only so that an unreadable value does not stay silent.

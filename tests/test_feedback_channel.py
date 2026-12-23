@@ -16,7 +16,6 @@ from __future__ import annotations
 import hashlib
 import re
 import sys
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -89,7 +88,7 @@ def fehlende_gemeinsame(text: str) -> list[str]:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: gilt-erst-mit-bestand — the project channel "
-    "(framework->project) begins with lakeswitch joining (O-2, M2 gate). Deadline 2026-12-31."
+    "(framework->project) begins with lakeswitch joining (O-2, M2 gate)."
 )
 def test_the_channel_is_not_empty() -> None:
     """An empty set is not a result (RB-G7).
@@ -190,7 +189,7 @@ def test_journal_index_lists_every_open_project_handover() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: gilt-erst-mit-bestand — the condition has occurred "
-    "(three handovers since 2026-09-16), but docs/_INDEX.md, the entry point, is still missing. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
+    "(three handovers since 2026-09-16), but docs/_INDEX.md, the entry point, is still missing."
 )
 def test_root_index_routes_to_the_project_feedback() -> None:
     """The entry point knows the way — otherwise only those who already know it find it."""
@@ -204,7 +203,7 @@ def test_root_index_routes_to_the_project_feedback() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
+    "lives in the origin repository; valve until port or transfer."
 )
 def test_the_feedback_loop_documents_the_reverse_direction() -> None:
     """The convention stands where the reverse direction already stands — not next to it."""
@@ -218,7 +217,7 @@ def test_the_feedback_loop_documents_the_reverse_direction() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
+    "lives in the origin repository; valve until port or transfer."
 )
 def test_the_framework_does_not_claim_to_write_into_the_instance() -> None:
     """The asymmetry is the core of the channel and must be stated explicitly."""
@@ -244,7 +243,7 @@ def test_the_framework_does_not_claim_to_write_into_the_instance() -> None:
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — the fixtures are "
     "portfolio handovers (2026-08-14-osi-plan-register); valve until own "
-    "fixtures or kit transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
+    "fixtures or kit transfer."
 )
 def test_the_checks_go_red_when_the_contract_is_broken(tmp_path: Path, mutation: str, expected: str) -> None:
     """Tampers with a copy and asserts that the check catches it.
@@ -274,7 +273,7 @@ def test_the_checks_go_red_when_the_contract_is_broken(tmp_path: Path, mutation:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
+    "lives in the origin repository; valve until port or transfer."
 )
 def test_the_route_check_goes_red_when_the_route_is_removed() -> None:
     """Removes the route from a copy of the index and expects red."""
@@ -328,7 +327,7 @@ def test_the_field_checks_read_the_schema_instead_of_a_copy(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — the ≥20 claim measures the "
     "stock of the origin repository. The 2ee-Abschluss valve occurred on 2026-09-20; "
     "the corpus here (three handovers) does not yet carry the quantity claim. "
-    "Deadline 2026-12-31 — the corpus is what counts, not the calendar."
+    "The corpus is what counts, not the calendar."
 )
 def test_every_handover_declares_a_direction() -> None:
     """Without `direction` a handover silently drops out of every check.
@@ -454,7 +453,7 @@ def test_the_template_explains_what_the_hash_covers() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
+    "lives in the origin repository; valve until port or transfer."
 )
 def test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it() -> None:
     """Two field lists are one too many — the second is always the stale one."""
@@ -465,42 +464,36 @@ def test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it() -> Non
 
 
 # ---------------------------------------------------------------------------
-# Decay (review #13, 2026-09-21): a skip without a deadline is an exception
-# without decay. Every marker above carries a deadline — the sentinel recomputes
-# that it is there, readable in the reason, and not yet exceeded.
+# The parked tests above, by name. Until 2026-12-23 each also carried a day on
+# which it turned this file red; no deadline of the old system applies any more
+# (maintainer, 2026-12-23). What stays held: no test is parked in passing, and
+# each says what it is waiting for.
 # ---------------------------------------------------------------------------
 
-_SKIP_FRISTEN: dict[str, str] = {
-    "test_the_channel_is_not_empty": "2026-12-31",
-    "test_root_index_routes_to_the_project_feedback": "2026-12-31",
-    "test_the_feedback_loop_documents_the_reverse_direction": "2026-12-31",
-    "test_the_framework_does_not_claim_to_write_into_the_instance": "2026-12-31",
-    "test_the_checks_go_red_when_the_contract_is_broken": "2026-12-31",
-    "test_the_route_check_goes_red_when_the_route_is_removed": "2026-12-31",
-    "test_every_handover_declares_a_direction": "2026-12-31",
-    "test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it": "2026-12-31",
+_PARKED = {
+    "test_the_channel_is_not_empty",
+    "test_root_index_routes_to_the_project_feedback",
+    "test_the_feedback_loop_documents_the_reverse_direction",
+    "test_the_framework_does_not_claim_to_write_into_the_instance",
+    "test_the_checks_go_red_when_the_contract_is_broken",
+    "test_the_route_check_goes_red_when_the_route_is_removed",
+    "test_every_handover_declares_a_direction",
+    "test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it",
 }
 
 
-def test_every_skip_here_carries_a_future_expiry_date() -> None:
-    """An expired reason reads like a living decision (RB-P5)."""
+def test_every_skip_here_is_listed_and_names_its_condition() -> None:
+    """A new skip needs an entry in the list and a reason that names what it waits for."""
     quelle = Path(__file__).read_text(encoding="utf-8")
     bloecke = {
         name: block
         for block, name in re.findall(r"@pytest\.mark\.skip\(\s*reason=(.*?)\)\s*\ndef (\w+)", quelle, re.DOTALL)
     }
-    assert set(bloecke) == set(_SKIP_FRISTEN), (
-        "Skip markers and deadline list differ — marker without entry: "
-        f"{sorted(set(bloecke) - set(_SKIP_FRISTEN))}; entry without marker: "
-        f"{sorted(set(_SKIP_FRISTEN) - set(bloecke))}"
+    assert set(bloecke) == _PARKED, (
+        "Skip markers and list differ — marker without entry: "
+        f"{sorted(set(bloecke) - _PARKED)}; entry without marker: {sorted(_PARKED - set(bloecke))}"
     )
-    ohne_datum = {name for name, block in bloecke.items() if _SKIP_FRISTEN[name] not in block}
-    assert not ohne_datum, (
-        f"The deadline of {sorted(ohne_datum)} stands only in the list, not in the reason — "
-        "whoever reads the skip must see the date."
+    ohne_bedingung = sorted(
+        name for name, block in bloecke.items() if not re.search(r"gilt-erst-mit-bestand|bestand-dieses-repos", block)
     )
-    abgelaufen = {name: frist for name, frist in _SKIP_FRISTEN.items() if date.fromisoformat(frist) <= date.today()}
-    assert not abgelaufen, (
-        "These skips are past their deadline — resolve them (let the test run) "
-        f"or move the deadline in a reviewed change: {abgelaufen}"
-    )
+    assert not ohne_bedingung, f"these skips do not say what they are waiting for: {ohne_bedingung}"
