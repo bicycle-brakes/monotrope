@@ -68,13 +68,12 @@ GUARD_REF = "tests/test_agents.py::test_agents_declare_writes_allowlist_when_the
 
 # Criterion 6: the obligations of RB-A4 that this guard does not hold (the human-check section,
 # UNKNOWN results, never landing in the agent's own acceptance report) stay under their own valve,
-# registered as (what is being waited for, which enforcer would close it, deadline). Its enforcer
+# registered as (what is being waited for, which enforcer would close it). Its enforcer
 # test does not exist yet, so the valve is not due on landing.
 AGENT_REPORT_CONTRACT_VALVE = (
     "RB-A4: a writing agent's result carries the section 'was ein Mensch prüft', may be UNKNOWN, "
     "and never lands in its own acceptance report",
     "tests/test_agents.py::test_agent_results_carry_the_human_check_section",
-    "2026-12-31",
 )
 
 # Criterion 6: RB-A2's remaining obligations stay under their own valve after this change narrowed
@@ -85,7 +84,6 @@ AGENT_TOOL_SCOPES_VALVE = (
     "RB-A2 (remaining clauses): executor shell scopes and four permissions.deny entries "
     "(read-only no-shell enforced by coding-harness-5ane.22)",
     "tests/test_agents.py::test_read_only_agents_scope_and_deny_clauses",
-    "2026-12-31",
 )
 
 # Criterion 4: the declarations of the write-capable repository definitions, without instance terms.

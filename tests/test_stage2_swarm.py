@@ -574,6 +574,20 @@ class SwarmWorld:
         self.script(**steps)
 
 
+def without_expiry(data: dict) -> dict:
+    """The declaration with every recorded `valid_until` moved out of reach, in place.
+
+    These tests ask which role may use which model, never whether its terms are current: no real
+    end date may turn them red. The runner's own refusal of expired terms is unchanged and held in
+    `tests/test_stage2_terms_expiry.py`. Skip marks, training and retention stay as declared.
+    """
+    for entry in data["endpunkte"]:
+        for record in (entry.get("modelle_terms") or {}).values():
+            if "valid_until" in record:
+                record["valid_until"] = "2099-01-01"
+    return data
+
+
 @pytest.fixture
 def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
     """A repository whose class states `feature`, the real declaration, and stand-ins for pi and claude."""
@@ -605,6 +619,8 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
             if live.get("anfragen_5h") is not None:
                 synthetic["anfragen_5h"] = live["anfragen_5h"]
             go["modelle_terms"][seat["model"]] = admissible_terms(**synthetic)
+    # A test may seat another declared model as a substitute; its real end date must not age it either.
+    without_expiry(data)
     # The Z.ai subscription's real end date (bead coding-harness-dcu3) must not age the
     # single-explorer tests into a refusal: they run on a synthetic far-future record.
     zai = next(entry for entry in data["endpunkte"] if entry["name"] == "glm-coding-plan")
@@ -3495,7 +3511,7 @@ def test_amended_doctrine_and_research_roles_agree() -> None:
 
 
 def _declaration() -> dict:
-    return yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    return without_expiry(yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8")))
 
 
 def _selection(substitute: bool = False) -> dict:
