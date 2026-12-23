@@ -51,11 +51,11 @@ These are protection, not deadlines, and this change does not touch them:
 | Protection | What it still does |
 |---|---|
 | Leak check and secret rules | run before every call to an outside model |
-| Model admission | a model whose data terms have expired is **refused when it is called**, until someone has read the terms again. The recorded terms end between 2026-12-31 (`deepseek-v4.1-flash`) and 2027-01-16 (`model-endpoints.yaml`) |
+| Model admission | a model whose data terms have expired is **refused when it is called**, until someone has read the terms again. Some recorded terms ended in December already, `deepseek-v4.1-flash` ends on 2026-12-31, the last one on 2027-01-16 (`model-endpoints.yaml`) |
 | Availability receipt of a review run | expires after 900 seconds, as before |
 | Conditions of the open rules | a rule whose missing test gets written still turns the gate `ramp-valves` red until the rule set is raised |
 
-So from January on the old system may refuse to call its outside models. That is meant.
+So the old system will refuse to call one outside model after the other. That is meant.
 It stops a call, never a merge.
 
 ## What changed in the checks
