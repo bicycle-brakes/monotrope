@@ -4,7 +4,7 @@ category: research
 status: proposed
 created: 2026-12-22
 last_reviewed: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.6, 2026-12-22"}
@@ -138,6 +138,10 @@ piece of the new core.
 15. A goal of 10,000 characters with quotes, pipes and umlauts arrives whole and is never
     read as state.
 
+**In which step of the [working concept](../architecture/2026-12-23-working-concept.md)
+each becomes a test:** step 1: 3, 6, 10, 12, 13, 14. Step 2: 1, 2, 4, 7, 9, 15. Step 3: 8.
+Step 4: 5, 11.
+
 ## Lessons that cost whole nights
 
 - Keeping the Mac awake does not keep an agent awake.
@@ -149,6 +153,9 @@ piece of the new core.
 - A cleaned environment can change which account is used.
 - Commit signing and the keychain can hang git.
 - A limit is recognised from the vendor's own signal, never from words in its output.
+
+Counted from the top, step 1 takes care of 2, 3 and 8, step 2 of 4 to 7, step 4 of 1
+and 9.
 
 ## Carried over from pull request 594
 

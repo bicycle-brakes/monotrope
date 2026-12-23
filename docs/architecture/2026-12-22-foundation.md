@@ -4,7 +4,7 @@ category: architecture
 status: proposed
 created: 2026-12-22
 last_reviewed: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.6, 2026-12-22"}
@@ -17,6 +17,9 @@ tags: [concept, architecture, core, foundation]
 A proposal for the maintainer; nothing here is built. Part 1 is the concept. Part 2 is
 the architecture, for whoever builds it. Why it looks like this:
 [lessons from the old system](../research/2026-12-22-lessons-from-the-old-system.md).
+**What to build and in which order: [the working concept](2026-12-23-working-concept.md);
+read that first.** The rules below were changed on 2026-12-23 after a night of
+[experiments](../research/2026-12-23-experiments.md#rules-the-night-changed).
 
 > **Machines check, people decide, AI agents have fixed limits, and everything can be
 > traced from the source to the signature. Independent of the vendor.**
@@ -59,7 +62,8 @@ returns the code that means "some gaps found".
    instead of 2, and the program sees the test notice. It tries a second example with
    two missing files. It finds nothing.
 5. **You sign** in the morning. The report says: *shown: 2 criteria. Not shown: nothing.
-   Old tests that no longer hold: none.*
+   Old tests that no longer hold: none. Decided on the way: a folder instead of a file is
+   refused too.*
 
 If the agent had asked "or should it be code 3?", the change would be parked with that
 question, and the next one would have run.
@@ -70,7 +74,7 @@ question, and the next one would have run.
 |---|---|
 | **Agreement** | What you want: criteria, each with an example, and the files that may be touched. A criterion is *new*, *stays*, or *to be read*. What must not happen is a *stays*. An agreement never changes; another wish is a new one. |
 | **Attempt** | One try by an agent in a throwaway copy. A copy is never repaired. The next attempt starts from its result, with one reason. |
-| **Check** | A command the program runs itself on one exact state, in a closed room without network or access to your files. Each test holds, breaks, or could not run. It runs three times; if the answer changes, it counts as "could not run". |
+| **Check** | A command the program runs itself on one exact state, in a closed room without network or access to your files. Each test holds, breaks, or could not run. The tests a change names run three times; if the answer changes, it counts as "could not run". The whole suite runs once. |
 | **Review** | A fresh agent that did not write the change tries to break it. |
 | **Gap** | Something that has to be shown and is not shown yet. |
 | **Record** | The list of everything that happened. Only the program writes it. |
@@ -83,7 +87,7 @@ Every change that is to be merged has the same five. There is no other way throu
 | Gap | Closed when |
 |---|---|
 | 1. Only agreed files were touched | the program has compared them |
-| 2. The old tests still hold | all of them hold, with everything they need. For each one that does not, the writing agent has named the criterion that demands it |
+| 2. The old tests still hold | all of them hold, with everything they need. One that breaks and that the writing agent did **not** touch sends the work back. One that it changed or removed is listed for the reviewing agent and for you |
 | 3. Every criterion has its test | *new*: it holds now and did not hold on the old code. *Stays*: it holds on both. *To be read*: it stands in the report |
 | 4. Every fault found so far is gone | the test that showed it holds. It stays with the change until the end |
 | 5. A fresh agent could not break it | for every criterion it made the **agreed example** come out wrong, and the test noticed; it tried one more example of its own; it found nothing it can show |
@@ -102,10 +106,17 @@ would ever have passed.
 that the program sees break. Without such a test, a fault against a *stays* parks the
 change for you, and everything else is a note.
 
+**Reviewing ends.** After the first review only what got **worse** sends the work back:
+something that held on the old code or in an earlier attempt, the agreed example, or a
+fault already shown. The program decides that by running the fault's test there. The rest
+is listed for you.
+
 **Old tests that no longer hold are normal:** it was so in at least 47 of 119 finished
 code changes here. You see every one of them, old beside new, before you sign. If the
 reviewing agent doubts that a criterion demands it, the change is parked with that one
-question.
+question. When an untouched one breaks, the next attempt hears both ways out: remove the
+mistake, or change the test because a criterion demands it. An earlier form of this rule
+made an agent build a detour into right code only to keep an old test green.
 
 **All of it belongs to one exact state.** After a new attempt everything is shown again,
 and what you accepted before, you are asked again. If `main` has moved, the checks run
@@ -117,7 +128,7 @@ A `spike` is not merged. It ends with a page to read and has no gaps.
 
 | What happens | What follows |
 |---|---|
-| It was checked and is not so | a new attempt with that reason, at most two more, then parked. A file outside the agreement is parked at once |
+| It was checked and is not so | a new attempt with that reason, at most two more, then parked. **The same reason twice is parked at once:** in the trials a third try at it did not help. So is a file outside the agreement |
 | **Wait:** a usage limit, no network | the same again later; it uses up nothing |
 | **No answer:** unreadable, too long, crashed | once more, then parked. It never counts as "nothing found" |
 | **Only you can say:** a question, something outside the agreement | parked, with one sentence |
@@ -170,6 +181,25 @@ is well checked and wrong.
 4. **At every stop you see one list:** what was added since the last one, and what was
    removed. Words, settings, exceptions.
 5. Taking away needs one green check and no reason in writing.
+
+Until step 2 all five are held by you alone. From then on the program holds the third, as
+a file nobody may touch without an agreement that names it, and prints the fourth.
+
+## Decided on the way
+
+Of four changes at which every cheap model failed, the strongest failed at three, on the
+same tests. In one the agreement was wrong, in one a rule was never written down. So the writing agent is asked directly for **every
+point the agreement left open, the input for which it matters, and what it chose.** The
+list goes to the reviewing agent and to you. It will not be complete. Saying no to one
+point is a new attempt with that reason.
+
+## Who decides when you are asleep
+
+A strong model may be asked about a parked change. It sees one card: the agreement, the
+reason, what was tried. It may answer *once more with this hint*, or *this is for the
+person*, with a plain question and a recommendation. It can not change an agreement, accept
+a gap or sign. It never runs the work: a session that watches costs more than the
+work it hands out.
 
 # Part 2: the architecture
 
@@ -243,17 +273,22 @@ commit.
 
 | Limit | Held by |
 |---|---|
-| It works only in its copy | a private clone; nothing it leaves in `.git` is ever used |
+| It changes only its copy | a private clone; nothing it leaves in `.git` is ever used. What its process can reach while writing depends on its vendor's sandbox, see below |
 | Code it wrote is checked without network, home folder or keychain | the box around every check |
 | It cannot ask | closed input; every permission question is answered with no |
 | It ends in time | the box ends all its children |
 | It cannot soften old tests unseen | they come from the base, with their fixtures; new helper files are left out; each one that breaks is listed |
 | It cannot sign | an account of its own, and a rule that only you may change `main` |
-| What may go to which vendor | part of the agreement, checked before the call |
+| What may go to which vendor | the project's file; an agreement can only narrow it. Checked before the call |
 
 - **The box is needed.** In a plain copy, test code reached the home folder, the network
   and the keychain; in macOS's own sandbox it did not. Apple calls that tool deprecated,
   so the box can be exchanged.
+- **The room has always the same path,** and the time limit holds for every check, not only
+  for calls of a model. A changing path made 33 tests "disappear"; one slow test file
+  held a trial for an hour unseen.
+- **The driver holds its children itself.** It never looks for a program by its name:
+  two jobs once waited for a name that stood in their own command, for hours.
 - **The room holds real projects.** All 2,169 tests of LakeSwitch ran in it as outside,
   in the same time. Tests that manage processes themselves fail in it; they count as
   "could not run" until the agreement allows more.
@@ -277,15 +312,16 @@ change or stop.
 | | Step | Built | Done when |
 |---|---|---|---|
 | 1 | **Check** | check for pytest, box, workspace, `judge` | `monotrope check` says the right thing about ten finished changes, half of them from LakeSwitch, with the right answer written down before. The wrong results are built in by hand, as there is no reviewing agent yet |
-| 2 | **One change** | the rest of the heart, record in a folder, one writer, one reviewer | the `sources coverage` change is ready to sign, started by hand from step to step |
-| 3 | **Sign and trace** | host, account, second vendor | it is signed, `trace` shows its way, and one change ran with another vendor |
-| 4 | **The night** | driver, waiting, report | several changes run unattended with no question |
+| 2 | **One change** | the rest of the heart, record in a folder, one writer, one reviewer | the `sources coverage` change is ready to sign, written by Claude and started by hand from step to step; one change of Monotrope itself is, written by a cheap model |
+| 3 | **Sign and trace** | host, account | it is signed, and `trace` shows its way |
+| 4 | **The night** | driver, waiting, report, the cards for the deciding model | several changes run unattended with no question |
 | 5 | **Compare** | nothing | the same change with GSD Core and with Claude Code alone |
 
 Only `bounded` changes until step 4. Only pytest until a real need: Rust's tests sit in
 the source files and cannot be run against the old code; the planted fault then decides alone.
 
-**What step 2 has to measure:** how often a thorough reviewing agent sends back honest
+**What step 2 has to measure:** whether an agreement you wrote is good enough for a cheap
+model to be right, and how often a thorough reviewing agent sends back honest
 work for a rare case. In a blind trial it was one or two of four. The limit of two new
 attempts keeps this from going on for ever; whether it is the right limit is open.
 
@@ -301,7 +337,7 @@ no test reads the date, the network or your settings.
 | an own small heart, vendors' own programs at the edge | building on GSD Core, BMAD Loop or Sandcastle | in none of them was found: a check on the old code run by the tool itself, one record, a signature tied to the checked state |
 | Rust, one program | Python | a forgotten case does not compile; no environment to set up; your decision of 2026-12-21 |
 | a private clone | git worktrees | worktrees share refs, hooks and settings |
-| one writer, one reviewer | swarms, a coordinator over small models | no measured gain here; can be tried later as a setting, with finished changes replayed |
+| one writer, one reviewer, a strong model only for decisions | swarms; a strong model that runs the work | several seats cost three times as much and found no more; about four fifths of the counted cost lay in the watching sessions |
 | one change at a time | parallel lanes | more lanes did not reliably bring more results |
 | ideas from Lean and Rattle | using them, or Dafny, Verus, TLA+ | a wrong or self-written statement stays wrong when proved; a project may run such a tool as an ordinary check |
 
@@ -315,5 +351,7 @@ no test reads the date, the network or your settings.
 3. **How many finished changes may wait for your signature before the run stops?**
    Proposed: three.
 
-Later, before step 3: which content of LakeSwitch may go to a second vendor. Its rules ask
+The first is needed before step 1, the other two before step 2.
+
+Later, before a cheap model writes there: which content of LakeSwitch may go to a second vendor. Its rules ask
 for a recorded decision, and none was found.

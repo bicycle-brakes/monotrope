@@ -4,7 +4,7 @@ category: research
 status: proposed
 created: 2026-09-16
 last_reviewed: 2026-09-18
-updated: 2026-12-22
+updated: 2026-12-23
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -59,6 +59,7 @@ Vocabulary of the corpus: **Stage 1–3** means model routing; **S0–S7** means
 
 | Document | Internal stand | Focus |
 |---|---|---|
+| [Experiments for the new core](2026-12-23-experiments.md) | proposed · 2026-12-23 | Who should run, write, review and research; what a right agreement is worth; how much of the old test suite is repetition; which rules changed |
 | [Lessons from the old system](2026-12-22-lessons-from-the-old-system.md) | proposed · 2026-12-22 | Ten mistakes and what replaces them, how control was lost, what stays, the trials behind the foundation, fifteen cases for the new core |
 | [What Monotrope is, the market, and what to build out](2026-12-22-market-and-differentiation.md) | proposed · 2026-12-22 | No market found for a paid product for everyone; the red-first proof is worth a small tool; what better models make unnecessary and what not; four open subjects |
 | [Human planning and harness gaps](2026-09-18-human-planning-and-harness-gaps.md) | proposed · 2026-09-18 | Human planning entry, attention support, unresolved harness gaps |
