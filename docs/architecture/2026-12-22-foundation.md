@@ -160,8 +160,9 @@ They set how much is agreed before the start. They never open another way.
 
 - **`spike`:** a question. You get a page to read.
 - **`bounded`:** goal, criteria and files. Runs alone, you sign.
-- **`feature`:** the same, and a plan of one page you agree to. Then it runs alone.
-- **`architectural`:** the same, and your recorded decision first.
+- **`feature`:** several agreements below one page, the
+  [spec](2026-12-23-from-wish-to-steps.md). Each step is a change of its own.
+- **`architectural`:** the same as `feature`, and your recorded decision first.
 
 Your way of working stays: explore, interview, specify and plan end in the agreement;
 implement, verify, review and commit are attempt, check, review and signature.
@@ -169,7 +170,8 @@ implement, verify, review and commit are attempt, check, review and signature.
 ## What you are asked
 
 Before: **What do you want, and by which example will you recognise it? What must not
-happen?** And at most one real choice, with "do not build it" among the options. After:
+happen?** Then up to ten example rows to correct and at most three questions, with "do not build
+it" among the options where it is one. After:
 **Is this what you wanted?** For the rest the agent takes what can be undone and lists it.
 
 The example is the most important thing you read. If it is wrong, everything after it

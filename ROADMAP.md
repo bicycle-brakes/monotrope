@@ -18,7 +18,8 @@ planned; demand is tested after step 5
 ([why](docs/research/2026-12-22-market-and-differentiation.md)).
 
 **Read next:** [the working concept](docs/architecture/2026-12-23-working-concept.md),
-what to build and how tests stay small. To look things up: [the
+what to build and how tests stay small. Then [from a wish to signed
+steps](docs/architecture/2026-12-23-from-wish-to-steps.md): spec, agreement and tracker. To look things up: [the
 foundation](docs/architecture/2026-12-22-foundation.md), the exact rules.
 
 ## Where we are
@@ -31,7 +32,7 @@ is frozen: it keeps `main` green and gets no new parts.
 
 | | Step | Done when | State |
 |---|---|---|---|
-| **Now** | 0. The deadlines leave the old system | no check turns red because a day has come | open: 18 rules would block every pull request from 2026-12-31, three tests from 2027-01-06 |
+| **Now** | 0. The deadlines leave the old system | no check turns red because a day has come | built, waits for the maintainer's merge (pull request 597). Until then 18 rules block every pull request from 2026-12-31 |
 | **Now** | 1. Check: `monotrope check` on its own | it says the right thing about ten finished changes, half of them from LakeSwitch | not started |
 | **Next** | 2. One change, started by hand from step to step | one real LakeSwitch change, written by Claude, and one of Monotrope itself, written by a cheap model, are ready to sign | not started |
 | **Next** | 3. Sign and trace | it is signed, and its way can be shown from source to signature | not started |

@@ -172,7 +172,8 @@ These are the faults of the old runner in small. They stand as rules in the
 
 ## Not tested
 
-How to get a right agreement beforehand; Mistral or another European model (no key); a
+How to get a right agreement beforehand
+([tried the next morning](2026-12-23-agreements.md), without the maintainer); Mistral or another European model (no key); a
 full night with a person signing; agreements written by the maintainer; changes above about 400 lines; other repositories
 with cheap models; stopping and continuing the new core, which does not exist; whether a
 thinned suite stays good over months.

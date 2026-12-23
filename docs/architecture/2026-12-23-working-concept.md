@@ -30,7 +30,8 @@ stand in the [foundation](2026-12-22-foundation.md), the measurements and their 
    look for faults. It runs every test itself and believes nobody.
 3. **The strong model is called at three points only:** to draft the agreement with you, to
    answer a short card when a change is stuck, and to read the finished change once before
-   you sign. It never watches.
+   you sign. For a wish of several steps it also reads the whole once at the end. It never
+   watches.
 4. **You get a finished change and three lists:** what was shown, what was decided on the
    way, what was not shown. You sign, or say why not.
 
@@ -61,11 +62,14 @@ closely, also with the strongest model:
 | the cheap models could not do it | 1 | the strongest model could |
 
 The corrections were written by someone who knew the answer. So this shows what a right
-agreement is worth, not how to get one. Two things to try in step 2: an example you write
-yourself, and **ten rows** that a cheap model makes from the agreement, *situation → what
-will happen*, for you to skim. For one cent they showed the contested point in two of
-three changes, but only in three of nine lists. A research note, a plan by another model
-and splitting the agreement into dozens of criteria did not help.
+agreement is worth, not how to get one. A research note, a plan by another model and
+splitting the agreement into dozens of criteria did not help.
+
+**How to get one was tried the next morning,** on twenty changes
+([results](../research/2026-12-23-agreements.md)). The content of a long spec fits into a
+short agreement. With good content 10 to 12 of 12 changes up to 35 lines of program code
+succeeded, above 60 lines 1 to 2 of 8. So a wish is cut into small steps, and you check examples instead of prose:
+**[from a wish to signed steps](2026-12-23-from-wish-to-steps.md)**.
 
 ## Who does what
 
@@ -88,7 +92,8 @@ program waits instead of a model.
 
 ## How one change goes
 
-1. **Agree.** About five criteria at most, each with an example. The program refuses to
+1. **Agree.** One small step, five criteria at most, each with an example
+   ([how](2026-12-23-from-wish-to-steps.md#from-the-wish-to-the-start)). The program refuses to
    start when an agreed file does not exist and is not marked as new.
 2. **Write.** The writer works in a throwaway copy. At the end it lists **every point the
    agreement left open, and what it chose.** Asked directly, even cheap models name real
@@ -284,7 +289,9 @@ One at a time, in this order:
 2. **Start with step 1, `monotrope check`?** Proposed: yes. With it comes one permission:
    tests that a model wrote run on your Mac, in the closed room.
 3. Before step 2, the other two [open questions](2026-12-22-foundation.md#open-for-you).
-4. Before old tests go: the old gate `criterion-ledger`, which keeps every test that an old
+4. Before step 2: does [the way from a wish to signed steps](2026-12-23-from-wish-to-steps.md#yours-to-decide)
+   hold, and does the old tracker list stay behind? Proposed: yes to both.
+5. Before old tests go: the old gate `criterion-ledger`, which keeps every test that an old
    plan names, has to be retired.
 
 # Appendix
@@ -298,9 +305,9 @@ To look things up. Not needed for step 1.
 | Red first; every criterion names its proof | gap 3 | program, step 1 |
 | A fresh final review | gap 5 | program, step 2 |
 | "Not read", "could not measure" as honest answers | *no answer*, exit code 2, the list "not shown" | program, step 1 |
-| Classes `spike`, `bounded`, `feature`, `architectural` | how much is agreed before the start | you; only `bounded` until step 4 |
+| Classes `spike`, `bounded`, `feature`, `architectural` | how much is agreed before the start; from `feature` on a [spec](2026-12-23-from-wish-to-steps.md#the-two-papers) with several steps | you; the program knows only `bounded` until step 4 |
 | Explore, interview, spec, plan | they end in one agreement | program: it starts from nothing else |
-| Interview | by which example will you recognise it; what must not happen; one real choice at most | program refuses a criterion without an example |
+| Interview | by which example will you recognise it; up to ten rows to correct; three questions at most | program refuses a criterion without an example |
 | Merge is the signature | the same | GitHub, step 3 |
 | Leak check before content leaves | once, before every call | program, step 2 |
 | What may leave is a decision, the model a setting | the project file | program, step 2 |
@@ -324,7 +331,7 @@ To look things up. Not needed for step 1.
 | State in Markdown read back by programs | the largest single cause of bugs |
 | Repairing a used folder | one repair deleted four runs' work |
 | Research and review swarms, roles for reviewers | three times the cost for little or nothing |
-| A note or plan by a model for a small change | rescued none of seven. For a `feature` the plan stays, because *you* read it |
+| A note or plan by a model for a small change | rescued none of seven. For a `feature` the list of steps on the spec's page stays, because *you* read it |
 | Dozens of criteria | 4 became 15 to 51; nothing got better and nobody could sign it |
 | Substitute models, routes, paid ladders | a limit means wait |
 | Gates for questions, interviews and prose | no catch on record |
@@ -348,9 +355,10 @@ To look things up. Not needed for step 1.
 ## Not tested
 
 - The whole way in one piece, over a night, with a person signing.
-- Whether **your** agreements are better than those used here, which a model wrote
-  afterwards from finished changes. After this night this is the most important open
-  question; step 2 answers it.
+- Whether **your** agreements are good enough. In the trials a model played you and knew
+  the answer. This is the most important open question; one try by hand is the first
+  answer, step 2 the second.
+- Whether cutting a larger change into small steps helps. Likely, not shown.
 - How often a thorough reviewer sends back honest work: strong models did it for one or two
   of four, the cheap one for none of seven.
 - Mistral or any other European model; changes above about 400 lines; the time budget over
