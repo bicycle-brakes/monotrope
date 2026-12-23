@@ -59,6 +59,7 @@ Vocabulary of the corpus: **Stage 1–3** means model routing; **S0–S7** means
 
 | Document | Internal stand | Focus |
 |---|---|---|
+| [From a wish to a good agreement](2026-12-23-agreements.md) | proposed · 2026-12-23 | What the old spec rounds brought; why the tracker grew; what a short agreement needs; how to research, plan and track one change |
 | [Experiments for the new core](2026-12-23-experiments.md) | proposed · 2026-12-23 | Who should run, write, review and research; what a right agreement is worth; how much of the old test suite is repetition; which rules changed |
 | [Lessons from the old system](2026-12-22-lessons-from-the-old-system.md) | proposed · 2026-12-22 | Ten mistakes and what replaces them, how control was lost, what stays, the trials behind the foundation, fifteen cases for the new core |
 | [What Monotrope is, the market, and what to build out](2026-12-22-market-and-differentiation.md) | proposed · 2026-12-22 | No market found for a paid product for everyone; the red-first proof is worth a small tool; what better models make unnecessary and what not; four open subjects |
