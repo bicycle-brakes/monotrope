@@ -106,6 +106,9 @@ would ever have passed.
 that the program sees break. Without such a test, a fault against a *stays* parks the
 change for you, and everything else is a note.
 
+**Two looks, one kind of answer.** A cheap reviewing agent goes first; when it shows
+nothing more, the strongest model looks once. For the program both are the same: a review.
+
 **Reviewing ends.** After the first review only what got **worse** sends the work back:
 something that held on the old code or in an earlier attempt, the agreed example, or a
 fault already shown. The program decides that by running the fault's test there. The rest
@@ -337,7 +340,7 @@ no test reads the date, the network or your settings.
 | an own small heart, vendors' own programs at the edge | building on GSD Core, BMAD Loop or Sandcastle | in none of them was found: a check on the old code run by the tool itself, one record, a signature tied to the checked state |
 | Rust, one program | Python | a forgotten case does not compile; no environment to set up; your decision of 2026-12-21 |
 | a private clone | git worktrees | worktrees share refs, hooks and settings |
-| one writer, one reviewer, a strong model only for decisions | swarms; a strong model that runs the work | several seats cost three times as much and found no more; about four fifths of the counted cost lay in the watching sessions |
+| one writer, one cheap reviewer, a strong model for decisions and one last reading | swarms; a strong model that runs the work | several seats cost three times as much and found no more; about four fifths of the counted cost lay in the watching sessions |
 | one change at a time | parallel lanes | more lanes did not reliably bring more results |
 | ideas from Lean and Rattle | using them, or Dafny, Verus, TLA+ | a wrong or self-written statement stays wrong when proved; a project may run such a tool as an ordinary check |
 

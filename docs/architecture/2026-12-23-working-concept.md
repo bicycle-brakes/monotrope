@@ -19,14 +19,18 @@ A proposal; nothing here is built. You need no other page for step 1. The exact 
 stand in the [foundation](2026-12-22-foundation.md), the measurements and their limits in
 [the experiments](../research/2026-12-23-experiments.md).
 
+> Words: **LakeSwitch** is your data tool and the first place of use. The **old system** is
+> what lies in `scripts/` today. **Cheap models** are open ones at a few cents a call.
+
 ## In one minute
 
 1. **You and a strong model agree on one change:** goal, a few criteria, one example
    each, the files that may be touched.
 2. **A small program runs the work.** It calls a cheap model to write and a fresh one to
    look for faults. It runs every test itself and believes nobody.
-3. **The strong model is called only when a decision is needed.** It gets one short card,
-   not the whole history.
+3. **The strong model is called at three points only:** to draft the agreement with you, to
+   answer a short card when a change is stuck, and to read the finished change once before
+   you sign. It never watches.
 4. **You get a finished change and three lists:** what was shown, what was decided on the
    way, what was not shown. You sign, or say why not.
 
@@ -72,14 +76,15 @@ dozens of criteria did not help.
 | **Researcher** | one cheap model that starts from the existing tests | before the agreement, when the places are not known | 0.03 USD; found 93% of the places, 74% of what it named was right; three at once cost three times as much and were no better |
 | **Writer** | one cheap model | every attempt | 0.03 to 0.10 USD a change, 2 to 8 minutes |
 | **Reviewer** | a fresh cheap model that did not write it | when all tests hold | about 0.03 USD. Showed a real gap in 6 of 12 faulty works and sent back none of 7 right ones. Three reviewers: 8 of 12 |
+| **Last reader** | the strongest model, once | when the cheap reviewer finds nothing more, before you sign | about 0.22 USD. On the six works hardest for cheap reviewers it showed a gap in 4; a cheap look in 1 on average |
 | **Driver** | the program, no model | always | – |
 
 **Why the strong model does not run the work.** Your Claude sessions from late November to
 2026-12-18 were worth about 2,130 USD at list price, the sub-agents about 560. About two
 thirds of the session cost was re-reading the same conversation. The sum covers all your
 sessions, not only steering agents, but it shows where the money goes: into long
-conversations. So: short sessions, one card a decision, and the program waits instead of
-a model.
+conversations. So: short fresh calls, one card a decision, one reading a change, and the
+program waits instead of a model.
 
 ## How one change goes
 
@@ -89,8 +94,8 @@ a model.
    agreement left open, and what it chose.** Asked directly, even cheap models name real
    choices; not all of them.
 3. **Check.** Files, all old tests, the new tests on old and new code.
-4. **Review.** The reviewer plants the wrong result and looks for faults. A fault counts
-   when its test breaks.
+4. **Review.** A cheap reviewer plants the wrong result and looks for faults. When it finds
+   nothing more, the strongest model looks once. A fault counts when its test breaks.
 5. **Again, or not.** A shown fault is a new attempt with that reason. After three
    attempts, or the same reason twice, the change is parked and the next one runs.
 6. **Sign.** You read the examples and the three lists, not every line of code.
@@ -106,8 +111,8 @@ or *stop*.
 | Step | You build | You can then | Done when |
 |---|---|---|---|
 | **0. Dates out** | nothing new: 18 rules and three tests of the old system lose their date | work on without `main` turning red on 2026-12-31 | no check turns red because a day has come |
-| **1. Check** | `monotrope check` for Python projects | hand any change, from any tool or person, to a checker | it says the right thing about ten finished changes, five from LakeSwitch, your data tool, with the right answers written down before |
-| **2. One change** | the record, one writer, one reviewer, started by hand step by step | let a model write and get a checked result | the LakeSwitch change `sources coverage` is ready to sign, written by Claude; one change of Monotrope itself is, written by a cheap model |
+| **1. Check** | `monotrope check` for Python projects | hand any change, from any tool or person, to a checker | it says the right thing about ten finished changes, five from LakeSwitch, with the right answers written down before |
+| **2. One change** | the record, one writer, one cheap reviewer, the last reader, started by hand step by step | let a model write and get a checked result | the LakeSwitch change `sources coverage` is ready to sign, written by Claude; one change of Monotrope itself is, written by a cheap model |
 | **3. Sign and trace** | GitHub, an account for agents that cannot merge | see for a line on `main` who agreed, wrote, checked and signed | one signed change can be traced |
 | **4. The night** | the driver: next change, waiting, the morning report, the decider's cards | agree in the evening, sign in the morning | several changes run with no question |
 | **5. Compare** | nothing | know whether it was worth it | the same change with GSD Core, the nearest free tool, and with Claude Code alone |
@@ -234,7 +239,8 @@ copied files. LakeSwitch in step 2 is the first test of this.
 ## Models, cost, Europe
 
 - **The model is a setting.** Every role answers in one form, a JSON object at the end.
-- **Cost of one attempt with its review:** below 0.20 USD with cheap models. One LakeSwitch
+- **Cost of one attempt with its cheap review:** below 0.20 USD; the last reading adds about
+  0.22. One LakeSwitch
   change with Sonnet writing and Opus reviewing cost 1.60. What a change costs *that you
   really sign* is not known yet: of 25 run by cheap models alone, nine were fully right.
 - **Mistral could not be tried,** there is no key here. The trial is simple: the same kind
@@ -298,7 +304,7 @@ To look things up. Not needed for step 1.
 | What may leave is a decision, the model a setting | the project file | program, step 2 |
 | Failed work is kept | each attempt is a commit beside the project | program, step 2 |
 | The merge queue caught breakage | checks run again when `main` has moved | program and GitHub, step 3 |
-| Audits by a strong model found the most harmful bugs of all checks | one audit of the new part at every stop | you |
+| Audits by a strong model found the most harmful bugs of all checks | the last reader of every change; one audit of the new part at every stop | program, step 2; you |
 | Real use found more than any check | "done when" names a real change | you |
 | Comparing models on findings | the same finished changes again, when a new model arrives; single parts are switched off on trial | you |
 | Handover between sessions | the record for the program; the handover file for people | you |

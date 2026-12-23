@@ -84,8 +84,8 @@ only to "be complete", then named four to nine real choices, but not the contest
 
 ## Who should review?
 
-Nineteen works that had passed all their own tests, twelve with gaps, seven right. A gap counts as
-shown when the reviewer's own test breaks on the work and holds on the finished original.
+Nineteen works that had passed all their own tests, twelve with gaps, seven right. A gap
+counts as shown when the reviewer's own test breaks on the work and holds on the finished original.
 
 | Set-up | Shows a real gap | Sends back a right work | Cost |
 |---|---|---|---|
@@ -97,7 +97,12 @@ shown when the reviewer's own test breaks on the work and holds on the finished 
 | three models | 7 of 12 | 1 of 7 | 0.085 |
 
 Roles made single reviewers worse. A second and third look of the same kind found two more.
-Four of twelve gaps nobody saw.
+In four of the twelve works no cheap reviewer showed a gap.
+
+**The strongest model as reviewer** (Opus 5.6) got the six works that were hardest for the
+cheap ones: a cheap look had shown a gap in one of six on average. It did so in **4 of 6**,
+once where no cheap one had. The six were chosen for being hard, so this is no overall
+rate. In the blind trial below, one of its reviews cost about 0.22 USD.
 
 Planted cheating (eight changes, four of them bent) was easier to find:
 DeepSeek 4 of 4 for 0.10 USD, Qwen 4 of 4 for 0.16, GLM 2 of 4 with a working test for
@@ -167,7 +172,7 @@ These are the faults of the old runner in small. They stand as rules in the
 
 ## Not tested
 
-How to get a right agreement beforehand; Mistral or another European model (no key); a full night with a person signing;
-agreements written by the maintainer; changes above about 400 lines; other repositories
+How to get a right agreement beforehand; Mistral or another European model (no key); a
+full night with a person signing; agreements written by the maintainer; changes above about 400 lines; other repositories
 with cheap models; stopping and continuing the new core, which does not exist; whether a
 thinned suite stays good over months.
