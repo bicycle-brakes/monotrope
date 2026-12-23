@@ -150,7 +150,7 @@ repeat. No model needed a reader of its own.
 | Before | Now | Because |
 |---|---|---|
 | the writer names a criterion for every old test that breaks | one it did not touch sends the work back; one it changed is listed | a right first attempt was bent to keep an old test green, three times, then parked |
-| every shown fault sends the work back | after the first review only what got worse | the third fresh reviewer still found something |
+| every shown fault sends the work back | the cheap reviewer and the last reader have one free look each; after that only what got worse | the third fresh reviewer still found something |
 | up to three attempts | the same, but the same reason twice is parked at once | two changes failed three times for one reason. Only two, so a rule on trial |
 | every check runs three times | only the tests a change names; the suite once, in parallel | no answer ever changed in ten runs |
 | "tell us what you left out" | "every point the agreement left open, and what you chose" | that is where strong and cheap models failed alike |

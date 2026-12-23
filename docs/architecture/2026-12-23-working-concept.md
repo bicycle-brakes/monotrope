@@ -61,18 +61,18 @@ closely, also with the strongest model:
 | the cheap models could not do it | 1 | the strongest model could |
 
 The corrections were written by someone who knew the answer. So this shows what a right
-agreement is worth, not how to get one. Two things to try in step 2: an example you write yourself, and
-**ten rows** that a cheap model makes from the agreement, *situation → what will happen*,
-for you to skim. For one cent they showed the contested point in two of three changes, but
-only in three of nine lists. A research note, a plan by another model and splitting the agreement into
-dozens of criteria did not help.
+agreement is worth, not how to get one. Two things to try in step 2: an example you write
+yourself, and **ten rows** that a cheap model makes from the agreement, *situation → what
+will happen*, for you to skim. For one cent they showed the contested point in two of
+three changes, but only in three of nine lists. A research note, a plan by another model
+and splitting the agreement into dozens of criteria did not help.
 
 ## Who does what
 
 | Role | Who | Called when | Measured |
 |---|---|---|---|
 | **You** | a person | agreement, signature, what only you can say | – |
-| **Decider** | the strongest model | drafts the agreement with you; later answers cards about parked changes | 0.05 USD a card. In 7 of 8 cases it rightly passed the question on to you, in plain words. Whether it is worth more is open |
+| **Decider** | the strongest model | drafts the agreement with you; later answers cards about parked changes | 0.05 USD a card. In 7 of 8 cases it passed the question on to you, in plain words. Whether it is worth more is open |
 | **Researcher** | one cheap model that starts from the existing tests | before the agreement, when the places are not known | 0.03 USD; found 93% of the places, 74% of what it named was right; three at once cost three times as much and were no better |
 | **Writer** | one cheap model | every attempt | 0.03 to 0.10 USD a change, 2 to 8 minutes |
 | **Reviewer** | a fresh cheap model that did not write it | when all tests hold | about 0.03 USD. Showed a real gap in 6 of 12 faulty works and sent back none of 7 right ones. Three reviewers: 8 of 12 |
@@ -100,8 +100,10 @@ program waits instead of a model.
    attempts, or the same reason twice, the change is parked and the next one runs.
 6. **Sign.** You read the examples and the three lists, not every line of code.
 
-After the first review only what got **worse** sends the work back; the rest is listed for
-you. Otherwise a fresh reviewer always finds one more thing.
+**Each of the two gets one free look:** the first cheap review and the first last reading may
+send back anything they show. In every look after that only what got **worse** sends the
+work back; the rest is listed for you. Otherwise a fresh reviewer always finds one more
+thing.
 
 ## What to build, in this order
 

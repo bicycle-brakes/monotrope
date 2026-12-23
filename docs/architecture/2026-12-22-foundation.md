@@ -109,7 +109,8 @@ change for you, and everything else is a note.
 **Two looks, one kind of answer.** A cheap reviewing agent goes first; when it shows
 nothing more, the strongest model looks once. For the program both are the same: a review.
 
-**Reviewing ends.** After the first review only what got **worse** sends the work back:
+**Reviewing ends.** The first look of each of the two may send back whatever it shows. In
+every later look only what got **worse** sends the work back:
 something that held on the old code or in an earlier attempt, the agreed example, or a
 fault already shown. The program decides that by running the fault's test there. The rest
 is listed for you.
