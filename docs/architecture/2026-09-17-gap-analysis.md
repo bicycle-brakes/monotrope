@@ -1,10 +1,11 @@
 ---
 title: "Gap analysis: research corpus, running harness and Omnigent-first target"
 category: architecture
-status: proposed
+status: superseded
+superseded_by: ../../ROADMAP.md
 created: 2026-09-17
 last_reviewed: 2026-09-19
-updated: 2026-09-29
+updated: 2026-12-22
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -19,6 +20,10 @@ tags: [assessment, research, workflow, omnigent, gaps]
 ---
 
 # Gap analysis: research versus the running harness
+
+> **Superseded, 2026-12-22.** [`ROADMAP.md`](../../ROADMAP.md) now states the
+> goal, the order of work and the target architecture. This document stays as a
+> record: a measurement of 2026-09-17 at `eddfc0b`.
 
 > **Read this first.** This document measures the repository against the
 > [Omnigent-first target](2026-09-17-omnigent-first-target.md), at commit

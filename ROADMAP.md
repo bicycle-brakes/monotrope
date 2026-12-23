@@ -1,58 +1,65 @@
 # Roadmap
 
-What Monotrope (`coding-harness`) works on now, next and later. Themes, not
-tasks: task status stays in Beads (`tools/bd ready`). At most three themes are
-**Now**.
+Where Monotrope (`coding-harness`) is going, in which order, and where it stands. One
+page, without dates. Tasks stay in the tracker (`tools/bd ready`).
 
-**A trial** (maintainer, 2026-10-05; research note
-`docs/research/2026-10-05-likec4-roadmap-arc42.md`, part B). Every handover
-checks whether Now is still true. This file becomes a kit template only after
-it stays true through two handovers; if a handover finds it stale twice, it is
-removed.
+Last checked: `2026-12-23`, `origin/main` at `502c0775d`.
 
-Last checked: `2026-11-26`, `origin/main` at `b3391f6d`.
+> **Machines check, people decide, AI agents have fixed limits, and everything can be
+> traced from the source to the signature. Independent of the vendor.**
 
-## Now
+## The product
 
-1. **Security boundaries and ramp-valve enforcers.** With the `2026-11-30`
-   valves re-dated to `2026-12-31` (`coding-harness-5ane.1`, PR #463) and
-   DeepSeek's terms re-read (`coding-harness-hw7w`), deliver the six
-   enforcer tests (`coding-harness-5ane.20`–`5ane.25`) and harden the local
-   and runner trust boundaries surfaced by the `2026-11-24` audit
-   (`coding-harness-5ane.2`–`5ane.6`, `coding-harness-s9r`).
-2. **State-first machine state, single kit manifest, and shared primitives.**
-   Move mutable loop, lane, job, and attempt state onto locked JSON/JSONL with
-   rendered Markdown views (`coding-harness-5ane.11`, aligned with
-   `coding-harness-oebl`), unify the kit and export manifests while driving
-   `DECKEL` from 44 to 0 (`coding-harness-5ane.7`, `coding-harness-5ane.10`),
-   and consolidate YAML, atomic-write, and git primitives
-   (`coding-harness-5ane.12`).
-3. **Verification speed, runner modularization, and harness-neutral lanes.**
-   Split `scripts/stage2.py` and `tests/test_stage2.py` to unlock targeted
-   verification (`coding-harness-vg9`), prune accumulated worktrees
-   (`coding-harness-bxxt.4`), and advance harness-neutral detached job and lane
-   orchestration (`coding-harness-a6ns`, `coding-harness-bxxt`).
+**Monotrope lets a coding agent work alone on your repository for hours. It hands you
+only changes the program has checked itself, and it tells you what was not shown.**
 
-## Next
+It is for one developer, first of all for the maintainer. No product for everyone is
+planned; demand is tested after step 5
+([why](docs/research/2026-12-22-market-and-differentiation.md)).
 
-- **Unified model registry and route resilience:** Consolidate phase-to-model
-  declarations into one registry (`coding-harness-wq1m`) and ensure fallback
-  coverage when individual providers are unavailable.
-- **Repository in English:** Translate remaining German identifiers, messages,
-  and governance texts in dedicated pull requests (`coding-harness-yim`).
-- **Missing standard entry files and gate hygiene:** Add `SECURITY.md` and
-  `CONTRIBUTING.md` (`coding-harness-5ane.15`), enforce ADR claims on
-  `architectural` changes (`coding-harness-5ane.8`, reconciled with
-  `coding-harness-6slq`), and align CI/local `interview-minimums` history
-  declarations (`coding-harness-5ane.9`).
+**Read next:** [the working concept](docs/architecture/2026-12-23-working-concept.md),
+what to build and how tests stay small. Then [from a wish to signed
+steps](docs/architecture/2026-12-23-from-wish-to-steps.md): spec, agreement and tracker. To look things up: [the
+foundation](docs/architecture/2026-12-22-foundation.md), the exact rules.
 
-## Later
+## Where we are
 
-- **Runner containment and sandboxing:** Evaluate OS-level/container isolation
-  around foreign model and test runs (`coding-harness-nevd`).
-- **Empirical evals and telemetry:** Build standing pass^k / defect-detection
-  evals and structured cycle-time reports over the JSONL event log
-  (`coding-harness-phcy`, `coding-harness-zaqf`).
-- **External multi-stack transfer:** Apply the unified central-config and
-  state-first kit cleanly to upcoming TypeScript, Rust, SQL, and PySpark
-  projects.
+**Before step 1.** The foundation is a proposal. Of the new core only a small Rust
+library exists (pull request 595, merged), and part of it goes again. The old system works and
+is frozen: it keeps `main` green and gets no new parts.
+
+## The order
+
+| | Step | Done when | State |
+|---|---|---|---|
+| **Done** | 0. The deadlines leave the old system | no check turns red because a day has come | merged on 2026-12-23 (pull request 597). What changed and what stays protected: [the record](docs/architecture/2026-12-23-restart-without-deadlines.md) |
+| **Now** | 1. Check: `monotrope check` on its own | it says the right thing about ten finished changes, half of them from LakeSwitch | not started |
+| **Next** | 2. One change, started by hand from step to step | one real LakeSwitch change, written by Claude, and one of Monotrope itself, written by a cheap model, are ready to sign | not started |
+| **Next** | 3. Sign and trace | it is signed, and its way can be shown from source to signature | not started |
+| **Next** | 4. The night | several changes run unattended without a question | not started |
+| **Next** | 5. Compare | the same change with Monotrope, GSD Core and Claude Code alone | not started |
+| **Later** | Data engineering in LakeSwitch; test demand, then decide about others | set after step 5 | not started |
+
+After each step you can stop and still have something useful. If step 5 shows no
+advantage, `monotrope check` is kept and the rest is not.
+
+## The maintainer stays in charge
+
+1. **This page is the plan.** Every pull request names its step. Only the maintainer
+   changes the goal, the order or the concept.
+2. **One piece at a time:** one open pull request for the core, small enough to read in
+   one sitting.
+3. **Every step ends with a stop.** The maintainer runs it by hand, explains each new
+   part in two sentences, and sees what was added and removed since the last stop. What
+   cannot be explained is made simpler or goes.
+4. **The concept decides, not a line count.** What does not fit is parked, not built as a
+   special case. The concept stands in one file that only the maintainer changes.
+5. **Agents work under an account of their own that cannot merge.** No blanket
+   permissions.
+6. **Used outside at every step:** in step 1 on finished LakeSwitch changes, from step 2
+   on for real ones.
+7. **Nothing new without a real defect.** When a new model arrives, single parts are
+   switched off on trial, and what does not measurably help goes.
+
+**Keeping it true:** every handover checks "Where we are" and the state column, and
+moves the date under the title.
